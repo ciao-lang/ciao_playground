@@ -263,37 +263,34 @@ var miniPlaygroundCfg = {
   storage_key: null // (program is never stored)
 };
 
-if (typeof playgroundCfg === 'undefined') { var playgroundCfg = {}; }
-playgroundCfg = Object.assign({...playgroundCfg_defaults}, playgroundCfg);
-
 /* --------------------------------------------------------------------------- */
 // * File extensions 
 
 import { file_ext_def, file_ext_is_doc } from './file_exts.js';
 
 /* Get an array of active file extensions in this playground */
-function get_allowed_file_exts() {
-  if (typeof playgroundCfg.splash_code === 'string') { // legacy
+function get_allowed_file_exts(pgCfg) {
+  if (typeof pgCfg.splash_code === 'string') { // legacy
     return ['.pl'];
   } else { // get extensions from splash code
-    return Object.keys(playgroundCfg.splash_code);
+    return Object.keys(pgCfg.splash_code);
   }
 }
 
 /* Get splash code for the given extension */
-function get_splash_code_for_ext(ext) {
+function get_splash_code_for_ext(pgCfg, ext) {
   let str;
-  if (typeof playgroundCfg.splash_code === 'string') { // legacy
-    str = playgroundCfg.splash_code;
+  if (typeof pgCfg.splash_code === 'string') { // legacy
+    str = pgCfg.splash_code;
   } else {
-    str = playgroundCfg.splash_code[ext];
+    str = pgCfg.splash_code[ext];
   }
   return {str:str, ext:ext, origin:'splash'};
 }
 
 /* Default file extension for splash code */
-function splash_default_ext() {
-  return get_allowed_file_exts()[0];
+function splash_default_ext(pgCfg) {
+  return get_allowed_file_exts(pgCfg)[0];
 }
 
 function editor_kind_to_lang(kind) {
@@ -457,6 +454,7 @@ const editor_theme = {
 /** A playground cell with an IDE layout */
 class PGCell {
   constructor(cproc) {
+    this.pgCfg = Object.assign({...playgroundCfg_defaults}, globalPlaygroundCfg); // TODO: allow as param?
     this.code_ext = null;
     this.editor = null;
     this.toplevel = null;
@@ -488,7 +486,7 @@ class PGCell {
   /** Set code and process */
   async set_code_and_process(code) {
     if (!this.is_R) { // Save if we are not in a runnable
-      pers_set_code(code);
+      pers_set_code(this.pgCfg, code);
     }
     this.set_auto_action(file_ext_def[code.ext].action);
     this.set_editor_code(code);
@@ -502,11 +500,11 @@ class PGCell {
   /** Set/get auto action */
   set_auto_action(action) {
     // TODO: set a field in the PGCell instead
-    playgroundCfg.auto_action = action;
+    this.pgCfg.auto_action = action;
   }
   get_auto_action() {
     // TODO: set a field in the PGCell instead
-    return playgroundCfg.auto_action;
+    return this.pgCfg.auto_action;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -527,7 +525,7 @@ class PGCell {
     if (!this.is_R) {
       if (this.cell_data.kind === 'full') {
       } else if (this.cell_data.kind === 'miniplayground') {
-        setup_mini_pg(base_el);
+        setup_mini_pg(this, base_el);
       } else {
         return; // TODO: what is this case?
       }
@@ -535,12 +533,12 @@ class PGCell {
     // Configurable layout
     if (!this.is_R) {
       this.splits = [];
-      this.vis.set('layout', Layout.create(playgroundCfg.window_layout));
+      this.vis.set('layout', Layout.create(this.pgCfg.window_layout));
     }
     // Header
     this.header_el = null;
-    if (!this.is_R && playgroundCfg.with_header) {
-      this.header_el = create_header();
+    if (!this.is_R && this.pgCfg.with_header) {
+      this.header_el = create_header(this.pgCfg);
       base_el.appendChild(this.header_el);
     }
     // Menu
@@ -566,7 +564,7 @@ class PGCell {
     }
     if (!this.is_R) {
       // Turn presentation mode on for docs fetched from URL
-      if (playgroundCfg.has_toggle_presentation_button &&
+      if (this.pgCfg.has_toggle_presentation_button &&
           file_ext_is_doc(this.code_ext) &&
           (this.cell_data.origin === 'URL' || this.cell_data.origin === 'URL_link')) {
         this.vis.set('presentation', true); // TODO: only when loading from URL?
@@ -611,18 +609,18 @@ class PGCell {
   #setup_menu(base_el) {
     let menu_el = elem_cn('div', 'main-menu');
     // (layout)
-    if (playgroundCfg.has_layout_button) this.#setup_layout_button(menu_el);
+    if (this.pgCfg.has_layout_button) this.#setup_layout_button(menu_el);
     // (create/file options)
-    if (playgroundCfg.has_new_button) this.#setup_new_button(menu_el);
-    if (playgroundCfg.has_file_button) this.#setup_file_button(menu_el);
-    if (playgroundCfg.has_examples_button) this.#setup_examples_button(menu_el);
-    if (playgroundCfg.has_ext_mode_button) this.#setup_ext_mode_button(menu_el);
+    if (this.pgCfg.has_new_button) this.#setup_new_button(menu_el);
+    if (this.pgCfg.has_file_button) this.#setup_file_button(menu_el);
+    if (this.pgCfg.has_examples_button) this.#setup_examples_button(menu_el);
+    if (this.pgCfg.has_ext_mode_button) this.#setup_ext_mode_button(menu_el);
     // (actions)
-    if (playgroundCfg.has_load_button) this.#setup_load_button(menu_el);
-    if (playgroundCfg.has_debug_button) this.#setup_debug_button(menu_el);
-    if (playgroundCfg.has_doc_button) this.#setup_doc_button(menu_el);
-    if (playgroundCfg.has_toggle_presentation_button) this.#setup_toggle_presentation_button(menu_el);
-    if (playgroundCfg.has_toggle_on_the_fly_button) this.#setup_toggle_on_the_fly_button(menu_el);
+    if (this.pgCfg.has_load_button) this.#setup_load_button(menu_el);
+    if (this.pgCfg.has_debug_button) this.#setup_debug_button(menu_el);
+    if (this.pgCfg.has_doc_button) this.#setup_doc_button(menu_el);
+    if (this.pgCfg.has_toggle_presentation_button) this.#setup_toggle_presentation_button(menu_el);
+    if (this.pgCfg.has_toggle_on_the_fly_button) this.#setup_toggle_on_the_fly_button(menu_el);
     // (advanced actions)
     this.#setup_advanced_buttons(menu_el);
 
@@ -630,7 +628,7 @@ class PGCell {
     const right_menu_el = elem_cn('div', 'right-menu');
     menu_el.appendChild(right_menu_el);
 
-    if (playgroundCfg.has_share_button) this.#setup_share_button(right_menu_el);
+    if (this.pgCfg.has_share_button) this.#setup_share_button(right_menu_el);
 
     //
     this.menu_el = menu_el;
@@ -976,7 +974,7 @@ class PGCell {
     if (this.autosave_timer !== null) return; // Already set, do nothing
     this.autosave_timer = setTimeout(() => {
       this.#do_autosave().then(() => {});
-    }, playgroundCfg.autosave_delay);
+    }, this.pgCfg.autosave_delay);
   }
 
   #cancel_autosave() {
@@ -997,9 +995,9 @@ class PGCell {
       history.replaceState(undefined, undefined, url);
     }
     // update local storage
-    pers_set_code({str:this.get_editor_value(),ext:this.code_ext});
+    pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.code_ext});
     // process if on-the-fly is set
-    if (playgroundCfg.on_the_fly) {
+    if (this.pgCfg.on_the_fly) {
       if (this.cproc.state !== QueryState.READY) {
         this.autosave_redo = true; /* cproc not ready, try again later... */
       } else {
@@ -1224,7 +1222,7 @@ class PGCell {
                 this.cell_data['postamble'] + "\n");
       }
     } else {
-      if (playgroundCfg.amend_on_save) {
+      if (this.pgCfg.amend_on_save) {
         // Do not insert module for non .pl files
         if (this.code_ext == '.pl') { 
           /* TODO: horrible hack: add module if none if found, works better than 'user' modules */
@@ -1305,7 +1303,7 @@ class PGCell {
   // Decided to keep as a separate button (for code/ALD mode change)
   #setup_new_button(menu_el) { 
     const new_list = [];
-    for (let ext of get_allowed_file_exts()) {
+    for (let ext of get_allowed_file_exts(this.pgCfg)) {
       if (file_ext_def[ext].hide === true) continue;
       new_list.push({ k:'new'+ext,
                       n:'New '+file_ext_def[ext].desc,
@@ -1350,7 +1348,7 @@ class PGCell {
   };
 
   upload_file() {
-    const allowed_exts = get_allowed_file_exts();
+    const allowed_exts = get_allowed_file_exts(this.pgCfg);
     const file_el = document.createElement('input');
     file_el.type = 'file';
     file_el.accept = allowed_exts.join(',');
@@ -1373,7 +1371,7 @@ class PGCell {
           new DropdownButton(menu_el, // Examples menu
                              "Select and load examples",
                              elem_from_str("<span>Examples</span>"),
-                             playgroundCfg.example_list,
+                             this.pgCfg.example_list,
                              value => {
                                (async() => {
                                  await open_example(this, value);
@@ -1447,19 +1445,19 @@ class PGCell {
   
   #setup_advanced_buttons(menu_el) {
     const adv_list = [];
-    if (playgroundCfg.has_run_tests_button) {
+    if (this.pgCfg.has_run_tests_button) {
       adv_list.push({ k:'test', n:'Run tests (if any) (C-c u)', a:run_tests });
     }
-    if (playgroundCfg.has_acheck_button) {
+    if (this.pgCfg.has_acheck_button) {
       adv_list.push({ k:'acheck', n:'Analyze and check assertions (C-c V)', a:acheck });
     }
-    if (playgroundCfg.has_acheck_button) {
+    if (this.pgCfg.has_acheck_button) {
       adv_list.push({ k:'acheck_output', n:'Analyze and check assertions (w/output)', a:acheck_output });
     }
-    if (playgroundCfg.has_spec_button) {
+    if (this.pgCfg.has_spec_button) {
       adv_list.push({ k:'spec', n:'Specialize code (C-c O)', a:spec_preview });
     }
-    if (playgroundCfg.has_browse_analysis_opts_button) {
+    if (this.pgCfg.has_browse_analysis_opts_button) {
       adv_list.push({ k:'browse_analysis_opts', n:'Browse analysis/checking/optimizing options', a:browse_analysis_opts });
     }
     if (adv_list.length > 0) {
@@ -1489,7 +1487,7 @@ class PGCell {
     if (this.load_button_el !== undefined) this.load_button_el.style.display = ( file_ext_def[this.code_ext].load_menu ? 'block' : 'none' );
     if (this.debug_button_el !== undefined) this.debug_button_el.style.display = ( file_ext_def[this.code_ext].debug_menu ? 'block' : 'none' );
     if (this.more_button_el !== undefined) this.more_button_el.style.display = ( file_ext_def[this.code_ext].more_menu ? 'block' : 'none' );
-    if (this.on_the_fly_button_el !== undefined) this.on_the_fly_button_el.innerHTML = (playgroundCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
+    if (this.on_the_fly_button_el !== undefined) this.on_the_fly_button_el.innerHTML = (this.pgCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1503,7 +1501,7 @@ class PGCell {
     this.toplevel.clear_output(); // TODO: customize?
     await f(this);
     this.toplevel.reveal_first(); // TODO: customize?
-    if (!playgroundCfg.runnable_keep_alive) {
+    if (!this.pgCfg.runnable_keep_alive) {
       this.cproc.shutdown();
     }
   }
@@ -1572,7 +1570,7 @@ function handle_file_upload(event, file_el, pg) {
     return;
   }
   let ext = get_file_extension(file.name);
-  let allowed_exts = get_allowed_file_exts();
+  let allowed_exts = get_allowed_file_exts(pg.pgCfg);
   if (!allowed_exts.includes(ext)) { // none of the accepted extensions
     alert('Invalid file type (expected: '+allowed_exts.join(', ')+').');
     file_el.value = '';  // reset file input
@@ -1589,8 +1587,8 @@ function handle_file_upload(event, file_el, pg) {
 }
 
 /** Mini-playgrond (e.g, for website) */
-function setup_mini_pg(el) {
-  playgroundCfg = Object.assign({...playgroundCfg}, miniPlaygroundCfg); // TODO: local cfg?
+function setup_mini_pg(pg, el) {
+  pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg);
   el.style.width='100%';
   el.style.height='250px'; // TODO: customize?
   el.style.display='flex';
@@ -1637,7 +1635,7 @@ function handle_share(btn_el, msg_el, pg) {
 }
 
 /* Initial editor code (splash, URI encoded, URL from a CDN, from storage, etc.) */
-async function initial_editor_code() {
+async function initial_editor_code(pgCfg) {
   let code;
   // Extract from URL link
   code = await code_from_URL_link();
@@ -1646,10 +1644,10 @@ async function initial_editor_code() {
   code = code_from_URL();
   if (code !== null) return code;
   // Try from persistent store
-  code = pers_get_code();
+  code = pers_get_code(pgCfg);
   if (code !== null) return code;
   // Just show splash code
-  return get_splash_code_for_ext(splash_default_ext());
+  return get_splash_code_for_ext(pgCfg, splash_default_ext(pgCfg));
 }
 
 // (for dynpreview)
@@ -1684,7 +1682,7 @@ async function toggle_file_ext_mode(pg) {
 
 /** Toggle on-the-fly mode (and button label) */
 async function toggle_on_the_fly(pg) {
-  playgroundCfg.on_the_fly = !playgroundCfg.on_the_fly;
+  pg.pgCfg.on_the_fly = !pg.pgCfg.on_the_fly;
   pg.update_menu_buttons();
 }
 
@@ -1714,7 +1712,7 @@ async function new_code(pg, ext) {
   let text = "Discard the current editor contents?";
   // TODO: use custom dialog, make default to cancel
   if (confirm(text) == true) {
-    let code = get_splash_code_for_ext(ext);
+    let code = get_splash_code_for_ext(pg.pgCfg, ext);
     await pg.set_code_and_process(code); 
   }  
 }
@@ -1722,7 +1720,7 @@ async function new_code(pg, ext) {
 /** Process code (load, doc, etc.) */
 async function process_code(pg) {
   let pmuted = null;
-  if (playgroundCfg.on_the_fly) pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
+  if (pg.pgCfg.on_the_fly) pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
   switch(pg.get_auto_action()) {
   case 'load': await load_code(pg); break;
   case 'doc': await gen_doc_preview(pg); break;
@@ -2312,35 +2310,35 @@ function add_playground_bindings(editor, pg) {
   });
 
   // Save and run code (C-c l)
-  if (playgroundCfg.has_load_button) {
+  if (pg.pgCfg.has_load_button) {
     editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyL), () => {
       load_code(pg).then(() => {});
     });
   }
 
   // Run tests in current module (C-c u)
-  if (playgroundCfg.has_run_tests_button) {
+  if (pg.pgCfg.has_run_tests_button) {
     editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyU), () => {
       run_tests(pg).then(() => {});
     });
   }
 
   // Debug source code (C-c d)
-  if (playgroundCfg.has_debug_button) { // debug
+  if (pg.pgCfg.has_debug_button) { // debug
     editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyD), () => {
       debug(pg).then(() => {});
     });
   }
 
   // Document source code (C-c D)
-  if (playgroundCfg.has_doc_button) {
+  if (pg.pgCfg.has_doc_button) {
     editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyD), () => {
       gen_doc_preview(pg).then(() => {});
     });
   }
 
   // Analyze and check assertions (C-c V)
-  if (playgroundCfg.has_acheck_button) {
+  if (pg.pgCfg.has_acheck_button) {
     editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyV), () => {
       acheck(pg).then(() => {});
     });
@@ -3119,8 +3117,8 @@ class ConsoleComint {
  * @return {string} - Latest code stored in the local storage or null if it is
  * empty or there was an error.
  */
-function pers_get_code() {
-  const k = playgroundCfg.storage_key;
+function pers_get_code(pgCfg) {
+  const k = pgCfg.storage_key;
   if (k === null) return null;
   try {
     let str = window.localStorage.getItem(k+".str");
@@ -3140,8 +3138,8 @@ function pers_get_code() {
  * @returns {boolean} - True if it was stored correctly or false if there was an 
  * error.
  */
-function pers_set_code(code) {
-  const k = playgroundCfg.storage_key;
+function pers_set_code(pgCfg, code) {
+  const k = pgCfg.storage_key;
   if (k === null) return true;
   try {
     window.localStorage.setItem(k+".str", code.str);
@@ -3158,8 +3156,8 @@ function pers_set_code(code) {
  * @returns {boolean} - True if it was stored correctly or false if there was an
  * error.
  */
-function pers_remove_code() {
-  const k = playgroundCfg.storage_key;
+function pers_remove_code(pgCfg) {
+  const k = pgCfg.storage_key;
   if (k === null) return true;
   try {
     window.localStorage.removeItem(k+".str");
@@ -3188,17 +3186,19 @@ class PGSet {
   }  
 
   async setup(base_el, code) { // standalone playground
-    this.main_doc.runnables = [];
     this.base_el = base_el;
+    let i = 0;
+    this.main_doc.runnables = [];
+    //
+    this.cells[i] = new PGCell(this.cproc);
+    if (code == null) code = await initial_editor_code(this.cells[i].pgCfg);
     // Show splash screen based on code origin annotation
     // TODO: show splash with '?' button, add link to help there
     if (code.origin === 'splash') {
       show_splash(base_el);
     }
-    let i = 0;
     let cell_data = { kind:'full', focus: code.str, ext: code.ext, origin: code.origin };
     this.main_doc.runnables[i] = cell_data;
-    this.cells[i] = new PGCell(this.cproc);
     await this.cells[i].setup(base_el, cell_data, this);
   }
 
@@ -3475,7 +3475,7 @@ consider <a href="/install.html">native installation</a> if needed.
 // * UI - Playground header
 
 /* Header (with top-right menu) */
-function create_header() {
+function create_header(pgCfg) {
   let header_el = elem_cn('div', 'header');
   let right_header_el = elem_cn('ul', 'right-header');
   header_el.appendChild(right_header_el);
@@ -3485,7 +3485,7 @@ function create_header() {
       <a href="/">
         <img id="logo" src="/playground/images/ciao.png" alt="Ciao logo">
       </a>
-      <h1>${playgroundCfg.title}</h1>
+      <h1>${pgCfg.title}</h1>
     </div>`));
 
   const theme_button = new_theme_button(right_header_el);
@@ -3504,7 +3504,7 @@ function create_header() {
   right_header_el.appendChild(a("/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html", document.createTextNode("Embed")));
   // right_header_el.appendChild(a("/ciao/build/doc/ciao.html/", document.createTextNode("Docs")));
   right_header_el.appendChild(a("/documentation.html", document.createTextNode("Docs")));
-  if (playgroundCfg.with_github_stars) {
+  if (pgCfg.with_github_stars) {
     setup_github_stars(right_header_el);
   } else {
     right_header_el.appendChild(a("https://github.com/ciao-lang/ciao", get_icon('github')));
@@ -3518,8 +3518,13 @@ function create_header() {
 if (window.lpdocPG === 'runnable') setup_mathjax();
 if (window.lpdocPG === 'playground') show_cover();
 
+var globalPlaygroundCfg;
+
 window.onload = function () {
   if (window.lpdocPG === 'playground') hide_cover();
+
+  globalPlaygroundCfg = (typeof window.playgroundCfg !== 'undefined') ? window.playgroundCfg : {};
+
   // Set CSS theme as soon as possible to avoid flickering
   // Editor theme is selected on creation. It will be updated if needed.
   update_theme_hook();
@@ -3533,13 +3538,14 @@ window.onload = function () {
       if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
-        const code = await initial_editor_code();
-        await pgset.setup(base_el, code);
+        await pgset.setup(base_el, null);
       }
       main_doc.update_dimensions();
     })();
   }
 };
+
+globalThis.PGCell = PGCell; // TODO: turn into a proper module (required for multi.html)
 
 // Local Variables:
 // eval: (outshine-mode)

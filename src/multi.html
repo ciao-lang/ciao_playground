@@ -53,14 +53,15 @@
   <script>
     // TODO: use pgset
     var wincnt = 0;
+    var playgroundCfg;
     function newpg_win() {
       var pg_wrapper_el = elem_cn('div', 'pg-wrapper');
       var pg_el = elem_cn('div', 'pg');
       pg_wrapper_el.appendChild(pg_el);
-      playgroundCfg.with_header = false;
-      playgroundCfg.has_share_button = false;
       const cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS); 
       var pg = new PGCell(cproc);
+      pg.pgCfg.with_header = false;
+      pg.pgCfg.has_share_button = false;
       (async() => {
         let cell_data = { kind:'full', focus:"", ext:'.pl' };
         await pg.setup(pg_el, cell_data, null); // TODO: use pgset?
