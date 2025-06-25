@@ -234,7 +234,7 @@ const playgroundCfg_defaults = {
   auto_action: null, // This set later depending on whether .md, .pl, etc.
   // Do auto-* actions on the fly (as document changes)
   on_the_fly: false,
-  // Keep worker alive (only when lpdocPG=='runnable' at this moment)
+  // Keep worker alive (only when window.lpdocPG=='runnable' at this moment)
   runnable_keep_alive: true
 };
 
@@ -269,21 +269,7 @@ playgroundCfg = Object.assign({...playgroundCfg_defaults}, playgroundCfg);
 /* --------------------------------------------------------------------------- */
 // * File extensions 
 
-// Definition of file extensions
-var file_ext_def = {};
-file_ext_def['.pl'] = {
-  desc:'code', button_text:'.pl', action:'load', kind:'prolog',
-  load_menu:true, debug_menu:true, more_menu:true
-};
-file_ext_def['.md'] = {
-  desc:'document', button_text:'.md', action:'doc', kind:'markdown',
-  load_menu:false, debug_menu:false, more_menu:false
-};
-file_ext_def['.lpdoc'] = {
-  desc:'document', button_text:'.md', action:'doc', kind:'markdown',
-  hide:true, // Do not include in "New" menu (would be repeated)
-  load_menu:false, debug_menu:false, more_menu:false
-};
+import { file_ext_def, file_ext_is_doc } from './file_exts.js';
 
 /* Get an array of active file extensions in this playground */
 function get_allowed_file_exts() {
@@ -320,23 +306,15 @@ function editor_kind_to_lang(kind) {
   }
 }
 
-/* The file extension indicates a documentation file (.md, .lpdoc) */
-function file_ext_is_doc(ext) {
-  return file_ext_def[ext].action == 'doc';
-}
-
 /* --------------------------------------------------------------------------- */
 
 // lpdocPG:
 //   'raw': do not setup pgset (custom setups)
 //   'runnable': setup runnable code blocks in a LPdoc document
 //   'playground': setup a playground
-if (typeof lpdocPG === 'undefined') {
+if (window.lpdocPG === 'undefined') {
   console.error('loading ciao_playground.js without lpdocPG');
-  var lpdocPG = 'raw';
-}
-if (typeof urlPREFIX === 'undefined') {
-  var urlPREFIX = ''; 
+  window.lpdocPG = 'raw';
 }
 
 // ===========================================================================
@@ -346,236 +324,35 @@ if (typeof urlPREFIX === 'undefined') {
 //   better ways?
 
 /* NOTE: Do not use res_URL for third parties, only urlPREFIX */
-var require = { paths: { vs: urlPREFIX+'/node_modules/monaco-editor/min/vs' } };
+window.require = { paths: { vs: urlPREFIX+'/node_modules/monaco-editor/min/vs' } };
 (function() {
   //importCSS('/playground/css/ciao_playground.css'); // (better from main html)
   importCSS(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.css');
-  // aux for UI
-  importScript(urlPREFIX+'/playground/js/split.min.js'); // old split.js
   // Ciao menu html library
-  importScript(urlPREFIX+'/playground/js/ciao_menu.js');
+  importScript(res_URL('/playground/js/ciao_menu.js'));
   // monaco
   importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/loader.js');
   importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.js');
   importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.nls.js');
   // Ciao syntax for monaco
-  importScript(urlPREFIX+'/playground/js/syntax/ciao-language.js');
-  importScript(urlPREFIX+'/playground/js/syntax/ciao-toplevel-language.js');
+  importScript(res_URL('/playground/js/syntax/ciao-language.js'));
+  importScript(res_URL('/playground/js/syntax/ciao-toplevel-language.js'));
   // Ciao engine and interface (ciaowasm)
   importScript(res_URL('/js/ciao-prolog.js'));
 })();
 
 // ---------------------------------------------------------------------------
-// * UI - Modal dialog windows
+// * UI helper code
 
-class Modal {
-  constructor() {
-    this.screen_el = null;
-    this.content_el = null;
-    this.key_handler = null;
-  }
+import Split from 'split.js'; // (external)
 
-  get_elm() {
-    return this.content_el;
-  }
-
-  // TODO: improve...
-  /* force wide dialog */
-  set_wide() {
-    let m = this.content_el;
-    m.style.maxWidth = "calc(100% - 64px)";
-    m.style.width = "calc(100% - 64px)";
-    m.style.maxHeight = "calc(100% - 32px - 96px)";
-    m.style.height = "calc(100% - 32px - 96px)";
-    m.style.padding = "0px";
-  }
-
-  /* (un)set visibility */
-  set_visible(visibility) {
-    function set_visible(elm, visible) {
-      let d = visible ? 'block' : 'none';
-      if (elm.style.display !== d) {
-        elm.style.display = d;
-      }
-    }
-    set_visible(this.screen_el, visibility);
-    set_visible(this.content_el, visibility);
-  }
-
-  alloc(base_el) {
-    let dp = elem_cn('div', 'modal-screen');
-    dp.style.display = "none";
-    this.screen_el = dp;
-    let dpc = elem_cn('div', 'modal-content');
-    dpc.style.display = "none";
-    this.content_el = dpc;
-    dp.appendChild(dpc);
-    base_el.appendChild(dp);
-  }
-
-  remove() {
-    if (!this.screen_el) return;
-    this.content_el.remove();
-    this.screen_el.remove();
-    this.content_el = null;
-    this.screen_el = null;
-  }
-
-  // Set visible, set key listener
-  open() {
-    this.set_visible(true);
-    const key_handler = (e) => {
-      if (e.keyCode == 27 || e.keyCode == 32 || e.keyCode == 13 || e.keyCode == 81) {
-        this.close();
-      }
-    };
-    this.key_handler = key_handler;
-    const close_modal = () => {
-      this.set_visible(false);
-      this.remove();
-      window.removeEventListener('keydown', this.key_handler);
-    };
-    window.addEventListener('keydown', this.key_handler);
-  }
-
-  // Set invisible and remove
-  close() {
-    this.set_visible(false);
-    this.remove();
-    window.removeEventListener('keydown', this.key_handler);
-  }
-}
+import { Modal, btn_dropdown_act, Layout, layout_modif_list, Vis } from './ui_aux.js';
 
 // ---------------------------------------------------------------------------
-// * UI - Helper for dropdowns
+// * SVGs icons
 
-// Dropdown button with pg actions in the item list
-// TODO: move to lpdoc.js?
-function btn_dropdown_act(pg, menu, title, btn_text_el, items) {
-  let do_action = {};
-  for (let x of items) { do_action[x.k] = x.a; }
-  return new DropdownButton(menu, title, btn_text_el, items,
-                            value => {
-                              (async() => {
-                                await do_action[value](pg);
-                              })();
-                            });
-}
+import { get_icon } from './svg_icons.js';
 
-// ---------------------------------------------------------------------------
-// * UI - Layouts for playground
-
-var layout_modif_list = [
-  { k:'E', n:'Editor' }, // Toggle editor
-  { k:'T', n:'Toplevel' }, // Toggle toplevel
-  { k:'P', n:'Preview (normal)' }, // Toggle preview
-  { k:'Pt', n:'Preview (tall)' }, // Toggle preview (in tall mode)
-  { k:'Pw', n:'Preview (wide)' } // Toggle preview (in wide mode)
-];
-
-class Layout {
-  static create(modifs) {
-    let p = new Layout();
-    for (const m of modifs) { p.toggle(m); }
-    return p;
-  }
-  constructor() {
-    this.e = false;
-    this.t = false;
-    this.p = false;
-  }
-  set(o) {
-    this.e = o.e;
-    this.t = o.t;
-    this.p = o.p;
-  }
-  is_empty() {
-    let c = 0;
-    if (this.e !== false) c++;
-    if (this.t !== false) c++;
-    if (this.p !== false) c++;
-    return c == 0;
-  }
-  // Toggle layout
-  toggle(layout_modif) {
-    let c = 0;
-    let prev = new Layout();
-    prev.set(this);
-    switch(layout_modif) {
-    case 'E': this.e = !this.e; break;
-    case 'T': this.t = !this.t; break;
-    case 'P': this.p = (this.p !== true ? true : false); break;
-    case 'Pt': this.p = (this.p !== 'tall' ? 'tall' : false); break;
-    case 'Pw': this.p = (this.p !== 'wide' ? 'wide' : false); break;
-    }
-    if (this.is_empty()) this.set(prev); // restore 
-  }
-  enabled_modif(layout_modif) {
-    switch(layout_modif) {
-    case 'E': return this.e === true;
-    case 'T': return this.t === true;
-    case 'P': return this.p === true;
-    case 'Pt': return this.p === 'tall';
-    case 'Pw': return this.p === 'wide';
-    }
-    return false;
-  }
-  // Get layout sequence (ls) array (see gen_layout)
-  get_ls(narrow) {
-    let ls = '';
-    function upd_(ls, x, n) {
-      if (ls=='') {
-        if (x!==false) return n;
-      } else if (Array.isArray(ls)) { // rebalance
-        if (x===true) return [ls[0],ls[1],['v',ls[2],n]];
-        if (x==='tall') return [ls[0],['v',ls[1],ls[2]],n];
-        if (x==='wide') return ['v',ls,n];
-      } else {
-        if (x===true) return ['h',ls,n];
-        if (x==='tall') return ['h',ls,n];
-        if (x==='wide') return ['v',ls,n];
-      }
-      return ls;
-    }
-    ls = upd_(ls, this.e, 'E');
-    ls = upd_(ls, this.t, 'T');
-    ls = upd_(ls, this.p, 'P');
-    if (narrow && Array.isArray(ls) && ls[0] == 'h') {
-      ls[0] = 'v';
-    }
-    return ls;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// * SVGs (Note: clone with .cloneNode(true) if needed)
-
-// TODO: customize svg class
-const help_svg = elem_from_str(`<svg class="header-icon-img" version="1.1" viewBox="0 0 34 34" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g>
-<path d="M17.123,9.2c-1.44,0-2.642,0.503-3.604,1.32S11.994,12,11.832,14h2.937c0.064-1,0.303-1.231,0.716-1.611 s0.926-0.618,1.541-0.618c0.615,0,1.116,0.174,1.504,0.571c0.389,0.396,0.583,0.882,0.583,1.48s-0.187,1.094-0.558,1.499 l-1.772,1.769c-0.518,0.518-0.626,0.934-0.78,1.249C15.849,18.654,16,19.133,16,19.78V21h2v-0.832c0-0.646,0.289-1.148,0.581-1.504 c0.112-0.129,0.333-0.287,0.521-0.473c0.186-0.187,0.448-0.405,0.715-0.656c0.267-0.25,0.5-0.457,0.662-0.619 c0.161-0.161,0.404-0.437,0.712-0.825c0.533-0.647,0.805-1.456,0.805-2.427c0-1.408-0.45-2.503-1.356-3.289 C19.732,9.592,18.563,9.2,17.123,9.2z" fill="currentColor"/>
-<path d="M16.94,22.145c-0.51,0-0.946,0.179-1.311,0.534c-0.364,0.356-0.546,0.78-0.546,1.274 c0,0.493,0.186,0.914,0.558,1.262c0.372,0.348,0.813,0.521,1.322,0.521c0.51,0,0.947-0.178,1.311-0.533 c0.363-0.356,0.546-0.781,0.546-1.274s-0.187-0.914-0.559-1.263C17.891,22.318,17.45,22.145,16.94,22.145z" fill="currentColor"/>
-<path d="M17,0C7.611,0,0,7.611,0,17s7.611,17,17,17s17-7.611,17-17S26.389,0,17,0z M17,31C9.268,31,3,24.732,3,17 C3,9.268,9.268,3,17,3c7.732,0,14,6.268,14,14C31,24.732,24.732,31,17,31z" fill="currentColor"/>
-</g></svg>`);
-const layout_svg = elem_from_str(`<svg class="header-icon-img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><g>
-<path d="M21 20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v16zM11 5H5v14h6V5zm8 8h-6v6h6v-6zm0-8h-6v6h6V5z" fill-rule="nonzero" fill="currentColor"/>
-</g></svg>`);
-const github_svg = elem_from_str(`<svg class="header-icon-img" version="1.0" viewBox="0 0 32 32" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<path clip-rule="evenodd" d="M16.003,0C7.17,0,0.008,7.162,0.008,15.997
-c0,7.067,4.582,13.063,10.94,15.179c0.8,0.146,1.052-0.328,1.052-0.752c0-0.38,0.008-1.442,0-2.777
-c-4.449,0.967-5.371-2.107-5.371-2.107c-0.727-1.848-1.775-2.34-1.775-2.34c-1.452-0.992,0.109-0.973,0.109-0.973
-c1.605,0.113,2.451,1.649,2.451,1.649c1.427,2.443,3.743,1.737,4.654,1.329c0.146-1.034,0.56-1.739,1.017-2.139
-c-3.552-0.404-7.286-1.776-7.286-7.906c0-1.747,0.623-3.174,1.646-4.292C7.28,10.464,6.73,8.837,7.602,6.634
-c0,0,1.343-0.43,4.398,1.641c1.276-0.355,2.645-0.532,4.005-0.538c1.359,0.006,2.727,0.183,4.005,0.538
-c3.055-2.07,4.396-1.641,4.396-1.641c0.872,2.203,0.323,3.83,0.159,4.234c1.023,1.118,1.644,2.545,1.644,4.292
-c0,6.146-3.74,7.498-7.304,7.893C19.479,23.548,20,24.508,20,26c0,2,0,3.902,0,4.428c0,0.428,0.258,0.901,1.07,0.746
-C27.422,29.055,32,23.062,32,15.997C32,7.162,24.838,0,16.003,0z"
-fill="currentColor" fill-rule="evenodd"/>
-</svg>`);
-const share_svg = elem_from_str(`<svg class="header-icon-img" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-<path d="m8.5 4c.27614 0 .5.22386.5.5 0 .24545778-.17687704.4496079-.41012499.49194425l-.08987501.00805575h-3c-.77969882 0-1.420449.59488554-1.49313345 1.35553954l-.00686655.14446046v8c0 .7796706.59488554 1.4204457 1.35553954 1.4931332l.14446046.0068668h8c.7796706 0 1.4204457-.5949121 1.4931332-1.3555442l.0068668-.1444558v-1c0-.2761.2239-.5.5-.5.2454222 0 .4496.1769086.4919429.4101355l.0080571.0898645v1c0 1.325472-1.0315469 2.4100378-2.3356256 2.4946823l-.1643744.0053177h-8c-1.3254816 0-2.41003853-1.0315469-2.49468231-2.3356256l-.00531769-.1643744v-8c0-1.3254816 1.03153766-2.41003853 2.33562452-2.49468231l.16437548-.00531769zm4.768-.89136.0617.05301 4.4971 4.42118c.2099.20633.229.53775.0573.76685l-.0572.06544-4.4971 4.42258c-.3378.3322-.8869.1189-.9469-.3338l-.0053-.0823v-2.0955l-.2577.0232c-1.8003.1924-3.52574 1.0235-5.18729 2.5071-.38943.3478-.99194.019-.92789-.5063.49872-4.09021 2.58567-6.34463 6.14828-6.62742l.2246-.01511v-2.12975c0-.47977.5302-.73818.8904-.46918z" fill="currentColor"/>
-</svg>`);
-const edit_svg = elem_from_str(`<svg class="header-icon-img" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 348.882 348.882" xml:space="preserve"><g stroke-width="0"></g><g stroke-linecap="round" stroke-linejoin="round"></g><g> <g> <path d="M333.988,11.758l-0.42-0.383C325.538,4.04,315.129,0,304.258,0c-12.187,0-23.888,5.159-32.104,14.153L116.803,184.231 c-1.416,1.55-2.49,3.379-3.154,5.37l-18.267,54.762c-2.112,6.331-1.052,13.333,2.835,18.729c3.918,5.438,10.23,8.685,16.886,8.685 c0,0,0.001,0,0.001,0c2.879,0,5.693-0.592,8.362-1.76l52.89-23.138c1.923-0.841,3.648-2.076,5.063-3.626L336.771,73.176 C352.937,55.479,351.69,27.929,333.988,11.758z M130.381,234.247l10.719-32.134l0.904-0.99l20.316,18.556l-0.904,0.99 L130.381,234.247z M314.621,52.943L182.553,197.53l-20.316-18.556L294.305,34.386c2.583-2.828,6.118-4.386,9.954-4.386 c3.365,0,6.588,1.252,9.082,3.53l0.419,0.383C319.244,38.922,319.63,47.459,314.621,52.943z" fill="currentColor"></path> <path d="M303.85,138.388c-8.284,0-15,6.716-15,15v127.347c0,21.034-17.113,38.147-38.147,38.147H68.904 c-21.035,0-38.147-17.113-38.147-38.147V100.413c0-21.034,17.113-38.147,38.147-38.147h131.587c8.284,0,15-6.716,15-15 s-6.716-15-15-15H68.904c-37.577,0-68.147,30.571-68.147,68.147v180.321c0,37.576,30.571,68.147,68.147,68.147h181.798 c37.576,0,68.147-30.571,68.147-68.147V153.388C318.85,145.104,312.134,138.388,303.85,138.388z" fill="currentColor"></path> </g> </g></svg>`);
-      
 // ---------------------------------------------------------------------------
 // * Create Monaco editor component (both for code and toplevel)
 
@@ -666,39 +443,6 @@ function create_pg_editor(container, text, kind, opts) {
     ed.onDidFocusEditorText(() => ctxkey.set(true));
   }
   return ed;
-}
-
-// ---------------------------------------------------------------------------
-// * Visibility state
-
-/** Use this class to keep track a set of attributes and their values,
-  and trigger actions when these attributes changes. */
-class Vis {
-  #ref;
-  #curr;
-  constructor() {
-    this.#ref = {};
-    this.#curr = {};
-  }
-  // Execute f(ref[name]) when ref[name] is being updated (w.r.t. curr[name])
-  inc_update(name, f) {
-    // (store value with JSON.stringify to compare elements) // TODO: better way?
-    let str = JSON.stringify(this.#ref[name]);
-    if (this.#curr[name] !== str) {
-      this.#curr[name] = str;
-      f(this.#ref[name]);
-    }
-  }
-  // Force an update of curr[name] 
-  force_update(name) {
-    this.#curr[name] = null;
-  }
-  get(name) {
-    return this.#ref[name];
-  }
-  set(name, v) {
-    this.#ref[name] = v;
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,7 +807,7 @@ class PGCell {
         let btn_el = btn('lpdoc-runnable-button', "Edit mode", '', (() => {
           toggle_presentation(this).then(() => {}); // TODO: use "async () => { ... }" instead?
         }));
-        btn_el.appendChild(edit_svg.cloneNode(true));
+        btn_el.appendChild(get_icon('edit'));
         btn_el.classList.add("opacity-transition");
         el.appendChild(btn_el);
         this.layout_el.appendChild(el);
@@ -1545,7 +1289,7 @@ class PGCell {
     const btn =
           new DropdownButton(menu_el,
                              "Change layout",
-                             layout_svg.cloneNode(true),
+                             get_icon('layout'),
                              layout_modif_list,
                              value => {
                                this.vis.get('layout').toggle(value);
@@ -1733,7 +1477,7 @@ class PGCell {
   #setup_share_button(menu_el) {
     const el = elem_cn('button', 'menu-button');
     el.title = 'Copy a link to this code or document';
-    el.appendChild(share_svg.cloneNode(true));
+    el.appendChild(get_icon('share'));
     const msg_el = document.createTextNode("Share!");
     el.appendChild(msg_el);
     el.onclick = () => { handle_share(el, msg_el, this); };
@@ -3756,14 +3500,14 @@ function create_header() {
     return el0;
   }
   // right_header_el.appendChild(a("/ciao/build/doc/ciao_playground.html/", "Manual"));
-  right_header_el.appendChild(a("/ciao/build/doc/ciao_playground.html/ciao_playground_using.html", help_svg.cloneNode(true)));
+  right_header_el.appendChild(a("/ciao/build/doc/ciao_playground.html/ciao_playground_using.html", get_icon('help')));
   right_header_el.appendChild(a("/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html", document.createTextNode("Embed")));
   // right_header_el.appendChild(a("/ciao/build/doc/ciao.html/", document.createTextNode("Docs")));
   right_header_el.appendChild(a("/documentation.html", document.createTextNode("Docs")));
   if (playgroundCfg.with_github_stars) {
     setup_github_stars(right_header_el);
   } else {
-    right_header_el.appendChild(a("https://github.com/ciao-lang/ciao", github_svg.cloneNode(true)));
+    right_header_el.appendChild(a("https://github.com/ciao-lang/ciao", get_icon('github')));
   }
   return header_el;
 }
@@ -3771,22 +3515,22 @@ function create_header() {
 // ===========================================================================
 // * Startup code
 
-if (lpdocPG === 'runnable') setup_mathjax();
-if (lpdocPG === 'playground') show_cover();
+if (window.lpdocPG === 'runnable') setup_mathjax();
+if (window.lpdocPG === 'playground') show_cover();
 
 window.onload = function () {
-  if (lpdocPG === 'playground') hide_cover();
+  if (window.lpdocPG === 'playground') hide_cover();
   // Set CSS theme as soon as possible to avoid flickering
   // Editor theme is selected on creation. It will be updated if needed.
   update_theme_hook();
 
-  if (lpdocPG !== 'raw') {
+  if (window.lpdocPG !== 'raw') {
     // (collection of playgrounds for this document)
     var pgset = new PGSet();
     pgset.attach_main_doc(main_doc);
     const base_el = document.body;
     (async() => {
-      if (lpdocPG === 'runnable') { // LPdoc with runnable code
+      if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
         const code = await initial_editor_code();
