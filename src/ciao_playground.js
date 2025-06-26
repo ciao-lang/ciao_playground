@@ -582,7 +582,7 @@ class PGCell {
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
       this.editor = create_pg_editor(this.editor_el, code.str, kind, {autoresize: true});
-      this.editor.ed.getModel().onDidChangeContent(e => {
+      this.editor.on_change_content(e => {
         this.set_code_status('unknown');
       });
       this.set_code_status('unknown'); // set code status (if applicable)
@@ -592,7 +592,7 @@ class PGCell {
       add_emacs_bindings(this.editor);
       add_playground_bindings(this.editor, this);
       // Save to local storage when content changes (with a delay)
-      this.editor.ed.getModel().onDidChangeContent(e => {
+      this.editor.on_change_content(e => {
         this.autosave_redo = true;
         this.#sched_autosave();
       });
@@ -834,9 +834,9 @@ class PGCell {
 
   /** Any of the editors have focus */
   has_focus() {
-    return ((this.editor !== null && this.editor.ed.hasWidgetFocus()) ||
+    return ((this.editor !== null && this.editor.has_focus()) ||
             (this.toplevel !== null && this.toplevel.has_focus()) ||
-            (this.previewEd !== null && this.previewEd.ed.hasWidgetFocus()) ||
+            (this.previewEd !== null && this.previewEd.has_focus()) ||
             (this.preview_doc !== null && this.preview_doc.has_focus()));
   }
 
@@ -844,9 +844,9 @@ class PGCell {
 
   /** Update layout of editors (after redimensioning) */
   update_dimensions() {
-    if (this.editor !== null) this.editor.ed.layout();
+    if (this.editor !== null) this.editor.update_dimensions();
     if (this.toplevel !== null) this.toplevel.update_dimensions();
-    if (this.previewEd !== null) this.previewEd.ed.layout();
+    if (this.previewEd !== null) this.previewEd.update_dimensions();
     if (this.preview_doc !== null) this.preview_doc.update_dimensions();
   }
 
@@ -854,10 +854,10 @@ class PGCell {
 
   /** Change focus (editor <-> toplevel). */
   change_focus() {
-    if (this.editor.ed.hasWidgetFocus()) {
-      this.toplevel.editor.focus();
+    if (this.editor.has_focus()) {
+      this.toplevel.editor.set_focus();
     } else {
-      this.editor.ed.focus();
+      this.editor.set_focus();
     }
   }
 
@@ -2032,53 +2032,29 @@ async function fetch_from_local(p) {
 // * Common playground bindings 
 
 function add_playground_bindings(editor, pg) {
-  let ed = editor.ed;
-  const KM = monaco.KeyMod;
-  const KC = monaco.KeyCode;
-
   // Save file to local file-system (C-x C-s)
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyS), () => {
-    pg.download_file(); // like 'save' button
-  });
-
+  editor.set_key("C-x C-s", () => { pg.download_file(); }); // like 'save' button
   // Go to the other window (C-x o)
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyO), () => {
-    pg.change_focus();
-  });
-
+  editor.set_key("C-x o", () => { pg.change_focus(); });
   // Save and run code (C-c l)
   if (pg.pgCfg.has_load_button) {
-    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyL), () => {
-      load_code(pg).then(() => {});
-    });
+    editor.set_key("C-c l", () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
   }
-
   // Run tests in current module (C-c u)
   if (pg.pgCfg.has_run_tests_button) {
-    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyU), () => {
-      run_tests(pg).then(() => {});
-    });
+    editor.set_key("C-c u", () => { run_tests(pg).then(() => {}); });
   }
-
   // Debug source code (C-c d)
   if (pg.pgCfg.has_debug_button) { // debug
-    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyD), () => {
-      debug(pg).then(() => {});
-    });
+    editor.set_key("C-c d", () => { debug(pg).then(() => {}); });
   }
-
   // Document source code (C-c D)
   if (pg.pgCfg.has_doc_button) {
-    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyD), () => {
-      gen_doc_preview(pg).then(() => {});
-    });
+    editor.set_key("C-c S-d", () => { gen_doc_preview(pg).then(() => {}); });
   }
-
   // Analyze and check assertions (C-c V)
   if (pg.pgCfg.has_acheck_button) {
-    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyV), () => {
-      acheck(pg).then(() => {});
-    });
+    editor.set_key("C-c S-v", () => { acheck(pg).then(() => {}); });
   }
 }
 
@@ -2237,14 +2213,14 @@ class Comint {
 
   /* Check if the editor component is focused */
   has_focus() {
-    return this.editor.ed.hasWidgetFocus();
+    return this.editor.has_focus();
   }
 
   /* ---------------------------------------------------------------------- */
 
   /* Update layout of editors */
   update_dimensions() {
-    this.editor.ed.layout();
+    this.editor.update_dimensions();
   }
 
   /* Update (internal) layout (incrementally) */
@@ -2623,50 +2599,24 @@ class Comint {
   /* Emacs key bindings and custom for comint */
   set_keymap() {
     // Constants
-    const KM = monaco.KeyMod;
-    const KC = monaco.KeyCode;
-
     add_emacs_bindings(this.editor);
-
     if (this.with_prompt) {
-      // Ring up (up arrow)
-      this.editor.ed.addCommandFocused(KC.UpArrow, () => {
-        this.#ring_up();
-      });
-      // Ring up (C-p)
-      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyP, () => {
-        this.#ring_up();
-      });
-      // Ring down (down arrow)
-      this.editor.ed.addCommandFocused(KC.DownArrow, () => {
-        this.#ring_down();
-      });
-      // Ring down (C-n)
-      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyN, () => {
-        this.#ring_down();
-      });
-      // Clean screen (C-l)
-      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyL, () => {
-        this.clear_text_above();
-      });
-      // Move cursor to the beginning of line, avoid the prompt
-      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyA, () => {
-        this.#treat_line_start();
-      });
-      // Move left, avoid the prompt
-      this.editor.ed.addCommandFocused(KC.LeftArrow, () => {
-        this.#treat_left_arrow();
-      });
-      // Treat the enter binding to run the written query (Enter)
-      this.editor.ed.addCommandFocused(KC.Enter, () => {
-        this.treat_enter().then(() => {});
-      });
+      [ 
+        ["UP", () => { this.#ring_up(); }], // Ring up (up arrow)
+        ["C-p", () => { this.#ring_up(); }], // Ring up (C-p)
+        ["DOWN", () => { this.#ring_down(); }], // Ring down (down arrow)
+        ["C-n", () => { this.#ring_down(); }], // Ring down (C-n)
+        ["C-l", () => { this.clear_text_above(); }], // Clean screen (C-l)
+        ["C-a", () => { this.#treat_line_start(); }], // Move cursor to the beginning of line, avoid the prompt
+        ["LEFT", () => { this.#treat_left_arrow(); }], // Move left, avoid the prompt
+        ["RET", () => { this.treat_enter().then(() => {}); }] // Treat the enter binding to run the written query (Enter)
+      ].forEach(([key, handler]) => this.editor.set_key(key, handler));
       // Other playground commands
       add_playground_bindings(this.editor, this.pg);
     }
 
     // Abort running query (C-c C-c)
-    this.editor.ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.WinCtrl | KC.KeyC), () => {
+    this.editor.set_key("C-c C-c", () => {
       const cproc = this.pg.cproc;
       if (cproc.state === QueryState.RUNNING) {
         this.display('C-c C-c\n');

@@ -32,11 +32,119 @@ const editor_theme = {
 };
 
 // ---------------------------------------------------------------------------
-// * Create Monaco editor component (both for code and toplevel)
+// * Editor component abstraction (both for code and toplevel)
 
 class PGEditor {
   constructor(ed) {
     this.ed = ed; // monaco editor component
+  }
+  has_focus() {
+    return this.ed.hasWidgetFocus();
+  }
+  set_focus() {
+    this.ed.focus();
+  }
+  update_dimensions() {
+    this.ed.layout();
+  }
+  on_change_content(m) {
+    this.ed.getModel().onDidChangeContent(m);
+  }
+  set_key(k, m) {
+    this.ed.addCommandFocused(tr_key(k), m);
+  }
+}
+
+var emacs_key_to_monaco = undefined;
+var emacs_modif_to_monaco = undefined;
+
+function ensure_init_key_tbl() {
+  if (emacs_key_to_monaco !== undefined) return;
+  const KM = monaco.KeyMod;
+  const KC = monaco.KeyCode;
+  emacs_key_to_monaco = {
+    // Letters
+    'a': KC.KeyA, 'b': KC.KeyB, 'c': KC.KeyC,
+    'd': KC.KeyD, 'e': KC.KeyE, 'f': KC.KeyF,
+    'g': KC.KeyG, 'h': KC.KeyH, 'i': KC.KeyI,
+    'j': KC.KeyJ, 'k': KC.KeyK, 'l': KC.KeyL,
+    'm': KC.KeyM, 'n': KC.KeyN, 'o': KC.KeyO,
+    'p': KC.KeyP, 'q': KC.KeyQ, 'r': KC.KeyR,
+    's': KC.KeyS, 't': KC.KeyT, 'u': KC.KeyU,
+    'v': KC.KeyV, 'w': KC.KeyW, 'x': KC.KeyX,
+    'y': KC.KeyY, 'z': KC.KeyZ,
+    // Numbers
+    '0': KC.Digit0, '1': KC.Digit1,
+    '2': KC.Digit2, '3': KC.Digit3,
+    '4': KC.Digit4, '5': KC.Digit5,
+    '6': KC.Digit6, '7': KC.Digit7,
+    '8': KC.Digit8, '9': KC.Digit9,
+    // Punctuation and symbols
+    '-': KC.Minus,
+    '=': KC.Equal,
+    '[': KC.BracketLeft,
+    ']': KC.BracketRight,
+    '\\': KC.Backslash,
+    ';': KC.Semicolon,
+    '\'': KC.Quote,
+    ',': KC.Comma,
+    '.': KC.Period,
+    '/': KC.Slash,
+    '`': KC.Backquote,
+    'SPC': KC.Space,
+    // ' ': KC.Space, // Accept plain space too // TODO: problematic...
+    // Emacs special keys
+    'RET': KC.Enter,
+    'LFD': KC.Enter,
+    'ESC': KC.Escape,
+    'DEL': KC.Backspace,
+    'BS': KC.Backspace,
+    'TAB': KC.Tab,
+    'INS': KC.Insert,
+    'HOME': KC.Home,
+    'END': KC.End,
+    'PGUP': KC.PageUp,
+    'PGDN': KC.PageDown,
+    'LEFT': KC.LeftArrow,
+    'RIGHT': KC.RightArrow,
+    'UP': KC.UpArrow,
+    'DOWN': KC.DownArrow,
+    // Function keys
+    'F1': KC.F1,  'F2': KC.F2,
+    'F3': KC.F3,  'F4': KC.F4,
+    'F5': KC.F5,  'F6': KC.F6,
+    'F7': KC.F7,  'F8': KC.F8,
+    'F9': KC.F9,  'F10': KC.F10,
+    'F11': KC.F11,'F12': KC.F12
+  };
+  emacs_modif_to_monaco = {
+    'C': KM.WinCtrl,
+    'M': KM.Alt,
+    'S': KM.Shift
+  };
+}
+
+function tr_key(k) {
+  ensure_init_key_tbl();
+  const keys = k.trim().split(/\s+/).map(part => {
+    const mods = part.split('-');
+    const keyStr = mods.pop(); // last element is the key name
+    let key = emacs_key_to_monaco[keyStr];
+    if (!key) throw new Error(`Unknown key: ${keyStr}`);
+    for (const m of mods) {
+      const bit = emacs_modif_to_monaco[m];
+      if (!bit) throw new Error(`Unknown modifier: ${m}`);
+      key |= bit;
+    }
+    return key;
+  });
+  if (keys.length == 2) {
+    const KM = monaco.KeyMod;
+    return KM.chord(keys[0], keys[1]);
+  } else if (keys.length == 1) {
+    return keys[0];
+  } else {
+    throw new Error(`Unknown chord: ${k}`);
   }
 }
 
@@ -154,84 +262,36 @@ export function editor_kind_to_lang(kind) {
 
 /* Adds some Emacs edition key bindings */
 export function add_emacs_bindings(editor) {
-  let ed = editor.ed;
-  const KM = monaco.KeyMod;
-  const KC = monaco.KeyCode;
-
   /*
-    Bindings by default:
+    Bindings availabe in monaco by default (before this patch):
     - Move cursor to line start (C-a)
     - Move cursor to line end (C-e)
     - Move cursor up (C-p)
     - Move cursor down (C-n)
     - Move cursor right (C-f)
     - Move cursor left (C-b)
-    - Delete left character (C-h)
+    - Delete left character (C-h) // TODO: not emacs!
     - Kill selected text (C-k)
-    - Insert line below (C-o)
-    - Move to line (Cmd-g)
+    - Insert line below (C-o) // TODO: not emacs!
+    - Move to line (Cmd-g) // TODO: not emacs!
   */
-
-  // Find key binding (C-s and C-r)
-  ed.addCommandFocused(KM.WinCtrl | KC.KeyS, () => {
-    ed.trigger('editor', 'actions.find');
-  });
-  ed.addCommandFocused(KM.WinCtrl | KC.KeyR, () => {
-    ed.trigger('editor', 'actions.find');
-  });
-
-  // Select all binding (C-x C-p)
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyP), () => {
-    // ed.getAction('editor.action.selectAll').run();
-    ed.trigger('editor', 'editor.action.selectAll');
-  });
-
-  // Insert line after binding (C-m)
-  ed.addCommandFocused(KM.WinCtrl | KC.KeyM, () => {
-    ed.trigger('editor', 'editor.action.insertLineAfter');
-  });
-
-  // Undo binding (C-z and C-x u)
-  ed.addCommandFocused(KM.WinCtrl | KC.KeyZ, () => {
-    ed.trigger(null, 'undo');
-  });
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyU), () => {
-    ed.trigger(null, 'undo');
-  });
-
-  // Tranform selected text to upper case binding (C-x C-u)
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyU), () => {
-    ed.trigger('editor', 'editor.action.transformToUppercase');
-  });
-
-  // Tranform selected text to lower case binding (C-x C-l)
-  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyL), () => {
-    ed.trigger('editor', 'editor.action.transformToLowercase');
-  });
-
-  // Delete right word (M-d)
-  ed.addCommandFocused(KM.chord(KC.Escape, KC.KeyD), () => {
-    ed.trigger(null, 'deleteWordRight');
-  });
-
-  // Page Up (M-v)
-  ed.addCommandFocused(KM.chord(KC.Escape, KC.KeyV), () => {
-    ed.trigger(null, 'cursorPageUp');
-  });
-  // Page Down (C-v)
-  ed.addCommandFocused(KM.WinCtrl | KC.KeyV, () => {
-    ed.trigger(null, 'cursorPageDown');
-  });
-
-  // Delete left word (M-backspace)
-  ed.addCommandFocused(KM.chord(KC.Escape, KC.Backspace), () => {
-    ed.trigger(null, 'deleteWordLeft');
-  });
-
-  // Comment line (M-;)
-  ed.addCommandFocused(KM.chord(KC.Escape, KC.Semicolon), () => {
-    ed.trigger(null, 'editor.action.commentLine');
-  });
+  [
+    ["C-s", 'actions.find'], // Find
+    ["C-r", 'actions.find'], // Find
+    ["C-x C-p", 'editor.action.selectAll'], // Select all
+    ["C-m", 'editor.action.insertLineAfter'], // Insert line after
+    ["C-z", 'undo'], // Undo
+    ["C-x u", 'undo'], // Undo
+    ["C-x C-u", 'editor.action.transformToUppercase'], // TODO: different in emacs?
+    ["C-x C-l", 'editor.action.transformToLowercase'], // TODO: different in emacs?
+    ["M-d", 'deleteWordRight'], // Delete right word (M-d) // TODO: Alt vs Escape vs Command?
+    ["M-v", 'cursorPageUp'], // Page Up
+    ["C-v", 'cursorPageDown'], // Page Down
+    ["M-DEL", 'deleteWordLeft'], // Delete left word (M-backspace)
+    ["M-;", 'editor.action.commentLine'], // Comment line (M-;) // TODO: not the same as in emacs!
+  ].forEach(([key, handlerId]) => editor.set_key(key, () => {
+    editor.ed.trigger('editor', handlerId);
+  }));
 }
 
 // ---------------------------------------------------------------------------
