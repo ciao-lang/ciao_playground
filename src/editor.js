@@ -1,0 +1,289 @@
+/**
+ * @title Editor component for the Ciao Prolog playground
+ * 
+ * Editor component based on the Monaco editor.
+ *
+ * @author The Ciao Development Team
+ */
+
+// ===========================================================================
+// * Dynamically load dependencies
+
+// TODO: not very fast but robust enough; better ways?
+/* NOTE: Do not use res_URL for third parties, only urlPREFIX */
+window.require = { paths: { vs: urlPREFIX+'/node_modules/monaco-editor/min/vs' } };
+(function() {
+  importCSS(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.css');
+  // monaco
+  importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/loader.js');
+  importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.js');
+  importScript(urlPREFIX+'/node_modules/monaco-editor/min/vs/editor/editor.main.nls.js');
+  // Ciao syntax for monaco
+  importScript(res_URL('/playground/js/syntax/ciao-language.js'));
+  importScript(res_URL('/playground/js/syntax/ciao-toplevel-language.js'));
+})();
+
+// ---------------------------------------------------------------------------
+
+/** Editor theme for each UI theme */
+const editor_theme = {
+  "light": "ciao-light",
+  "dark": "ciao-dark"
+};
+
+// ---------------------------------------------------------------------------
+// * Create Monaco editor component (both for code and toplevel)
+
+var pg_editor_num = 0;
+
+/* Create a playground editor component (file or toplevel). If
+   opts.autoresize==true then the size will dinamically change with
+   contents (for lpdoc-runnable). */
+export function create_pg_editor(container, text, kind, opts) {
+  const theme = editor_theme[get_actual_theme()];
+  let maxh = 500;
+  let minh = 0;
+  const ops = {
+    value: text,
+    scrollBeyondLastLine: false,
+    /* (same font size and family than in lpdoc.css) */
+    fontSize: "14px",
+    lineHeight: "17px", /* same result as in lpdoc.css */ 
+    fontFamily: "SFMono-Regular,Consolas,Liberation Mono,Menlo,monospace",
+    minimap: {
+      enabled: false
+    },
+    "bracketPairColorization.enabled": false,
+    theme: theme,
+    autoClosingBrackets: false,
+    overviewRulerLanes: 0,
+    renderLineHighlight: 'none',
+    automaticLayout: false /* Do not use! Expensive! */
+  };
+  if (kind == 'toplevel') {
+    Object.assign(ops, {
+      language: 'toplevel',
+      lineNumbers: 'off',
+      folding: 'false',
+      autoIndent: 'none',
+      guides: {
+        indentation: false
+      },
+      wordWrap: 'on'
+    });
+    maxh = 160;
+  } else {
+    var lang = editor_kind_to_lang(kind);
+    Object.assign(ops, {
+      language: lang,
+      lineNumbersMinChars: 3
+    });
+  }
+  if (opts.autoresize === true) {
+    Object.assign(ops, {
+      scrollbar: {
+        alwaysConsumeMouseWheel: false // TODO: good for automatic updateHeight
+      }
+    });
+  }
+  const ed = monaco.editor.create(container, ops);
+  if (opts.autoresize === true) {
+    //container.style.height = '300px';
+    let ignoreEvent = false;
+    const updateHeight = () => {
+      const w = container.clientWidth;
+      const h = Math.max(minh, Math.min(maxh, ed.getContentHeight()));
+      if (opts.noshrink === true) minh = h; // Force minh to prevent shrinking
+      //container.style.width = `${width}px`;
+      container.style.height = `${h}px`;
+      try {
+        ignoreEvent = true;
+        ed.layout({ width: w, height: h });
+      } finally {
+        ignoreEvent = false;
+      }
+    };
+    ed.onDidContentSizeChange(updateHeight);
+    ed.onDidLayoutChange(updateHeight); /* when scrollbars (dis)appear */
+    updateHeight();
+  }
+  {
+    // workaround regression in Monaco 0.32.0 https://github.com/microsoft/monaco-editor/issues/2947
+    // This creates a context key that is enabled only when the editor is focused.
+    const focused_key_name = `__isEditorFocused-${pg_editor_num}`;
+    pg_editor_num++;
+    //
+    ed.addCommandFocused = (keybinding, handler) => {
+      return ed.addCommand(keybinding, handler, focused_key_name);
+    };
+    const ctxkey = ed.createContextKey(focused_key_name, false);
+    ed.onDidBlurEditorWidget(() => ctxkey.set(false));
+    ed.onDidFocusEditorText(() => ctxkey.set(true));
+  }
+  return ed;
+}
+
+// ---------------------------------------------------------------------------
+// * Update editor theme
+
+export function update_editor_theme() {
+  monaco.editor.setTheme(editor_theme[get_actual_theme()]);
+}
+
+// ---------------------------------------------------------------------------
+// * Editor languages
+
+export function editor_kind_to_lang(kind) {
+  if (kind == 'markdown') {
+    return 'markdown';
+  } else if (kind == 'prolog') {
+    return 'ciao-prolog';
+  } else {
+    throw new Error("unknown editor kind");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// * Error/warning markers
+
+export function editor_set_markers(editor, file, msgs) {
+  let markers = create_markers(file, msgs); // create monaco markers
+  monaco.editor.setModelMarkers(editor.getModel(), 'errors', markers);
+}
+
+// Constants to distinguish between errors and warnings
+const ERROR = 0;
+const WARNING = 1;
+
+/**
+ * Generates an array containing all the needed markers for Monaco (only for the input file).
+ * @param {MsgObject} msgs - Object containing warnings and errors from the file.
+ * @returns {monaco.editor.IMarkerData[]} - Array containing markers for Monaco.
+ */
+function create_markers(file, msgs) {
+  let markers = [];
+  add_markers(file, msgs.errors, markers, ERROR);
+  add_markers(file, msgs.warnings, markers, WARNING);
+  return markers;
+}
+
+/**
+ * Loops through the elements of the `array` to add the content to `markers` in 
+ * the right format.
+ * @param {Error[]|Warning[]} array - Array of Error or Warning with the elements to loop.
+ * @param {monaco.editor.IMarkerData[]} markers - Array of markers to be filled.
+ * @param {number} type - Especifies whether it is an Error or a Warning.
+ */
+function add_markers(file, array, markers, type) {
+  // loop all array
+  array.forEach(e => {
+    if (e.file !== undefined && e.file !== file) return; // not this file
+    if (e.lines === undefined) return; // general error (no lines defined)
+
+    // lines parameter defined as: 'startLine-endLine'
+    let startLine = e.lines.slice(0, e.lines.indexOf('-'));
+    let endLine = e.lines.slice(e.lines.indexOf('-') + 1);
+
+    // add to the markers array
+    markers.push({
+      severity: (type === ERROR) ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+      startLineNumber: parseInt(startLine),
+      startColumn: 0,
+      endLineNumber: parseInt(endLine),
+      endColumn: 1000,
+      message: e.msg
+    });
+  });
+};
+
+// ---------------------------------------------------------------------------
+// * Debugger support
+
+/** Extract range from srcdbg_info */
+// TODO: this is an approximation similar to what is implemented in
+//   ciao-debugger.el, we'd need to identify goal locations (at
+//   compile time).
+export function editor_srcdbg_info_to_range(editor, info) {
+  const model = editor.getModel();
+  let search_range = new monaco.Range(info.ln0, 1, info.ln1+1, 1);
+  let text = model.getValueInRange(search_range);
+  // Tokenize the search region and find matches.
+  // See debugger_tr.pl for the meaning of num (it included substrings)
+  let tokens = monaco.editor.tokenize(text, 'ciao-prolog');
+  var cnt = 0;
+  for (let row = 0; row < tokens.length; row++) {
+    let line = model.getLineContent(info.ln0+row);
+    for (let tk = 0; tk < tokens[row].length; tk++) {
+      var offset = tokens[row][tk].offset;
+      var next_offset;
+      if (tk == tokens[row].length-1) {
+        next_offset = line.length;
+      } else {
+        next_offset = tokens[row][tk+1].offset;
+      }
+      let txt = line.slice(offset, next_offset);
+      // console.log(`(${row}) tk ${tk} ${offset} ${txt} ${tokens[row][tk].type}`);
+      let type = tokens[row][tk].type;
+      switch(type) {
+      case 'predefined.operator.ciao-prolog': break;
+      case 'type.identifier.ciao-prolog': break; // TODO: fix name (should be vars)
+      case 'string-single.ciao-prolog': break; // TODO: fix name (should be quoted atom)
+      case 'operator.ciao-prolog': break;
+      case 'source.ciao-prolog': 
+        // amend wrong tokenizer // TODO: fixme
+        if (txt.endsWith('.')) {
+          txt = txt.slice(0,-1);
+          next_offset--;
+        }
+        break;
+      case 'pred-name.ciao-prolog': break;
+      default: continue; // skip this token
+      }
+      // Increment for each (non-overlapping) occurrence in 'txt'
+      // (this is what we require for ciao-debugger.el)
+      var pos = 0;
+      while (pos < txt.length) {
+        pos = txt.indexOf(info.pred, pos);
+        if (pos === -1) break;
+        cnt++; // found one occurrence
+        pos += info.pred.length; // move forward
+      }
+      if (cnt === info.num) {
+        return new monaco.Range(info.ln0+row, offset+1, info.ln0+row, next_offset+1);
+      }
+    }
+  }
+  return search_range;
+}
+
+export function editor_mark_srcdbg_info(editor, cl, range, dbg_decorations) {
+  let decs = [];
+  if (cl !== null) {
+    // // mark the whole line // TODO: not working? wrong monaco version?
+    decs.push({
+      range: new monaco.Range(range.startLineNumber, 1, range.startLineNumber, 1),
+      options: {
+        isWholeLine: true,
+        className: cl+"-bg"
+      }
+    });
+    // and the token
+    decs.push({
+      range: range,
+      options: {
+        isWholeLine: false,
+        // after: { content: "..." }, // TODO: mark the goal, add bindings?
+        inlineClassName: cl
+      }
+    });
+    editor.revealLine(range.startLineNumber);
+  }
+  if (dbg_decorations !== undefined) {
+    dbg_decorations.clear();
+    dbg_decorations = undefined;
+  }
+  if (decs.length > 0) {
+    dbg_decorations = editor.createDecorationsCollection(decs);
+  }
+  return dbg_decorations;
+}
