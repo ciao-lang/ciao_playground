@@ -120,7 +120,7 @@ export function create_pg_editor(container, text, kind, opts) {
     ed.onDidBlurEditorWidget(() => ctxkey.set(false));
     ed.onDidFocusEditorText(() => ctxkey.set(true));
   }
-  return ed;
+  return { ed: ed };
 }
 
 // ---------------------------------------------------------------------------
@@ -144,11 +144,96 @@ export function editor_kind_to_lang(kind) {
 }
 
 // ---------------------------------------------------------------------------
+// * Emacs style bindings
+
+/* Adds some Emacs edition key bindings */
+export function add_emacs_bindings(editor) {
+  let ed = editor.ed;
+  const KM = monaco.KeyMod;
+  const KC = monaco.KeyCode;
+
+  /*
+    Bindings by default:
+    - Move cursor to line start (C-a)
+    - Move cursor to line end (C-e)
+    - Move cursor up (C-p)
+    - Move cursor down (C-n)
+    - Move cursor right (C-f)
+    - Move cursor left (C-b)
+    - Delete left character (C-h)
+    - Kill selected text (C-k)
+    - Insert line below (C-o)
+    - Move to line (Cmd-g)
+  */
+
+  // Find key binding (C-s and C-r)
+  ed.addCommandFocused(KM.WinCtrl | KC.KeyS, () => {
+    ed.trigger('editor', 'actions.find');
+  });
+  ed.addCommandFocused(KM.WinCtrl | KC.KeyR, () => {
+    ed.trigger('editor', 'actions.find');
+  });
+
+  // Select all binding (C-x C-p)
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyP), () => {
+    // ed.getAction('editor.action.selectAll').run();
+    ed.trigger('editor', 'editor.action.selectAll');
+  });
+
+  // Insert line after binding (C-m)
+  ed.addCommandFocused(KM.WinCtrl | KC.KeyM, () => {
+    ed.trigger('editor', 'editor.action.insertLineAfter');
+  });
+
+  // Undo binding (C-z and C-x u)
+  ed.addCommandFocused(KM.WinCtrl | KC.KeyZ, () => {
+    ed.trigger(null, 'undo');
+  });
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyU), () => {
+    ed.trigger(null, 'undo');
+  });
+
+  // Tranform selected text to upper case binding (C-x C-u)
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyU), () => {
+    ed.trigger('editor', 'editor.action.transformToUppercase');
+  });
+
+  // Tranform selected text to lower case binding (C-x C-l)
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyL), () => {
+    ed.trigger('editor', 'editor.action.transformToLowercase');
+  });
+
+  // Delete right word (M-d)
+  ed.addCommandFocused(KM.chord(KC.Escape, KC.KeyD), () => {
+    ed.trigger(null, 'deleteWordRight');
+  });
+
+  // Page Up (M-v)
+  ed.addCommandFocused(KM.chord(KC.Escape, KC.KeyV), () => {
+    ed.trigger(null, 'cursorPageUp');
+  });
+  // Page Down (C-v)
+  ed.addCommandFocused(KM.WinCtrl | KC.KeyV, () => {
+    ed.trigger(null, 'cursorPageDown');
+  });
+
+  // Delete left word (M-backspace)
+  ed.addCommandFocused(KM.chord(KC.Escape, KC.Backspace), () => {
+    ed.trigger(null, 'deleteWordLeft');
+  });
+
+  // Comment line (M-;)
+  ed.addCommandFocused(KM.chord(KC.Escape, KC.Semicolon), () => {
+    ed.trigger(null, 'editor.action.commentLine');
+  });
+}
+
+// ---------------------------------------------------------------------------
 // * Error/warning markers
 
 export function editor_set_markers(editor, file, msgs) {
   let markers = create_markers(file, msgs); // create monaco markers
-  monaco.editor.setModelMarkers(editor.getModel(), 'errors', markers);
+  monaco.editor.setModelMarkers(editor.ed.getModel(), 'errors', markers);
 }
 
 // Constants to distinguish between errors and warnings
@@ -204,7 +289,8 @@ function add_markers(file, array, markers, type) {
 //   ciao-debugger.el, we'd need to identify goal locations (at
 //   compile time).
 export function editor_srcdbg_info_to_range(editor, info) {
-  const model = editor.getModel();
+  let ed = editor.ed;
+  const model = ed.getModel();
   let search_range = new monaco.Range(info.ln0, 1, info.ln1+1, 1);
   let text = model.getValueInRange(search_range);
   // Tokenize the search region and find matches.
@@ -256,7 +342,8 @@ export function editor_srcdbg_info_to_range(editor, info) {
   return search_range;
 }
 
-export function editor_mark_srcdbg_info(editor, cl, range, dbg_decorations) {
+export function editor_mark_srcdbg_info(editor, cl, range) {
+  let ed = editor.ed;
   let decs = [];
   if (cl !== null) {
     // // mark the whole line // TODO: not working? wrong monaco version?
@@ -276,14 +363,13 @@ export function editor_mark_srcdbg_info(editor, cl, range, dbg_decorations) {
         inlineClassName: cl
       }
     });
-    editor.revealLine(range.startLineNumber);
+    ed.revealLine(range.startLineNumber);
   }
-  if (dbg_decorations !== undefined) {
-    dbg_decorations.clear();
-    dbg_decorations = undefined;
+  if (editor.dbg_decorations !== undefined) {
+    editor.dbg_decorations.clear();
+    editor.dbg_decorations = undefined;
   }
   if (decs.length > 0) {
-    dbg_decorations = editor.createDecorationsCollection(decs);
+    editor.dbg_decorations = ed.createDecorationsCollection(decs);
   }
-  return dbg_decorations;
 }

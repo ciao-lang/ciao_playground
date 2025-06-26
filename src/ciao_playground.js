@@ -335,6 +335,7 @@ import {
   create_pg_editor,
   update_editor_theme,
   editor_kind_to_lang,
+  add_emacs_bindings,
   editor_set_markers,
   editor_srcdbg_info_to_range,
   editor_mark_srcdbg_info
@@ -477,6 +478,7 @@ class PGCell {
         await this.cproc.ensure_started(this.toplevel);
       } else if (this.cell_data.kind == 'code') {
         await this.enable_response({noprompt: true, autoresize:true, noshrink: true});
+        this.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
         await this.cproc.ensure_started(this.toplevel);
       } else if (this.cell_data.kind == 'jseval') { // (expects an async function in 'jscode')
         let f = Function('"use strict";return (' +
@@ -580,7 +582,7 @@ class PGCell {
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
       this.editor = create_pg_editor(this.editor_el, code.str, kind, {autoresize: true});
-      this.editor.getModel().onDidChangeContent(e => {
+      this.editor.ed.getModel().onDidChangeContent(e => {
         this.set_code_status('unknown');
       });
       this.set_code_status('unknown'); // set code status (if applicable)
@@ -590,7 +592,7 @@ class PGCell {
       add_emacs_bindings(this.editor);
       add_playground_bindings(this.editor, this);
       // Save to local storage when content changes (with a delay)
-      this.editor.getModel().onDidChangeContent(e => {
+      this.editor.ed.getModel().onDidChangeContent(e => {
         this.autosave_redo = true;
         this.#sched_autosave();
       });
@@ -832,9 +834,9 @@ class PGCell {
 
   /** Any of the editors have focus */
   has_focus() {
-    return ((this.editor !== null && this.editor.hasWidgetFocus()) ||
+    return ((this.editor !== null && this.editor.ed.hasWidgetFocus()) ||
             (this.toplevel !== null && this.toplevel.has_focus()) ||
-            (this.previewEd !== null && this.previewEd.hasWidgetFocus()) ||
+            (this.previewEd !== null && this.previewEd.ed.hasWidgetFocus()) ||
             (this.preview_doc !== null && this.preview_doc.has_focus()));
   }
 
@@ -842,9 +844,9 @@ class PGCell {
 
   /** Update layout of editors (after redimensioning) */
   update_dimensions() {
-    if (this.editor !== null) this.editor.layout();
+    if (this.editor !== null) this.editor.ed.layout();
     if (this.toplevel !== null) this.toplevel.update_dimensions();
-    if (this.previewEd !== null) this.previewEd.layout();
+    if (this.previewEd !== null) this.previewEd.ed.layout();
     if (this.preview_doc !== null) this.preview_doc.update_dimensions();
   }
 
@@ -852,10 +854,10 @@ class PGCell {
 
   /** Change focus (editor <-> toplevel). */
   change_focus() {
-    if (this.editor.hasWidgetFocus()) {
+    if (this.editor.ed.hasWidgetFocus()) {
       this.toplevel.editor.focus();
     } else {
-      this.editor.focus();
+      this.editor.ed.focus();
     }
   }
 
@@ -976,6 +978,7 @@ class PGCell {
   /** Mark source debug info (unmark if info === null or source is not visible) */
   /* Note: based on ciao-debugger.el:ciao-debug-display-line */
   mark_srcdbg_info(info) {
+    if (this.editor === null) return; // (print_prompt may call it without an editor)
     if (info !== null && info.src === this.curr_mod_path()) {
       var cl;
       switch(info.port) {
@@ -989,10 +992,10 @@ class PGCell {
       // TODO: ciao-face-debug-expansion is used differently
       // TODO: missing ciao-face-debug-breakpoint
       let range = editor_srcdbg_info_to_range(this.editor, info);
-      this.dbg_decorations = editor_mark_srcdbg_info(this.editor, cl, range, this.dbg_decorations);
+      editor_mark_srcdbg_info(this.editor, cl, range);
     } else {
       // remove marks
-      this.dbg_decorations = editor_mark_srcdbg_info(this.editor, null, null, this.dbg_decorations);
+      editor_mark_srcdbg_info(this.editor, null, null);
     }
   }
 
@@ -1001,7 +1004,7 @@ class PGCell {
 
   /* Get editor value (text) */
   get_editor_value() {
-    return this.editor.getModel().getValue();
+    return this.editor.ed.getModel().getValue();
   }
   /* Set editor value (text) and file extension */
   set_editor_code(code) {
@@ -1009,12 +1012,12 @@ class PGCell {
       this.code_ext = code.ext;
       let kind = file_ext_def[code.ext].kind;
       let lang = editor_kind_to_lang(kind);
-      this.editor.getModel().setValue(code.str);
-      monaco.editor.setModelLanguage(this.editor.getModel(), lang);
+      this.editor.ed.getModel().setValue(code.str);
+      monaco.editor.setModelLanguage(this.editor.ed.getModel(), lang);
     } else {
       this.code_ext = code.ext;
-      this.editor.getModel().setValue(code.str);
-      // this.editor.setModelLanguage(this.editor.getModel(), ...language...);
+      this.editor.ed.getModel().setValue(code.str);
+      // this.editor.ed.setModelLanguage(this.editor.ed.getModel(), ...language...);
     }
   }
 
@@ -1884,9 +1887,9 @@ async function show_text_preview(pg, d, kind) {
   var el = elem_cn('div', 'editor-container'); //document.createElement('pre');
   el.style.height = '100%'; // (Needed because this is inside another div) TODO: better way?
   preview.appendChild(el);
-  pg.previewEd = create_pg_editor(el, d, kind,  {});
+  pg.previewEd = create_pg_editor(el, d, kind, {});
   add_emacs_bindings(pg.previewEd);
-  pg.previewEd.updateOptions({ readOnly: true, lineNumbers: 'off' });
+  pg.previewEd.ed.updateOptions({ readOnly: true, lineNumbers: 'off' });
   pg.update_inner_layout();
 }
 
@@ -1906,7 +1909,7 @@ async function show_text_highlight(pg, d, kind) {
   el.style.overflow = 'hidden'; // TODO: better way?
   preview.appendChild(el);
   var previewEd = create_pg_editor(el, d, kind, {autoresize: true}); // TODO: the reference to this editor is lost
-  previewEd.updateOptions({ readOnly: true, lineNumbers: 'off' });
+  previewEd.ed.updateOptions({ readOnly: true, lineNumbers: 'off' });
   pg.update_inner_layout();
 }
 
@@ -2025,136 +2028,55 @@ async function fetch_from_local(p) {
   return txt;
 }
 
-// =========================================================================== 
-// * Monaco Editor configuration for an Emacs mode
+// ---------------------------------------------------------------------------
+// * Common playground bindings 
 
-/* Adds some Emacs edition key bindings */
-function add_emacs_bindings(editor) {
-  const KM = monaco.KeyMod;
-  const KC = monaco.KeyCode;
-
-  /*
-    Bindings by default:
-    - Move cursor to line start (C-a)
-    - Move cursor to line end (C-e)
-    - Move cursor up (C-p)
-    - Move cursor down (C-n)
-    - Move cursor right (C-f)
-    - Move cursor left (C-b)
-    - Delete left character (C-h)
-    - Kill selected text (C-k)
-    - Insert line below (C-o)
-    - Move to line (Cmd-g)
-  */
-
-  // Find key binding (C-s and C-r)
-  editor.addCommandFocused(KM.WinCtrl | KC.KeyS, () => {
-    editor.trigger('editor', 'actions.find');
-  });
-  editor.addCommandFocused(KM.WinCtrl | KC.KeyR, () => {
-    editor.trigger('editor', 'actions.find');
-  });
-
-  // Select all binding (C-x C-p)
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyP), () => {
-    // editor.getAction('editor.action.selectAll').run();
-    editor.trigger('editor', 'editor.action.selectAll');
-  });
-
-  // Insert line after binding (C-m)
-  editor.addCommandFocused(KM.WinCtrl | KC.KeyM, () => {
-    editor.trigger('editor', 'editor.action.insertLineAfter');
-  });
-
-  // Undo binding (C-z and C-x u)
-  editor.addCommandFocused(KM.WinCtrl | KC.KeyZ, () => {
-    editor.trigger(null, 'undo');
-  });
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyU), () => {
-    editor.trigger(null, 'undo');
-  });
-
-  // Tranform selected text to upper case binding (C-x C-u)
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyU), () => {
-    editor.trigger('editor', 'editor.action.transformToUppercase');
-  });
-
-  // Tranform selected text to lower case binding (C-x C-l)
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyL), () => {
-    editor.trigger('editor', 'editor.action.transformToLowercase');
-  });
-
-  // Delete right word (M-d)
-  editor.addCommandFocused(KM.chord(KC.Escape, KC.KeyD), () => {
-    editor.trigger(null, 'deleteWordRight');
-  });
-
-  // Page Up (M-v)
-  editor.addCommandFocused(KM.chord(KC.Escape, KC.KeyV), () => {
-    editor.trigger(null, 'cursorPageUp');
-  });
-  // Page Down (C-v)
-  editor.addCommandFocused(KM.WinCtrl | KC.KeyV, () => {
-    editor.trigger(null, 'cursorPageDown');
-  });
-
-  // Delete left word (M-backspace)
-  editor.addCommandFocused(KM.chord(KC.Escape, KC.Backspace), () => {
-    editor.trigger(null, 'deleteWordLeft');
-  });
-
-  // Comment line (M-;)
-  editor.addCommandFocused(KM.chord(KC.Escape, KC.Semicolon), () => {
-    editor.trigger(null, 'editor.action.commentLine');
-  });
-}
-
-/* Common playground bindings */
 function add_playground_bindings(editor, pg) {
+  let ed = editor.ed;
   const KM = monaco.KeyMod;
   const KC = monaco.KeyCode;
 
   // Save file to local file-system (C-x C-s)
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyS), () => {
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KM.WinCtrl | KC.KeyS), () => {
     pg.download_file(); // like 'save' button
   });
 
   // Go to the other window (C-x o)
-  editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyO), () => {
+  ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyX, KC.KeyO), () => {
     pg.change_focus();
   });
 
   // Save and run code (C-c l)
   if (pg.pgCfg.has_load_button) {
-    editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyL), () => {
+    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyL), () => {
       load_code(pg).then(() => {});
     });
   }
 
   // Run tests in current module (C-c u)
   if (pg.pgCfg.has_run_tests_button) {
-    editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyU), () => {
+    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyU), () => {
       run_tests(pg).then(() => {});
     });
   }
 
   // Debug source code (C-c d)
   if (pg.pgCfg.has_debug_button) { // debug
-    editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyD), () => {
+    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KC.KeyD), () => {
       debug(pg).then(() => {});
     });
   }
 
   // Document source code (C-c D)
   if (pg.pgCfg.has_doc_button) {
-    editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyD), () => {
+    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyD), () => {
       gen_doc_preview(pg).then(() => {});
     });
   }
 
   // Analyze and check assertions (C-c V)
   if (pg.pgCfg.has_acheck_button) {
-    editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyV), () => {
+    ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.Shift | KC.KeyV), () => {
       acheck(pg).then(() => {});
     });
   }
@@ -2307,7 +2229,7 @@ class Comint {
     container.appendChild(this.control_el);
 
     this.editor = create_pg_editor(comint_editor_el, '{...}', 'toplevel', opts);
-    if (!this.with_prompt) this.editor.updateOptions({ readOnly: true });
+    if (!this.with_prompt) this.editor.ed.updateOptions({ readOnly: true });
     this.set_keymap();
   }
 
@@ -2315,14 +2237,14 @@ class Comint {
 
   /* Check if the editor component is focused */
   has_focus() {
-    return this.editor.hasWidgetFocus();
+    return this.editor.ed.hasWidgetFocus();
   }
 
   /* ---------------------------------------------------------------------- */
 
   /* Update layout of editors */
   update_dimensions() {
-    this.editor.layout();
+    this.editor.ed.layout();
   }
 
   /* Update (internal) layout (incrementally) */
@@ -2385,8 +2307,8 @@ class Comint {
 
   /* Get the current query text (removing the prompt mark) */
   #current_input() {
-    let line = this.editor.getPosition().lineNumber;
-    let content = this.editor.getModel().getLineContent(line);
+    let line = this.editor.ed.getPosition().lineNumber;
+    let content = this.editor.ed.getModel().getLineContent(line);
 
     if (content.slice(0, this.prompt.length) === this.prompt) { // normal single line query
       return content.slice(this.prompt.length);
@@ -2395,7 +2317,7 @@ class Comint {
         // obtain code from prompt to '.'
         line--;
         while (line !== 0 && content.slice(0, this.prompt.length) !== this.prompt) {
-          content = this.editor.getModel().getLineContent(line) + '\n' + content;
+          content = this.editor.ed.getModel().getLineContent(line) + '\n' + content;
           line--;
         }
         return content.slice(3);
@@ -2407,11 +2329,11 @@ class Comint {
 
   /* Get the current solution validation text */
   #current_inputVal() {
-    let line = this.editor.getPosition().lineNumber;
-    if (line !== this.editor.getModel().getLineCount()) {
+    let line = this.editor.ed.getPosition().lineNumber;
+    if (line !== this.editor.ed.getModel().getLineCount()) {
       return ''; // Like 'Enter' if not the last line
     } else { // Whatever comes after the last ' ? ' in the line (promptval)
-      let text = this.editor.getModel().getLineContent(line);
+      let text = this.editor.ed.getModel().getLineContent(line);
       let i = text.lastIndexOf(this.promptval);
       if (i === -1) {
         return ''; // TODO: promptval not found, just ''?
@@ -2426,42 +2348,42 @@ class Comint {
 
   /* Clear comint output */
   clear_output() {
-    this.editor.getModel().setValue("");
+    this.editor.ed.getModel().setValue("");
     this.needs_clean_output = false;
   }
   /* Write at the end of the current editor position */
   display(text) {
     this.move_to_end();
-    var p = this.editor.getPosition();
-    var ro = this.editor.getRawOptions().readOnly;
-    if (ro) this.editor.updateOptions({ readOnly: false }); // TODO: better way?
-    this.editor.trigger('keyboard', 'type', {
+    var p = this.editor.ed.getPosition();
+    var ro = this.editor.ed.getRawOptions().readOnly;
+    if (ro) this.editor.ed.updateOptions({ readOnly: false }); // TODO: better way?
+    this.editor.ed.trigger('keyboard', 'type', {
       text: text
     });
-    if (ro) this.editor.updateOptions({ readOnly: ro });
+    if (ro) this.editor.ed.updateOptions({ readOnly: ro });
   }
   /* Moves cursor to the end */
   move_to_end() {
-    const nLines = this.editor.getModel().getLineCount();
-    this.editor.setPosition({
+    const nLines = this.editor.ed.getModel().getLineCount();
+    this.editor.ed.setPosition({
       lineNumber: nLines,
-      column: this.editor.getModel().getLineLength(nLines) + 1
+      column: this.editor.ed.getModel().getLineLength(nLines) + 1
     });
   }
   /* Moves cursor to the end of first line */
   move_to_first_line_end() {
-    this.editor.setPosition({
+    this.editor.ed.setPosition({
       lineNumber: 1,
-      column: this.editor.getModel().getLineLength(1) + 1
+      column: this.editor.ed.getModel().getLineLength(1) + 1
     });
   }
   /* Reveal the beginning of the editor */
   reveal_first() {
-    this.editor.revealLine(1);
+    this.editor.ed.revealLine(1);
   }
   /* Reveal the end of the editor (scrolling down) */
   reveal_end() {
-    this.editor.revealLine(this.editor.getModel().getLineCount());
+    this.editor.ed.revealLine(this.editor.ed.getModel().getLineCount());
   }
 
   /* Clear all text before the current line */
@@ -2591,21 +2513,21 @@ class Comint {
 
   /* Avoid moving the cursor to the prompt. */
   #treat_line_start() {
-    let lineNumber = this.editor.getPosition().lineNumber;
-    this.editor.setPosition({
+    let lineNumber = this.editor.ed.getPosition().lineNumber;
+    this.editor.ed.setPosition({
       lineNumber: lineNumber,
-      column: (this.editor.getModel().getLineContent(lineNumber).slice(0, this.prompt.length) === this.prompt) ? this.prompt.length+1 : 0
+      column: (this.editor.ed.getModel().getLineContent(lineNumber).slice(0, this.prompt.length) === this.prompt) ? this.prompt.length+1 : 0
     });
   }
 
   /* Avoid moving the cursor to the prompt. */
   #treat_left_arrow() {
-    let actualPos = this.editor.getPosition();
+    let actualPos = this.editor.ed.getPosition();
     if (actualPos.column == this.prompt.length+1 &&
-        this.editor.getModel().getLineContent(actualPos.lineNumber).slice(0, this.prompt.length) === this.prompt) {
+        this.editor.ed.getModel().getLineContent(actualPos.lineNumber).slice(0, this.prompt.length) === this.prompt) {
       return;
     } else {
-      this.editor.setPosition({
+      this.editor.ed.setPosition({
         lineNumber: actualPos.lineNumber,
         column: actualPos.column - 1
       });
@@ -2644,7 +2566,7 @@ class Comint {
         }
       } else {
         // Duplicate text if input is not from last line
-        if (this.editor.getPosition().lineNumber !== this.editor.getModel().getLineCount()) {
+        if (this.editor.ed.getPosition().lineNumber !== this.editor.ed.getModel().getLineCount()) {
           this.display(text);
         }
         this.display('\n');
@@ -2708,35 +2630,35 @@ class Comint {
 
     if (this.with_prompt) {
       // Ring up (up arrow)
-      this.editor.addCommandFocused(KC.UpArrow, () => {
+      this.editor.ed.addCommandFocused(KC.UpArrow, () => {
         this.#ring_up();
       });
       // Ring up (C-p)
-      this.editor.addCommandFocused(KM.WinCtrl | KC.KeyP, () => {
+      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyP, () => {
         this.#ring_up();
       });
       // Ring down (down arrow)
-      this.editor.addCommandFocused(KC.DownArrow, () => {
+      this.editor.ed.addCommandFocused(KC.DownArrow, () => {
         this.#ring_down();
       });
       // Ring down (C-n)
-      this.editor.addCommandFocused(KM.WinCtrl | KC.KeyN, () => {
+      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyN, () => {
         this.#ring_down();
       });
       // Clean screen (C-l)
-      this.editor.addCommandFocused(KM.WinCtrl | KC.KeyL, () => {
+      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyL, () => {
         this.clear_text_above();
       });
       // Move cursor to the beginning of line, avoid the prompt
-      this.editor.addCommandFocused(KM.WinCtrl | KC.KeyA, () => {
+      this.editor.ed.addCommandFocused(KM.WinCtrl | KC.KeyA, () => {
         this.#treat_line_start();
       });
       // Move left, avoid the prompt
-      this.editor.addCommandFocused(KC.LeftArrow, () => {
+      this.editor.ed.addCommandFocused(KC.LeftArrow, () => {
         this.#treat_left_arrow();
       });
       // Treat the enter binding to run the written query (Enter)
-      this.editor.addCommandFocused(KC.Enter, () => {
+      this.editor.ed.addCommandFocused(KC.Enter, () => {
         this.treat_enter().then(() => {});
       });
       // Other playground commands
@@ -2744,7 +2666,7 @@ class Comint {
     }
 
     // Abort running query (C-c C-c)
-    this.editor.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.WinCtrl | KC.KeyC), () => {
+    this.editor.ed.addCommandFocused(KM.chord(KM.WinCtrl | KC.KeyC, KM.WinCtrl | KC.KeyC), () => {
       const cproc = this.pg.cproc;
       if (cproc.state === QueryState.RUNNING) {
         this.display('C-c C-c\n');
@@ -2758,10 +2680,10 @@ class Comint {
   /* Go to the end of the current line */
   // TODO: unused?
   #go_to_line_end() {
-    let line = this.editor.getPosition().lineNumber;
-    let length = this.editor.getModel().getLineLength(line); // length of the line
+    let line = this.editor.ed.getPosition().lineNumber;
+    let length = this.editor.ed.getModel().getLineLength(line); // length of the line
 
-    this.editor.setPosition({
+    this.editor.ed.setPosition({
       lineNumber: line,
       column: length + 1
     });
@@ -2772,13 +2694,13 @@ class Comint {
    * @returns {number} Number of the closest line with the prompt.
    */
   #get_line_with_prompt() {
-    const currentLine = this.editor.getPosition().lineNumber;
-    if (this.editor.getModel().getLineContent(currentLine).slice(0, this.prompt.length) === this.prompt) {
+    const currentLine = this.editor.ed.getPosition().lineNumber;
+    if (this.editor.ed.getModel().getLineContent(currentLine).slice(0, this.prompt.length) === this.prompt) {
       return currentLine;
     } else {
       let lineWithPrompt = currentLine - 1;
       while (lineWithPrompt !== 0 && 
-          this.editor.getModel().getLineContent(lineWithPrompt).slice(0, this.prompt.length) !== this.prompt) {
+          this.editor.ed.getModel().getLineContent(lineWithPrompt).slice(0, this.prompt.length) !== this.prompt) {
         lineWithPrompt--;
       }
       return lineWithPrompt;
@@ -2795,8 +2717,8 @@ class Comint {
     } else {
       // Discard the current query content (if any)
       this.move_to_end();
-      let line = this.editor.getPosition().lineNumber;
-      this.editor.executeEdits('', [{
+      let line = this.editor.ed.getPosition().lineNumber;
+      this.editor.ed.executeEdits('', [{
         range: new monaco.Range(this.#get_line_with_prompt(), 4, line + 1, 1),
         text: null
       }]);
