@@ -34,6 +34,12 @@ const editor_theme = {
 // ---------------------------------------------------------------------------
 // * Create Monaco editor component (both for code and toplevel)
 
+class PGEditor {
+  constructor(ed) {
+    this.ed = ed; // monaco editor component
+  }
+}
+
 var pg_editor_num = 0;
 
 /* Create a playground editor component (file or toplevel). If
@@ -120,7 +126,7 @@ export function create_pg_editor(container, text, kind, opts) {
     ed.onDidBlurEditorWidget(() => ctxkey.set(false));
     ed.onDidFocusEditorText(() => ctxkey.set(true));
   }
-  return { ed: ed };
+  return new PGEditor(ed);
 }
 
 // ---------------------------------------------------------------------------
