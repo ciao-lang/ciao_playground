@@ -334,16 +334,10 @@ import { get_icon } from './svg_icons.js';
 
 import {
   create_pg_editor,
-  update_editor_theme,
-  editor_kind_to_lang,
-  add_emacs_bindings,
-  editor_set_markers,
-  editor_srcdbg_info_to_range,
-  editor_mark_srcdbg_info,
   extract_delimited_block,
   get_text_at_cursor,
   get_predicate_name_at_cursor,
-  transform_current_line,
+  transform_current_line
 } from './editor.js';
 
 // ---------------------------------------------------------------------------
@@ -387,7 +381,7 @@ class PGCell {
       pers_set_code(this.pgCfg, code);
     }
     this.set_auto_action(file_ext_def[code.ext].action);
-    this.set_editor_code(code);
+    this.set_editor_value(code);
     this.update_menu_buttons(); // TODO: needed? menu buttons do not change here (JF)
     this.#cancel_autosave();
     if (!this.is_R) { // TODO: treat is_R == true case
@@ -595,7 +589,6 @@ class PGCell {
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
       this.editor = create_pg_editor(this.editor_el, code.str, kind, {});
-      add_emacs_bindings(this.editor);
       add_playground_bindings(this.editor, this);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {
@@ -978,7 +971,7 @@ class PGCell {
     }
     // Mark warnings and errors in the editor
     // TODO: line numbers needs adjustments! shown code is not the compiled one
-    editor_set_markers(this.editor, file, msgs);
+    this.editor.set_markers(file, msgs);
   }
 
   /** Mark source debug info (unmark if info === null or source is not visible) */
@@ -997,11 +990,9 @@ class PGCell {
       // see debugger_lib.pl
       // TODO: ciao-face-debug-expansion is used differently
       // TODO: missing ciao-face-debug-breakpoint
-      let range = editor_srcdbg_info_to_range(this.editor, info);
-      editor_mark_srcdbg_info(this.editor, cl, range);
+      this.editor.mark_srcdbg_info(cl, info);
     } else {
-      // remove marks
-      editor_mark_srcdbg_info(this.editor, null, null);
+      this.editor.unmark_srcdbg_info();
     }
   }
 
@@ -1010,20 +1001,18 @@ class PGCell {
 
   /* Get editor value (text) */
   get_editor_value() {
-    return this.editor.ed.getModel().getValue();
+    return this.editor.get_value();
   }
   /* Set editor value (text) and file extension */
-  set_editor_code(code) {
+  set_editor_value(code) {
     if (this.code_ext !== code.ext) {
       this.code_ext = code.ext;
       let kind = file_ext_def[code.ext].kind;
-      let lang = editor_kind_to_lang(kind);
-      this.editor.ed.getModel().setValue(code.str);
-      monaco.editor.setModelLanguage(this.editor.ed.getModel(), lang);
+      this.editor.set_value(code.str);
+      this.editor.set_kind(kind);
     } else {
       this.code_ext = code.ext;
-      this.editor.ed.getModel().setValue(code.str);
-      // this.editor.ed.setModelLanguage(this.editor.ed.getModel(), ...language...);
+      this.editor.set_value(code.str);
     }
   }
 
@@ -1592,9 +1581,7 @@ async function toggle_on_the_fly(pg) {
   const prev = update_theme_hook;
   update_theme_hook = () => { // TODO: better way to extend hooks?
     prev(); 
-    if (typeof monaco !== 'undefined') { /* monaco already loaded */
-      update_editor_theme();
-    }
+    editor_update_theme();
   }
 };
 
@@ -1964,8 +1951,8 @@ async function show_text_preview(pg, d, kind) {
   el.style.height = '100%'; // (Needed because this is inside another div) TODO: better way?
   preview.appendChild(el);
   pg.previewEd = create_pg_editor(el, d, kind, {});
-  add_emacs_bindings(pg.previewEd);
-  pg.previewEd.ed.updateOptions({ readOnly: true, lineNumbers: 'off' });
+  pg.previewEd.set_read_only(true);
+  pg.previewEd.set_line_numbers(false);
   pg.update_inner_layout();
 }
 
@@ -1985,7 +1972,8 @@ async function show_text_highlight(pg, d, kind) {
   el.style.overflow = 'hidden'; // TODO: better way?
   preview.appendChild(el);
   var previewEd = create_pg_editor(el, d, kind, {autoresize: true}); // TODO: the reference to this editor is lost
-  previewEd.ed.updateOptions({ readOnly: true, lineNumbers: 'off' });
+  previewEd.set_read_only(true);
+  previewEd.set_line_numbers(false);
   pg.update_inner_layout();
 }
 
@@ -2312,7 +2300,7 @@ class Comint {
     container.appendChild(this.control_el);
 
     this.editor = create_pg_editor(comint_editor_el, '{...}', 'toplevel', opts);
-    if (!this.with_prompt) this.editor.ed.updateOptions({ readOnly: true });
+    if (!this.with_prompt) this.editor.set_read_only(true);
     this.set_keymap();
   }
 
@@ -2390,8 +2378,8 @@ class Comint {
 
   /* Get the current query text (removing the prompt mark) */
   #current_input() {
-    let line = this.editor.ed.getPosition().lineNumber;
-    let content = this.editor.ed.getModel().getLineContent(line);
+    let line = this.editor.get_line_num();
+    let content = this.editor.get_line_content(line);
 
     if (content.slice(0, this.prompt.length) === this.prompt) { // normal single line query
       return content.slice(this.prompt.length);
@@ -2400,7 +2388,7 @@ class Comint {
         // obtain code from prompt to '.'
         line--;
         while (line !== 0 && content.slice(0, this.prompt.length) !== this.prompt) {
-          content = this.editor.ed.getModel().getLineContent(line) + '\n' + content;
+          content = this.editor.get_line_content(line) + '\n' + content;
           line--;
         }
         return content.slice(3);
@@ -2412,11 +2400,11 @@ class Comint {
 
   /* Get the current solution validation text */
   #current_inputVal() {
-    let line = this.editor.ed.getPosition().lineNumber;
-    if (line !== this.editor.ed.getModel().getLineCount()) {
+    let line = this.editor.get_line_num();
+    if (line !== this.editor.get_line_count()) {
       return ''; // Like 'Enter' if not the last line
     } else { // Whatever comes after the last ' ? ' in the line (promptval)
-      let text = this.editor.ed.getModel().getLineContent(line);
+      let text = this.editor.get_line_content(line);
       let i = text.lastIndexOf(this.promptval);
       if (i === -1) {
         return ''; // TODO: promptval not found, just ''?
@@ -2431,42 +2419,30 @@ class Comint {
 
   /* Clear comint output */
   clear_output() {
-    this.editor.ed.getModel().setValue("");
+    this.editor.set_value("");
     this.needs_clean_output = false;
   }
   /* Write at the end of the current editor position */
   display(text) {
     this.move_to_end();
-    var p = this.editor.ed.getPosition();
-    var ro = this.editor.ed.getRawOptions().readOnly;
-    if (ro) this.editor.ed.updateOptions({ readOnly: false }); // TODO: better way?
-    this.editor.ed.trigger('keyboard', 'type', {
-      text: text
-    });
-    if (ro) this.editor.ed.updateOptions({ readOnly: ro });
+    this.editor.insert_text(text);
   }
   /* Moves cursor to the end */
   move_to_end() {
-    const nLines = this.editor.ed.getModel().getLineCount();
-    this.editor.ed.setPosition({
-      lineNumber: nLines,
-      column: this.editor.ed.getModel().getLineLength(nLines) + 1
-    });
+    const nLines = this.editor.get_line_count();
+    this.editor.set_position(this.editor.get_line_length(nLines) + 1, nLines);
   }
   /* Moves cursor to the end of first line */
   move_to_first_line_end() {
-    this.editor.ed.setPosition({
-      lineNumber: 1,
-      column: this.editor.ed.getModel().getLineLength(1) + 1
-    });
+    this.editor.set_position(this.editor.get_line_length(1) + 1, 1);
   }
   /* Reveal the beginning of the editor */
   reveal_first() {
-    this.editor.ed.revealLine(1);
+    this.editor.reveal_line(1);
   }
   /* Reveal the end of the editor (scrolling down) */
   reveal_end() {
-    this.editor.ed.revealLine(this.editor.ed.getModel().getLineCount());
+    this.editor.reveal_line(this.editor.get_line_count());
   }
 
   /* Clear all text before the current line */
@@ -2596,24 +2572,19 @@ class Comint {
 
   /* Avoid moving the cursor to the prompt. */
   #treat_line_start() {
-    let lineNumber = this.editor.ed.getPosition().lineNumber;
-    this.editor.ed.setPosition({
-      lineNumber: lineNumber,
-      column: (this.editor.ed.getModel().getLineContent(lineNumber).slice(0, this.prompt.length) === this.prompt) ? this.prompt.length+1 : 0
-    });
+    let lineNumber = this.editor.get_line_num();
+    let col = (this.editor.get_line_content(lineNumber).slice(0, this.prompt.length) === this.prompt) ? this.prompt.length+1 : 0;
+    this.editor.set_position(col, lineNumber);
   }
 
   /* Avoid moving the cursor to the prompt. */
   #treat_left_arrow() {
-    let actualPos = this.editor.ed.getPosition();
-    if (actualPos.column == this.prompt.length+1 &&
-        this.editor.ed.getModel().getLineContent(actualPos.lineNumber).slice(0, this.prompt.length) === this.prompt) {
+    let pos = this.editor.get_position();
+    if (pos.col == this.prompt.length+1 &&
+        this.editor.get_line_content(pos.row).slice(0, this.prompt.length) === this.prompt) {
       return;
     } else {
-      this.editor.ed.setPosition({
-        lineNumber: actualPos.lineNumber,
-        column: actualPos.column - 1
-      });
+      this.editor.set_position(pos.col - 1, pos.row);
     }
   }
 
@@ -2649,7 +2620,7 @@ class Comint {
         }
       } else {
         // Duplicate text if input is not from last line
-        if (this.editor.ed.getPosition().lineNumber !== this.editor.ed.getModel().getLineCount()) {
+        if (this.editor.get_line_num() !== this.editor.get_line_count()) {
           this.display(text);
         }
         this.display('\n');
@@ -2705,8 +2676,6 @@ class Comint {
 
   /* Emacs key bindings and custom for comint */
   set_keymap() {
-    // Constants
-    add_emacs_bindings(this.editor);
     if (this.with_prompt) {
       [ 
         ["UP", () => { this.#ring_up(); }], // Ring up (up arrow)
@@ -2737,13 +2706,9 @@ class Comint {
   /* Go to the end of the current line */
   // TODO: unused?
   #go_to_line_end() {
-    let line = this.editor.ed.getPosition().lineNumber;
-    let length = this.editor.ed.getModel().getLineLength(line); // length of the line
-
-    this.editor.ed.setPosition({
-      lineNumber: line,
-      column: length + 1
-    });
+    let line = this.editor.get_line_num();
+    let length = this.editor.get_line_length(line); // length of the line
+    this.editor.set_position(length + 1, line);
   }
 
   /**
@@ -2751,13 +2716,13 @@ class Comint {
    * @returns {number} Number of the closest line with the prompt.
    */
   #get_line_with_prompt() {
-    const currentLine = this.editor.ed.getPosition().lineNumber;
-    if (this.editor.ed.getModel().getLineContent(currentLine).slice(0, this.prompt.length) === this.prompt) {
+    const currentLine = this.editor.get_line_num();
+    if (this.editor.get_line_content(currentLine).slice(0, this.prompt.length) === this.prompt) {
       return currentLine;
     } else {
       let lineWithPrompt = currentLine - 1;
       while (lineWithPrompt !== 0 && 
-          this.editor.ed.getModel().getLineContent(lineWithPrompt).slice(0, this.prompt.length) !== this.prompt) {
+             this.editor.get_line_content(lineWithPrompt).slice(0, this.prompt.length) !== this.prompt) {
         lineWithPrompt--;
       }
       return lineWithPrompt;
@@ -2774,11 +2739,8 @@ class Comint {
     } else {
       // Discard the current query content (if any)
       this.move_to_end();
-      let line = this.editor.ed.getPosition().lineNumber;
-      this.editor.ed.executeEdits('', [{
-        range: new monaco.Range(this.#get_line_with_prompt(), 4, line + 1, 1),
-        text: null
-      }]);
+      let line = this.editor.get_line_num();
+      this.editor.remove_range(4, this.#get_line_with_prompt(), 1, line+1); // TODO: 4 is length of prompt?
     }
   }
 

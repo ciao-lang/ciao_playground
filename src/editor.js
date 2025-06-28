@@ -53,6 +53,75 @@ class PGEditor {
   set_key(k, m) {
     this.ed.addCommandFocused(tr_key(k), m);
   }
+  get_value() {
+    return this.ed.getModel().getValue();
+  }
+  set_value(val) {
+    this.ed.getModel().setValue(val);
+  }
+  set_kind(kind) { // TODO: abstraction of lang, mode, etc.
+    let lang = editor_kind_to_lang(kind);
+    monaco.editor.setModelLanguage(this.ed.getModel(), lang);
+  }
+  // TODO: simpler set_opts
+  set_read_only(value) {
+    this.ed.updateOptions({ readOnly: value });
+  }
+  set_line_numbers(value) {
+    value = value ? "on" : "off";
+    this.ed.updateOptions({ lineNumbers: value });
+  }
+  //
+  get_line_num() {
+    return this.ed.getPosition().lineNumber;
+  }
+  get_line_count() {
+    return this.ed.getModel().getLineCount();
+  }
+  get_line_content(line) {
+    return this.ed.getModel().getLineContent(line);
+  }
+  get_line_length(line) {
+    return this.ed.getModel().getLineLength(line);
+  }
+  get_position() {
+    let p = this.ed.getPosition();
+    return { col: p.column, row: p.lineNumber };
+  }
+  set_position(col, row) {
+    this.ed.setPosition({ lineNumber: row, column: col });
+  }
+  //
+  insert_text(text) { // (insert text even if the editor was set to read-only)
+    var ro = this.ed.getRawOptions().readOnly;
+    if (ro) this.ed.updateOptions({ readOnly: false }); // TODO: better way?
+    this.ed.trigger('keyboard', 'type', {
+      text: text
+    });
+    if (ro) this.ed.updateOptions({ readOnly: ro });
+  }
+  remove_range(col1, row1, col2, row2) {
+    this.ed.executeEdits('', [{
+      range: new monaco.Range(row1, col1, row2, col2),
+      text: null
+    }]);
+  }
+  //
+  reveal_line(line) {
+    this.ed.revealLine(line);
+  }
+  //
+  set_markers(file, msgs) { // TODO: remove 'file'?
+    let markers = create_markers(file, msgs); // create monaco markers
+    monaco.editor.setModelMarkers(this.ed.getModel(), 'errors', markers);
+  }
+  mark_srcdbg_info(cl, info) {
+    let range = editor_srcdbg_info_to_range(this, info);
+    editor_mark_srcdbg_info(this, cl, range);
+  }
+  unmark_srcdbg_info() {
+    editor_mark_srcdbg_info(this, null, null);
+  }
 }
 
 var emacs_key_to_monaco = undefined;
@@ -235,20 +304,23 @@ export function create_pg_editor(container, text, kind, opts) {
     ed.onDidBlurEditorWidget(() => ctxkey.set(false));
     ed.onDidFocusEditorText(() => ctxkey.set(true));
   }
-  return new PGEditor(ed);
+  let editor = new PGEditor(ed);
+  editor_set_emacs_bindings(editor);
+  return editor;
 }
 
 // ---------------------------------------------------------------------------
 // * Update editor theme
 
-export function update_editor_theme() {
+export function editor_update_theme() {
+  if (typeof monaco === 'undefined') return; /* monaco not loaded yet */
   monaco.editor.setTheme(editor_theme[get_actual_theme()]);
 }
 
 // ---------------------------------------------------------------------------
 // * Editor languages
 
-export function editor_kind_to_lang(kind) {
+function editor_kind_to_lang(kind) {
   if (kind == 'markdown') {
     return 'markdown';
   } else if (kind == 'prolog') {
@@ -261,8 +333,8 @@ export function editor_kind_to_lang(kind) {
 // ---------------------------------------------------------------------------
 // * Emacs style bindings
 
-/* Adds some Emacs edition key bindings */
-export function add_emacs_bindings(editor) {
+/* Set some Emacs edition key bindings */
+function editor_set_emacs_bindings(editor) {
   /*
     Bindings availabe in monaco by default (before this patch):
     - Move cursor to line start (C-a)
@@ -297,11 +369,6 @@ export function add_emacs_bindings(editor) {
 
 // ---------------------------------------------------------------------------
 // * Error/warning markers
-
-export function editor_set_markers(editor, file, msgs) {
-  let markers = create_markers(file, msgs); // create monaco markers
-  monaco.editor.setModelMarkers(editor.ed.getModel(), 'errors', markers);
-}
 
 // Constants to distinguish between errors and warnings
 const ERROR = 0;
@@ -355,7 +422,7 @@ function add_markers(file, array, markers, type) {
 // TODO: this is an approximation similar to what is implemented in
 //   ciao-debugger.el, we'd need to identify goal locations (at
 //   compile time).
-export function editor_srcdbg_info_to_range(editor, info) {
+function editor_srcdbg_info_to_range(editor, info) {
   let ed = editor.ed;
   const model = ed.getModel();
   let search_range = new monaco.Range(info.ln0, 1, info.ln1+1, 1);
@@ -409,7 +476,7 @@ export function editor_srcdbg_info_to_range(editor, info) {
   return search_range;
 }
 
-export function editor_mark_srcdbg_info(editor, cl, range) {
+function editor_mark_srcdbg_info(editor, cl, range) {
   let ed = editor.ed;
   let decs = [];
   if (cl !== null) {
