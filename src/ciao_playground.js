@@ -155,7 +155,7 @@ const playgroundCfg_defaults = {
     // TRADITIONAL PROLOG: 
     menu_h("Traditional Prolog"),
     menu_i('Population query', 'core/examples/general/population_query.pl'),
-    menu_i('Simple puzze', 'lpdoc/examples/puzzle.pl'),
+    menu_i('Simple puzzle', 'lpdoc/examples/puzzle.pl'),
     menu_i('Bignums', 'core/examples/general/bignums.pl'),
     // menu_i('Boyer Prover', 'core/examples/general/boyer.pl'),
     menu_i('Crypto-multiplication', 'core/examples/general/crypt.pl'),
