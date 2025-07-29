@@ -138,14 +138,15 @@ function tr_key(k) {
     }
     return key;
   });
-  if (keys.length == 2) {
-    const KM = monaco.KeyMod;
-    return KM.chord(keys[0], keys[1]);
-  } else if (keys.length == 1) {
-    return keys[0];
-  } else {
-    throw new Error(`Unknown chord: ${k}`);
-  }
+  // if (keys.length == 2) {
+  //   const KM = monaco.KeyMod;
+  //   return KM.chord(keys[0], keys[1]);
+  // } else if (keys.length == 1) {
+  //   return keys[0];
+  // } else {
+  //   throw new Error(`Unknown chord: ${k}`);
+  // }
+  return keys;
 }
 
 var pg_editor_num = 0;
