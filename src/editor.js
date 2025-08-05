@@ -440,3 +440,146 @@ export function editor_mark_srcdbg_info(editor, cl, range) {
     editor.dbg_decorations = ed.createDecorationsCollection(decs);
   }
 }
+
+// ---------------------------------------------------------------------------
+// * LPTP support
+
+// * Extracts content block between specific delimiter
+export function extract_delimited_block(editor, delimiter, fromEnd = true) {
+    const ed = editor.ed;
+    const lines = ed.getModel().getLinesContent();
+    let startIndex = -1;
+    let endIndex = -1;
+
+    if (fromEnd) {
+        // Search from end to find the last block
+        for (let i = lines.length - 1; i >= 0; i--) {
+            if (lines[i].trim() === delimiter) {
+                if (endIndex === -1) {
+                    endIndex = i;
+                } else {
+                    startIndex = i;
+                    break;
+                }
+            }
+        }
+    } else {
+        // Search from beginning
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].trim() === delimiter) {
+                if (startIndex === -1) {
+                    startIndex = i;
+                } else {
+                    endIndex = i;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex + 1) {
+        return null;
+    }
+
+    return lines.slice(startIndex + 1, endIndex).join("\n").trim();
+}
+
+// * Gets selected text and if nothing is selected tries match patters around cursor
+export function get_text_at_cursor(editor, patterns = []) {
+    const ed = editor.ed;
+    const selection = ed.getSelection();
+    
+    // If there's a selection, return it
+    if (selection && !selection.isEmpty()) {
+        return ed.getModel().getValueInRange(selection).trim();
+    }
+
+    // Otherwise, try to match patterns around cursor
+    const position = ed.getPosition();
+    const line = ed.getModel().getLineContent(position.lineNumber);
+    const cursorPos = position.column - 1;
+
+    for (const pattern of patterns) {
+        let match;
+        const regex = new RegExp(pattern.source, pattern.flags);
+        
+        while ((match = regex.exec(line)) !== null) {
+            const matchStart = match.index;
+            const matchEnd = regex.lastIndex;
+            
+            if (cursorPos >= matchStart && cursorPos <= matchEnd) {
+                return match[0]; // Return full match or specific group as needed
+            }
+        }
+    }
+
+    return null;
+}
+
+// * Gets predicate name around cursor position
+export function get_predicate_name_at_cursor(editor) {
+    const ed = editor.ed;
+    const selection = ed.getSelection();
+    
+    if (selection && !selection.isEmpty()) {
+        return ed.getModel().getValueInRange(selection).trim();
+    }
+
+    const position = ed.getPosition();
+    const line = ed.getModel().getLineContent(position.lineNumber);
+    const cursor = position.column - 1;
+
+    // Match predicate calls like: foo(...), bar(...), tree:bar(...)
+    const callRegex = /\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()/g;
+    let match;
+    while ((match = callRegex.exec(line)) !== null) {
+        const start = match.index;
+        const end = callRegex.lastIndex;
+        if (cursor >= start && cursor <= end + 1) {
+            return match[1];
+        }
+    }
+
+    // Match module-qualified atoms like: tree:bar
+    const modRegex = /\b([a-zA-Z_][a-zA-Z0-9_]*)\:([a-zA-Z_][a-zA-Z0-9_]*)/g;
+    while ((match = modRegex.exec(line)) !== null) {
+        const fullStart = match.index;
+        const modStart = match.index;
+        const modEnd = modStart + match[1].length;
+        const functorStart = modEnd + 1;
+        const functorEnd = functorStart + match[2].length;
+
+        if (cursor >= modStart && cursor <= modEnd) {
+            return match[1]; // inside module → return module name
+        }
+        if (cursor >= functorStart && cursor <= functorEnd) {
+            return match[2]; // inside functor → return functor
+        }
+    }
+
+    return null;
+}
+
+// * Transforms current line using arbitrary transform
+export function transform_current_line(editor, transformer) {
+    const ed = editor.ed;
+
+    const position = ed.getPosition();
+    const lineNumber = position.lineNumber;
+    const lineContent = ed.getModel().getLineContent(lineNumber);
+    
+    const newContent = transformer(lineContent, position);
+    
+    const model = ed.getModel();
+    const range = new monaco.Range(
+        lineNumber, 
+        1, 
+        lineNumber, 
+        model.getLineMaxColumn(lineNumber)
+    );
+    
+    model.pushEditOperations([], [{
+        range: range,
+        text: newContent
+    }], () => null);
+}
