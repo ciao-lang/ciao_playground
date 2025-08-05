@@ -30,7 +30,7 @@ function insert_before_closing(lineContent, insertion) {
 }
 
 function add_by_clause(editor, content, multiline = null) {
-  transform_current_line(editor, (lineContent) => {
+  editor.transform_current_line((lineContent) => {
     const byRegex = /\s+by\s+[^).]*?(?=[\s).]*$)/;
     
     // Auto-detect multiline if not specified
@@ -64,7 +64,7 @@ function add_by_clause(editor, content, multiline = null) {
 }
 
 function insert_by_clause_at_cursor(editor, content) {
-  transform_current_line(editor, (lineContent, position) => {
+  editor.transform_current_line((lineContent, position) => {
     const byRegex = /\s+by\s+(\[[^\]]*\]|[^\[\]()\s.]+)(?=[\s\)\.]*$)/;
 
     if (byRegex.test(lineContent)) {
@@ -91,7 +91,7 @@ export async function send_lptp_buffer(pg) {
 /** Get buffer */
 export async function get_lptp_buffer(pg) {
   // Step 1: Extract the last block between "======" from toplevel
-  const output = extract_delimited_block(pg.toplevel.editor, "======");
+  const output = pg.toplevel.editor.extract_delimited_block("======");
 
   if (!output) {
     console.warn("No valid LPTP output block found.");
@@ -114,7 +114,7 @@ export async function print_lptp_definition(pg) {
     /\b(terminates|succeeds)\s+([a-zA-Z0-9_]+\s*\(.*?\))/g
   ];
   
-  const pred = get_text_at_cursor(pg.editor, predicatePatterns);
+  const pred = pg.editor.get_text_at_cursor(predicatePatterns);
 
   if (!pred) {
     console.warn("No predicate found at cursor or selection.");
@@ -127,7 +127,7 @@ export async function print_lptp_definition(pg) {
 
 /** List LPTP facts */
 export async function list_lptp_facts(pg) {
-  const pred = get_predicate_name_at_cursor(pg.editor);
+  const pred = pg.editor.get_predicate_name_at_cursor();
 
   if (!pred) {
     console.warn("No predicate found at cursor or selection.");
@@ -140,7 +140,7 @@ export async function list_lptp_facts(pg) {
 
 /** Mark LPTP */
 export async function lptp_mark(pg) {
-  const pred = get_predicate_name_at_cursor(pg.editor);
+  const pred = pg.editor.get_predicate_name_at_cursor();
 
   if (!pred) {
     console.warn("No predicate found at cursor or selection.");

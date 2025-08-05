@@ -336,14 +336,7 @@ if (window.lpdocPG === 'undefined') {
 // import { create_pg_editor, editor_update_theme } from './cm/editor_cm.js';
 
 // Monaco-based editor
-import {
-  create_pg_editor,
-  extract_delimited_block,
-  get_text_at_cursor,
-  get_predicate_name_at_cursor,
-  transform_current_line,
-  editor_update_theme
-} from './editor.js';
+import { create_pg_editor, editor_update_theme } from './editor.js';
 
 // ---------------------------------------------------------------------------
 // * UI - Main playground cell class
