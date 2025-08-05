@@ -3,6 +3,7 @@
 # Helper build script for the Ciao Playground
 #
 # Use "FORCE_ENG_REBUILD=yes ./build.sh" to force engine rebuild.
+# Use "NO_FETCH=yes ./build.sh" to disable fetching 3rd party code.
 # 
 # ---------------------------------------------------------------------------
 
@@ -89,7 +90,11 @@ build_ciao_playground() {
     check_bundle ciao_playground
     check_emcc
     # (fetch externals)
-    ciao custom_run ciao_playground fetch_externals
+    if [ x"$NO_FETCH" = x"yes" ]; then # make sure engine is rebuilt
+        true # TODO: allow npm '--prefer-offline' option
+    else
+        ciao custom_run ciao_playground fetch_externals
+    fi
     # (build and install ciao_playground, including docs)
     ciao build --bin ciao_playground
     # rm -rf "$ciaoroot"/build/doc/ciao_playground.*
