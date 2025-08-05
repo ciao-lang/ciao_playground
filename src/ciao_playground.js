@@ -130,7 +130,7 @@ const playgroundCfg_defaults = {
   has_acheck_button: true,
   has_spec_button: true,
   has_browse_analysis_opts_button: true,
-  has_lptp_button: true,
+  has_lptp_button: false,
   //
   has_share_button: true,
   //
