@@ -155,17 +155,21 @@ build_bundles() {
     fi
 }
 
+build_extra_bundle() {
+    ciao build --bin "$1"
+    ciao install --grade=wasm "$1"
+    # TODO: better way? this installs html files into the playground/ directory
+    # TODO: both in builder/etc/publish-bundle.sh and bndls/ciao_playground/build.sh
+    ciao custom_run ciao_playground dist_playground "$1"
+}
+
 # (Note: Use builder/etc/publish-bundle.sh to publish directly to ciao-lang.org)
 # This will install all the bundles that contains a playground/ directory
 build_extra_bundles() {
     check_bundle ciao_playground
     check_emcc
     for b in `ciao custom_run ciao_playground list_playgrounds`; do
-        ciao build --bin "$b"
-        ciao install --grade=wasm "$b"
-        # TODO: better way? this installs html files into the playground/ directory
-        # TODO: both in builder/etc/publish-bundle.sh and bndls/ciao_playground/build.sh
-        ciao custom_run ciao_playground dist_playground "$b"
+        build_extra_bundle "$b"
     done
 }
 
@@ -174,6 +178,7 @@ build_extra_bundles() {
 case $1 in
     ciaowasm) build_ciaowasm ;;
     ciao_playground) build_ciao_playground ;;
+    extra_bundle) shift; build_extra_bundle "$@" ;;
     extra_bundles) build_extra_bundles ;;
     *) 
         build_ciaowasm
