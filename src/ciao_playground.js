@@ -332,12 +332,17 @@ import { get_icon } from './svg_icons.js';
 // ---------------------------------------------------------------------------
 // * Editor component
 
+// // CodeMirror-based editor
+// import { create_pg_editor, editor_update_theme } from './cm/editor_cm.js';
+
+// Monaco-based editor
 import {
   create_pg_editor,
   extract_delimited_block,
   get_text_at_cursor,
   get_predicate_name_at_cursor,
-  transform_current_line
+  transform_current_line,
+  editor_update_theme
 } from './editor.js';
 
 // ---------------------------------------------------------------------------
@@ -588,7 +593,8 @@ class PGCell {
       this.set_code_status('unknown'); // set code status (if applicable)
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
-      this.editor = create_pg_editor(this.editor_el, code.str, kind, {});
+      // TODO: make 'collab' optional
+      this.editor = create_pg_editor(this.editor_el, code.str, kind, {collab: false/*true*/});
       add_playground_bindings(this.editor, this);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {
@@ -1891,7 +1897,7 @@ async function show_lpdoc_html(pg, d) {
   preview_doc.prepare(preview);
   if (prev_pos) preview_doc.restore_pos(prev_pos);
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
-  let preview_pgset = new PGSet();
+  let preview_pgset = new PGSet(); // TODO: reuse!?
   preview_pgset.attach_main_doc(preview_doc);
   await preview_pgset.setup_runnable(preview);
   if (preview_pgset.cproc.state === QueryState.READY) { // TODO: schedule run?
@@ -2368,6 +2374,9 @@ class Comint {
       }
       if (this.control_el.style.display !== "none") {
         this.control_el.style.display = "none";
+        // setTimeout(() => { // then reveal toplevel end line after a delay // TODO: better way?
+        //   this.reveal_end();
+        // }, 0);
         this.update_dimensions();
       }
     }

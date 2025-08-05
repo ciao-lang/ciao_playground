@@ -13,7 +13,27 @@ m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.
 % (split.js for resizable splits)
 m_bundle_foreign_dep(ciao_playground, npm, 'split.js', 'Split.js https://split.js.org/').
 % (editor component)
+% :- compilation_fact(use_codemirror). % TODO: enable './cm/editor_cm.js' import at ciao_playground.js
+:- if(defined(use_codemirror)).
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/state', 'CodeMirror6 (state)').
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/view', 'CodeMirror6 (view)').
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/commands', 'CodeMirror6 (commands)').
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/language', 'CodeMirror6 (language)').
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/autocomplete', 'CodeMirror6 (autocomplete)').
+m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/search', 'CodeMirror6 (search)').
+m_bundle_foreign_dep(ciao_playground, npm, '@lezer/highlight', 'Lezer (for CodeMirror6)').
+m_bundle_foreign_dep(ciao_playground, npm, '@lezer/generator', 'Lezer (generator)'). % (dev dependency)
+:- else.
 m_bundle_foreign_dep(ciao_playground, npm, 'monaco-editor@0.38', 'https://microsoft.github.io/monaco-editor/index.html').
+:- endif.
+% (optional for default emacs bindings)
+%% TODO: not very useful?
+%% m_bundle_foreign_dep(ciao_playground, npm, '@replit/codemirror-emacs', 'Emacs bindings for CodeMirror6').
+% (optional for sharing)
+:- if(defined(use_codemirror)).
+m_bundle_foreign_dep(ciao_playground, npm, 'y-webrtc', 'WebRTC connector for Yjs').
+m_bundle_foreign_dep(ciao_playground, npm, 'y-codemirror.next', 'Y.Text bindings for CodeMirror6').
+:- endif.
 % (optional extension)
 m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org').
 
@@ -28,18 +48,33 @@ m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org
 :- use_module(library(pathnames)).
 
 '$builder_hook'(prepare_build_bin) :-
-    % (put direcotly in 
+    generate_grammar,
+    %
     NodePath = ~third_party_custom_path(node_modules),
-    ESBuild = ~path_concat(NodePath, 'esbuild/bin/esbuild'),
+    ESBuild = ~path_concat(NodePath, '.bin/esbuild'),
     SrcDir = ~bundle_path(ciao_playground, 'src'),
     JSDir = ~bundle_path(ciao_playground, builddir, 'js'),
     process_call(ESBuild, ['ciao_playground.js',
-                           '--minify', '--sourcemap',
+                           '--minify', % Enable for minification % TODO: disable for debugging
+                           '--sourcemap', % For debugging
                            '--bundle', '--format=esm',
+                           % '--analyze', % TODO: Enable for debugging dependencies (e.g., for duplicates)
                            ~atom_concat('--outdir=', JSDir)],
                  [cwd(SrcDir),
                   env(['NODE_PATH'=NodePath])
                  ]).
+
+:- if(defined(use_codemirror)).
+% Generate lezer (codemirror) grammar for syntax highlight, etc.
+generate_grammar :-
+    NodePath = ~third_party_custom_path(node_modules),
+    Gen = ~path_concat(NodePath, '.bin/lezer-generator'),
+    SrcDir = ~bundle_path(ciao_playground, 'src/cm'),
+    process_call(Gen, ['ciao-prolog.grammar', '-o', 'ciao-prolog.grammar.js'], [cwd(SrcDir)]),
+    process_call(Gen, ['ciao-toplevel.grammar', '-o', 'ciao-toplevel.grammar.js'], [cwd(SrcDir)]).
+:- else.
+generate_grammar.
+:- endif.
 
 % ---------------------------------------------------------------------------
 % Prepare site/ for distribution (or file serving)
@@ -65,7 +100,7 @@ site_copy_files :-
     site_glob_cp(ciao_playground, builddir, 'js', 'ciao_playground.js.map', '/playground/js'),
     % (copy rest of sources)
     site_glob_cp(ciao_playground, 'src', '*.html', '/playground'),
-    site_glob_cp(ciao_playground, 'src/syntax', '*.js', '/playground/js/syntax'),
+    site_glob_cp(ciao_playground, 'src/syntax', '*.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
     site_glob_cp(ciao_playground, 'src/css', '*.css', '/playground/css'),
     site_glob_cp(ciao_playground, 'src/images', '*.png', '/playground/images'),
     site_glob_cp(ciao_playground, 'src/images', '*.svg', '/playground/images'),
