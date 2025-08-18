@@ -9,6 +9,30 @@
 @cindex{playground, using}
 @cindex{playground, key bindings}
 
+@section{Getting started}
+
+@begin{itemize}
+
+@item The [Ciao Prolog Playground](/playground) can be easily accessed
+      from the Ciao main site:
+      [https://ciao-lang.org/playground](https://ciao-lang.org/playground).
+      This will open by default the last program or notebook being
+      edited, or a small example.
+
+@item You can also start the playground by opening in your browser a
+      URL obtained with the @key{Share!} button (see below) containing
+      a program or notebook.
+
+@item You can also open the playground and load at the same time a file from a URL by
+      appending to @tt{https://ciao-lang.org/playground/} a @tt{#}
+      symbol and the URL of the code or document to be loded. E.g., the following notebook: 
+      [https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md](https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md): the notebook is opened in @em{presentation mode} and can be edited with the edit button on the top right).
+
+@end{itemize}
+
+@section{Areas}
+@cindex{areas}
+
 The [Ciao Prolog Playground](/playground) includes a number of areas,
 most of which are editable (note that the arrangement of the areas is
 configurable):
@@ -33,10 +57,12 @@ configurable):
   an editor that allows, e.g., editing the query, recalling previous
   queries, etc.
 
-@item The @bf{preview area} @cindex{preview area}
-  is where documents or program
-  documentation is rendered. This preview area (and other areas) can
-  be also used for other graphical program output.
+@item The @bf{preview area} @cindex{preview area} is where documents
+  or program documentation are rendered. This preview area (and other
+  areas) can be also used for other graphical program output.
+
+  The preview area can also be shown as a @em{single window} in
+  @bf{presentation mode} (@key{⛶} button, see below).
 
 @end{itemize}
 
@@ -63,18 +89,22 @@ configurable):
    document mode depending on the type of file uploaded.
 
    @item{@key{Save} (@key{Ctrl}-@key{x} + @key{Ctrl}-@key{s})} Allows
-        downloading the code or document written in the playground
-        directly to your file system.  @cindex{saving}
+   downloading the code or document written in the playground directly
+   to your file system.  @cindex{saving}
 
    @end{description}
 
 @item{@key{Examples}} Allows loading a number of examples of programs
-  and active logic documents to get started.  @cindex{examples}
+  and notebooks (active logic documents) to get started.
+  @cindex{examples}
+  @cindex{notebook examples}
+  @cindex{program examples}
 
 @item{@key{.pl} / @key{.md} (Playground mode)} Indicates if the
   playground is in code (@key{.pl}) or document (@key{.md})
   development mode. It also allows toggling between these two modes.
   @cindex{selecting playground modes}
+  @cindex{playground modes, selecting}
 
 @item{@key{Load} (@key{Ctrl}-@key{c} + @key{l})} In code mode, loads
   the program in the editor area into the top level. It compiles it
@@ -83,11 +113,12 @@ configurable):
   can ask queries about your code in the top-level. @cindex{loading
   programs}
 
-@item{@key{🔎} (Debug, @key{Ctrl}-@key{c} + @key{d})} In code mode,
+@comment{🔎}
+@item{@key{🐞} (Debug, @key{Ctrl}-@key{c} + @key{d})} In code mode,
   load code source in debug mode and enable tracing the control flow
   of the program for subsequent queries. Clicking again turns debug
   mode off.  See the debugger documentation for more information.
-  @cindex{program debugging}
+  @cindex{debugging programs}
 
 @item{@key{📖} (Preview documentation, @key{Ctrl}-@key{c} + @key{D})}
 
@@ -104,7 +135,8 @@ configurable):
 
    @end{itemize}
 
-@item{@key{⇱⇲} (Toggle presentation mode)}
+@comment{@key{⇱⇲}}
+@item{@key{⛶} (Toggle presentation mode)}
   Switches to a full window view of
   the document or any other content of the preview area. In this view:
   @cindex{presentation mode}
@@ -122,13 +154,13 @@ configurable):
   @item To exit slides presentation mode use the @key{ESC} key.
   @end{itemize}
 
-
-@item{@key{↻} (Toggle on-the-fly mode)} If turned on, documents are
+@comment{↻}
+@item{@key{⚡} (Toggle on-the-fly mode)} If turned on, documents are
   rendered interactively, as they are edited, and programs are also
   processed in this way.  Program errors and warnings are then shown
   on the code as it is being modified, or the results of editing a
   document source are shown progressively as the document is edited.
-  This button is highlighted in red when on-the-fly mode is on. 
+  This button is highlighted when on-the-fly mode is on. 
 
 @item{@key{Share!}} Is an alternative form of save, very useful for
   sharing!:
@@ -182,7 +214,7 @@ adding a @tt{timeout(0)} global property, e.g.:
 
 @section{Additionally}
 
-In addition, in the @key{More...} pull-down the following can be
+In addition, in the @key{...} pull-down the following can be
 selected:
 
 @begin{description}
@@ -196,26 +228,43 @@ selected:
   (types, modes, determinacy, ...) in the current module (using
   CiaoPP).
   @cindex{checking assertions}
+  @cindex{assertions, checking}
   @cindex{program verification}
 
 @item{@key{Analyze and check assertions (w/output)}} Same as above, but
  also show in a separate area the results of analysis, i.e., the
  program annotated with the analysis results.
+  @cindex{analysis output}
 
 @item{@key{Specialize code} (@key{Ctrl}-@key{c} + @key{O})} Run the CiaoPP
  specializer (partial evaluator) on the code in the editor area.
+  @cindex{specialization}
+  @cindex{partial evaluation}
 
 @item{@key{Browse analysis/checking/optimizing options}} Open the
  CiaoPP graphical menu for selecting different options for analysis,
  assertion checking, and optimization.
+  @cindex{analysis options}
+  @cindex{verification options}
+@end{description}
+
+Also, in modes that include the LPTP theorem prover: 
+
+@begin{description}
+
+@item{@key{LPTP}} Open the LPTP menu for processing files, selecting
+ tactics, debugging, listing facts and definitions, etc.
+
+  @cindex{lptp}
+  @cindex{theorem proving}
 
 @end{description}
 
 @section{Key bindings}
 
-The playground supports a number of key bindings (including some of the
-most used in @apl{Emacs}). They are listed below, classified by
-functionality.
+Apart from the ones mentioned above, the playground supports other key
+bindings (including some of the most used in @apl{Emacs}). They are
+listed below, classified by functionality.
 
 @subsection{Editing key bindings}
 
@@ -300,6 +349,30 @@ window will be reloaded to the top-level.
 
 @end{alert}
 
+@section{Specific key bindings for LPTP}
+
+@begin{itemize}
+
+@item @key{Ctrl}-@key{c} + @key{i} + @key{s} - Send buffer. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{g} - Get buffer. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{G} - Send and get buffer. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{a} - Tactic: auto. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{c} - Tactic: case. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{o} - Tactic: comp. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{e} - Tactic: elim. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{x} - Tactic: ex. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{f} - Tactic: fact. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{i} - Tactic: ind. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{q} - Tactic: indqf. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{t} - Tactic: tot. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{u} - Tactic: unfold. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{b} - Debug. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{l} - List facts. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{d} - Print definition. 
+@item @key{Ctrl}-@key{c} + @key{i} + @key{m} - Mark formula. 
+
+@end{itemize}
+
 @section{Some playground characteristics and current limitations}
 
 In this platform the Ciao system code (binaries) and libraries are
@@ -317,14 +390,17 @@ with respect to a full, native installation of the Ciao system:
 @item To reduce download times, only a subset of the libraries are
   loaded by default.
 
-@item Currently this platform is limited to 32-bit binaries, runs
-  around 2-3x slower than native binaries, and only offers partial
-  POSIX features. Some Prolog libraries that depend on 3rd-party
-  binaries (via the foreign interface) may not be currently available.
+@comment{Currently this platform is limited to 32-bit binaries,}
+
+@item The playground runs around 2-3x slower than native binaries, and
+  offers a subset of POSIX features. Also, some Prolog libraries that
+  depend on 3rd-party binaries (via the foreign interface) may not be
+  currently available.
 
 @item The top level currently has some limitations regarding the
-  loading of packages, portraying answers, and others. We are actively
-  working on all of these and are adding functionality continuously.
+  loading of some packages, portraying answers, and others. We are
+  actively working on all of these and are adding functionality
+  continuously.
 
 @item Reading input from standard input (@tt{read/1}) is currently not
   directly supported, due to WebAssembly limitations. We also plan to

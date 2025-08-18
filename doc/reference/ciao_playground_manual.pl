@@ -15,7 +15,7 @@ functionalities:
 
 @begin{itemize}
 
-@item An [easy way to run and share Prolog
+@item An [easy way to develop, run, and share Prolog
   code](/ciao/build/doc/ciao_playground.html/ciao_playground_using.html),
   directly from any modern browser.
 
@@ -58,6 +58,11 @@ functionalities:
   to be uploaded to (or edited in) any server.
 
   Here is a [simple example in pdf generated with LaTeX](/playground/examples/append_latex_simple.pdf).
+
+@item The playground also allows running the @bf{CiaoPP} preprocessor
+  on programs for verifying modes, types, and assertions in general;
+  optimizing programs; and interacting with the @bf{LPTP} theorem
+  prover for proving general properties of Prolog programs.
 
 @item An [easy way to create interactive verification
   tutorials](/ciao/build/doc/ciao_playground.html/exfilter_documents.html)
