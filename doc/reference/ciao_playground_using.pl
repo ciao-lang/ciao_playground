@@ -28,6 +28,12 @@
       symbol and the URL of the code or document to be loded. E.g., the following notebook: 
       [https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md](https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md): the notebook is opened in @em{presentation mode} and can be edited with the edit button on the top right).
 
+@item To open the playground with LPTP theorem prover incorporated
+      use:
+      [https://ciao-lang.org/playground/lptp.html](https://ciao-lang.org/playground/lptp.html)
+      (subject to change). This also allows developing notebooks, slides, etc. with
+      LPTP runnable cells (do @key{New document} for an example).
+
 @end{itemize}
 
 @section{Areas}
