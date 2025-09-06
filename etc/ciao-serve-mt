@@ -1,15 +1,16 @@
 #!/usr/bin/env ciao-shell
 % -*- mode: ciao; -*-
 
-%! \title Fake multi-threaded ciao-serve
+%! \title Multi-threaded ciao-serve
 %
-%  \module This is a fake version of `ciao-serve` that supports
+%  \module This is an experimental version of `ciao-serve` that supports
 %  simultaneous HTTP requests. Only usable for serving static pages
 %  from `build/site`.
 % 
+%  **Note**: It currently requires NodeJS.
+% 
 %  **Why?**: Some WASM applications are not properly loaded in Chrome
 %  due to deadlocks in single-threaded HTTP server implementations.
-%  (like the current `ciao-serve` or Python `SimpleHTTPServer`).
 
 :- use_package(fsyntax).
 :- use_module(library(system), [cd/1]).
@@ -46,12 +47,13 @@ serve(Args) :-
 
 :- use_module(ciaobld(config_common), [site_root_dir/1]).
 
+% TODO: port to the worker pool to Ciao?
 serve_at_port(Port) :-
     SiteDir = ~site_root_dir,
     cd(SiteDir),
     format(user_error, "=> starting HTTP server~n", []),
     serve_banner(Port),
     atom_number(PortAtm, Port),
-    process_call(path(python3), [~bundle_path(ciao_playground, 'etc/mt-httpd.py'), PortAtm], [status(ExitCode)]),
+    process_call(path(node), [~bundle_path(ciao_playground, 'etc/ciao-serve-mt.js'), PortAtm], [status(ExitCode)]),
     format(user_error, "=> HTTP server finished with exit code ~w~n", [ExitCode]),
     halt(ExitCode).

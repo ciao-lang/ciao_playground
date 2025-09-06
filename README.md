@@ -1,10 +1,16 @@
 # The Ciao Playground
 
-This bundle implements the Ciao Playground. It supports local
-(browser-side) execution of Ciao code based on `ciaowasm` and offers a
-code edition based on the [Monaco Editor](https://microsoft.github.io/monaco-editor/) component.
+The Ciao Playground provides a browser-based environment for executing
+Ciao code locally on your device. Its user interface offers a modern
+code edition component (based on the [Monaco
+Editor](https://microsoft.github.io/monaco-editor/)), syntax
+highlighting, and integration with the Ciao development environment
+(interactive toplevel, LPdoc documentation generation, CiaoPP analysis
+and verification), all integrated seamlessly within the browser.
 
-`ciaowasm` is a Ciao engine compiled to the WebAssembly platform using
+Browser-based execution is performed using
+[`ciaowasm`](https://github.com/ciao-lang/ciaowasm), a Ciao engine
+compiled to the WebAssembly platform using
 [Emscripten](https://emscripten.org), together with a JavaScript
 client layer.
 
@@ -37,9 +43,9 @@ expose the current workspaces to the web server and browse
 
 **NOTE**: Loading WASM-based applications from single threaded HTTP
 servers seem to cause deadlocks in some browsers (it is not our
-fault). The `ciao-serve-mt` module wraps a Python3 multi-threaded HTTP
-server (which seems to work properly) with a `ciao-serve`-like
-interface.
+fault). The `ciao-serve-mt` command offers a `ciao-serve`-like
+interface and implements a multi-threaded HTTP that can serve files
+concurrently.
 
 **NOTE**: When developing, it is sometimes convenient to [bypass your
 cache](https://en.wikipedia.org/wiki/Wikipedia:Bypass_your_cache).
