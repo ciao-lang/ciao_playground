@@ -14,104 +14,8 @@
 /* --------------------------------------------------------------------------- */
 // * Playground defaults
 
-const splash_code_pl = `\
-% Write your Prolog code here, e.g.:
-
-app([],X,X).
-app([X|L1],L2,[X|L3]) :-
-     app(L1,L2,L3).
-
-% Some things you can do: 
-% - Press 'Load' and you can then type your 
-%   queries in the other pane, e.g.:
-%
-% ?- app([1,2],[3,4],L).
-% ?- app(A,B,[1,2,3,4]).
-%
-% - Click on the magnifier button to run the debugger.
-% - Load some examples.
-% - Click on the book icon to generate documentation.
-
-% - Choose 'New document' to start a new
-%   notebook (an 'active logic document')!
-`;
-const splash_code_md = `\
-\\title A simple Active Logic Document
-
-This is a sample **active logic document**: a **notebook** containing
-_embedded runnable Prolog code examples_, that can be edited,
-queried, shared etc. and _runs locally in the browser, with no need for
-a server_.
-
-You can use:
-
-- **Markdown** (LPdoc flavor)
-- or @bf{LPdoc commands}. 
-
-Most importantly, you can include **runnable examples**:
-
-\`\`\`ciao_runnable
-:- module(_,_).
-
-app([],X,X).
-app([X|L1],L2,[X|L3]) :-
-     app(L1,L2,L3).
-\`\`\`
-
-You can edit the example code and click on the \`?\` sign to load it.
-Then you can then **query** the examples:
-
-\`\`\`ciao_runnable
-  ?- app([1,2],[3,4],L).
-\`\`\`
-
-\`\`\`ciao_runnable
-  ?- app(A,B,[1,2,3,4]).
-\`\`\`
-
-Some things to try **in the document**:
-
-  - Edit the example above.
-  - (Re)load it by clicking on the \`?\`.
-  - Run queries in the query box. 
-  - Open the example in the playground with the arrow.
-  - If in presentation (fullscreen) mode, go/return to the editor by 
-    clicking on the pencil icon in the top right.
-
-Some things to try in the **editor/playground**:
-
-  - Edit the markdown source and hit the \`Load\` button. 
-  - Click on the arrows button to toggle presentation mode and see just the document. 
-    You can go back to the editor clicking on the pencil in the top right. 
-  - Use the \`Share!\` button to generate a URL for the document that you can send, publish, etc.
-  - \`Save\` the document source to your computer and \`Open\` it at any other time.
-  - Click on the \`Toggle on-the-fly\` button to see the document change as the markdown is changed.
-
-You can save the document source with the 'Save'
-button and upload it at any other time.
-
-You can also click on the 'Share!' button to obtain a URL
-that contains the document and which you can paste in other
-documents, send by email, etc. (see 
-[**this chapter**](/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html))
-of the manual).
-
-Check out the [**markdown
-syntax**](/ciao/build/doc/lpdoc.html/Markdown.html) and the
-[**commands for including editable and runnable
-examples**](/ciao/build/doc/lpdoc.html/Runnables.html)!
-`;
-
-// Helper for menus
-function menu_h(str) { // menu header
-  return { k:'', n:`<div style="font-weight: bold">${str}</div>` };
-}
-function menu_hlink(str, href) { // menu header with link
-  return { k:'', n:`<a style="padding-left:0px;" href="${href}"><div style="font-weight: bold">${str} &#8599;</div></a>` };
-}
-function menu_i(str, file) { // menu indented item
-  return { k:file, n:'&#x1F4C4; '+str };
-}
+import { splash_code_pl, splash_code_md } from './splash.js';
+import { example_list } from './examples.js';
 
 const playgroundCfg_defaults = {
   title: "Prolog playground",
@@ -148,84 +52,7 @@ const playgroundCfg_defaults = {
     '.md': splash_code_md,
     '.lpdoc': splash_code_md // TODO: just testing so that .lpdoc files can also be opened
   }, 
-  example_list: [
-    // TODO: move this collection of links outside the code?
-    //       also, point to a tutorial (an ALD)
-
-    // ---------------------------------------------------------------------------
-    // TRADITIONAL PROLOG: 
-    menu_h("Traditional Prolog"),
-    menu_i('Population query', 'core/examples/general/population_query.pl'),
-    menu_i('Simple puzzle', 'lpdoc/examples/puzzle.pl'),
-    menu_i('Bignums', 'core/examples/general/bignums.pl'),
-    // menu_i('Boyer Prover', 'core/examples/general/boyer.pl'),
-    menu_i('Crypto-multiplication', 'core/examples/general/crypt.pl'),
-    // menu_i('Fibonacci', 'core/examples/general/fib.pl'),
-    // menu_i('Fast Fourier Transform', 'core/examples/general/fft.pl'),
-    // menu_i('Guradians puzzle', 'core/examples/general/guardians.pl'),
-    // menu_i('Jugs puzzle', 'core/examples/general/jugs.pl'),
-    menu_i('Knights puzzle', 'core/examples/general/knights.pl'),
-    menu_i('N Queens', 'core/examples/general/nqueens.pl'),
-    // menu_i('Poly', 'core/examples/general/poly.pl'),
-    menu_i('Primes', 'core/examples/general/primes.pl'),
-    menu_i('Quick-sort', 'core/examples/general/qsort.pl'),
-    // menu_i('Takeuchi', 'core/examples/general/tak.pl')
-    // ---------------------------------------------------------------------------
-    // 99 problems
-    menu_hlink("99 Prolog problems", "https://cliplab.org/logalg/doc/99problemsALD.html/"),
-    // ---------------------------------------------------------------------------
-    // ALDs
-    menu_hlink("Documents", "/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html"),
-    menu_i('Minimal notebook', 'lpdoc/examples/min_ald.md'), 
-    // menu_i('min_ald.lpdoc', 'lpdoc/examples/min_ald.lpdoc'),  // For testing with .lpdoc suffix
-    menu_i('Simple puzzle', 'lpdoc/examples/puzzle_ald.md'),
-    menu_i('Factorial exercise', 'lpdoc/examples/factorial_peano_iso.md'),
-    menu_i('Slides example', 'lpdoc/examples/slides_fairsr.md'),
-    // ---------------------------------------------------------------------------
-    // Functional: 
-    menu_hlink("Functional notation", "/ciao/build/doc/ciao.html/fsyntax_doc.html"),
-    menu_i('Population query', 'core/examples/general/population_query_f.pl'),
-    menu_i('Simbolic derivation', 'core/examples/general/derivf.pl'),
-    menu_i('Naive reverse', 'core/library/fsyntax/examples/revf.pl'),
-    menu_i('Factorial', 'core/library/fsyntax/examples/factf.pl'),
-    menu_i('Lazy Fibonacci', 'core/library/fsyntax/examples/lazyex.pl'),
-    // ---------------------------------------------------------------------------
-    // SR: 
-    menu_hlink("Search rules", "/ciao/build/doc/ciao.html/bf_doc.html"),
-    menu_i('Peano arithmetic', 'core/library/sr/examples/peano.pl'),
-    // ---------------------------------------------------------------------------
-    // Documentation: /ciao/build/doc/lpdoc.html/
-    // menu_i('<div style="color:var(--header); background-color:var(--bg)"> Documentation</div>', ''),
-    // ---------------------------------------------------------------------------
-    // menu_i('ctest_math.pl', 'lpdoc/examples/test_math.pl'),
-    // ---------------------------------------------------------------------------
-    // Assertions: (Just types, modes, etc. for now)
-    menu_hlink("Modes, types, etc.", "/ciao/build/doc/ciaopp_tutorials.html/tut_assrts.html"),
-    // menu_i('incompatible_type_base.pl', 'ciaopp/examples/assrt-tutorial/incompatible_type_base.pl'),
-    // menu_i('incompatible_type_base_f.pl', 'ciaopp/examples/assrt-tutorial/incompatible_type_base_f.pl'),
-    // menu_i('incompatible_type_f_error.pl', 'ciaopp/examples/assrt-tutorial/incompatible_type_f_error.pl'),
-    // menu_i('incompatible_type_f_fixed.pl', 'ciaopp/examples/assrt-tutorial/incompatible_type_f_fixed.pl'),
-    menu_i('QSort - some warnings', 'ciaopp/examples/assrt-tutorial/qsort_noassrt_warnings.pl'),
-    menu_i('QSort - nowarnings', 'ciaopp/examples/assrt-tutorial/qsort_noassrt_nowarnings.pl'),
-    menu_i('QSort - assertions verified', 'ciaopp/examples/assrt-tutorial/qsort_assrt_det.pl'),
-    menu_i('QSort - may fail detected', 'ciaopp/examples/assrt-tutorial/qsort_det_may_fail.pl'),
-    menu_i('QSort - nondet detected', 'ciaopp/examples/assrt-tutorial/qsort_det_nondet.pl'),
-    menu_i('Qsort - doccomments', 'ciaopp/examples/assrt-tutorial/qsort_modes_doccomments_det.pl'),
-    // menu_i('revf_n_o_det_error.pl', 'ciaopp/examples/assrt-tutorial/revf_n_o_det_error.pl'),
-    // menu_i('revf_n_o_det_error.pl', 'ciaopp/examples/assrt-tutorial/revf_n_o_det_error.pl'),
-    // menu_i('revf_n_o_det_verified.pl', 'ciaopp/examples/assrt-tutorial/revf_n_o_det_verified.pl'),
-    // menu_i('revf_n_ub_det_error.pl', 'ciaopp/examples/assrt-tutorial/revf_n_ub_det_error.pl'),
-    // menu_i('revf_n_ub_det_verified.pl', 'ciaopp/examples/assrt-tutorial/revf_n_ub_det_verified.pl'),
-    // ---------------------------------------------------------------------------
-    // Constraints:
-    menu_hlink("Constraints (clpfd)", "/ciao/build/doc/ciao.html/clpfd_doc.html"),
-    menu_i('Send more money', 'core/examples/general/money_clpfd.pl'),
-    menu_i('Sudoku', 'core/examples/general/sudoku_clpfd.pl'),
-    menu_i('N Queens', 'core/examples/general/nqueens_clpfd.pl'),
-    // ---------------------------------------------------------------------------
-    // Etc.:
-    menu_hlink("More...", "/documentation.html")
-  ],
+  example_list: example_list,
   // Delay for saving when content changes (milliseconds)
   // (do not set too low if files are large)
   autosave_delay: 200,
@@ -297,14 +124,7 @@ function splash_default_ext(pgCfg) {
 // ---------------------------------------------------------------------------
 // * LPTP extension
 
-import {
-  send_lptp_buffer,
-  get_lptp_buffer,
-  lptp_tactic,
-  print_lptp_definition,
-  list_lptp_facts,
-  lptp_mark
-} from './pg_lptp.js';
+import { setup_lptp_buttons } from './pg_lptp.js';
 
 /* --------------------------------------------------------------------------- */
 
@@ -338,8 +158,7 @@ import { create_pg_editor, editor_update_theme } from 'EDITOR'; // see ciao_play
 // * UI - Main playground cell class
 
 import Split from 'split.js'; // (external)
-import { Modal, btn_dropdown_act, Layout, layout_modif_list, Vis } from './ui_aux.js';
-import { get_icon } from './svg_icons.js';
+import { Layout, layout_modif_list, Vis } from './ui_aux.js';
 
 /** A playground cell with an IDE layout */
 class PGCell {
@@ -376,8 +195,8 @@ class PGCell {
   async set_code_and_process(code) {
     this.set_editor_value(code);
     this.set_def_auto_action();
+    this.menu.update_buttons(this); // (just in case ext changes)
     this.pers_save();
-    this.update_menu_buttons(); // TODO: needed? menu buttons do not change here (JF)
     this.#cancel_autosave();
     if (!this.is_R) { // TODO: treat is_R == true case
       await process_code(this);
@@ -433,23 +252,14 @@ class PGCell {
       base_el.appendChild(this.header_el);
     }
     // Menu
-    this.menu_el = null;
-    this.ext_mode_button_el = undefined; // nothing
-    this.load_button_el = undefined; // nothing
-    this.debug_button_el = undefined; // nothing
-    this.more_button_el = undefined; // nothing
-    this.on_the_fly_button_el = undefined; // nothing
-    if (this.is_R) {
-      this.#setup_menu_R(base_el);
-    } else {
-      this.#setup_menu(base_el);
-    }
+    this.menu = new PGMenu();
+    this.menu.setup(this, base_el);
     // Editor
     let initial_code = initial_code_from_cell_data(this.cell_data);
     if (initial_code !== null) {
       this.#setup_editor(initial_code);
       this.set_def_auto_action();
-      this.update_menu_buttons(); // TODO: why only here? (JF)
+      this.menu.update_buttons(this); // TODO: why only here? (JF)
     } else {
       this.editor_el = null;
     }
@@ -497,83 +307,6 @@ class PGCell {
     }
   }
 
-  /** Editor menu (menubar) */
-  #setup_menu(base_el) {
-    let menu_el = elem_cn('div', 'main-menu');
-    // (layout)
-    if (this.pgCfg.has_layout_button) this.#setup_layout_button(menu_el);
-    // (create/file options)
-    if (this.pgCfg.has_new_button) this.#setup_new_button(menu_el);
-    if (this.pgCfg.has_file_button) this.#setup_file_button(menu_el);
-    if (this.pgCfg.has_examples_button) this.#setup_examples_button(menu_el);
-    if (this.pgCfg.has_ext_mode_button) this.#setup_ext_mode_button(menu_el);
-    // (actions)
-    if (this.pgCfg.has_load_button) this.#setup_load_button(menu_el);
-    if (this.pgCfg.has_debug_button) this.#setup_debug_button(menu_el);
-    if (this.pgCfg.has_doc_button) this.#setup_doc_button(menu_el);
-    if (this.pgCfg.has_toggle_presentation_button) this.#setup_toggle_presentation_button(menu_el);
-    if (this.pgCfg.has_toggle_on_the_fly_button) this.#setup_toggle_on_the_fly_button(menu_el);
-    // (advanced actions)
-    if (this.pgCfg.has_lptp_button) this.#setup_lptp_buttons(menu_el);
-    this.#setup_advanced_buttons(menu_el);
-
-    // (right menu part)
-    const right_menu_el = elem_cn('div', 'right-menu');
-    menu_el.appendChild(right_menu_el);
-
-    if (this.pgCfg.has_share_button) this.#setup_share_button(right_menu_el);
-
-    //
-    this.menu_el = menu_el;
-    base_el.appendChild(menu_el);
-  }
-
-  /** Editor menu (lpdocPG === 'runnable') */
-  #setup_menu_R(base_el) {
-    const menu_el = elem_cn('div', 'lpdoc-runnable-buttons');
-    this.status_el = null; // TODO: set status_el to null before
-    if (this.cell_data.kind == 'query') { // menu for running queries
-      menu_el.appendChild(btn('lpdoc-runnable-button', "Run query", "<span>&#9654;</span>", (() => {
-        this.toplevel.treat_enter().then(() => {});
-      })));
-    } else if (this.cell_data.kind == 'code' || this.cell_data.kind == 'exercise' || this.cell_data.kind == 'exfilter' || this.cell_data.kind == 'exfilterex') {
-      this.status_el = elem_cn('span', 'lpdoc-runnable-statusmark');
-      let btn_l;
-      let btn_c;
-      if (this.cell_data.kind == 'code') { // menu for loading (focused) code
-        btn_l = "Load";
-        btn_c = (() => {
-          this.with_response(load_code).then(() => {});
-        });
-      } else if (this.cell_data.kind == 'exfilter') { // menu for exfilter
-        btn_l = "Show analysis";
-        btn_c = (() => {
-          this.with_response(run_exfilter).then(() => {});
-        });
-      } else if (this.cell_data.kind == 'exfilterex') { // menu for exfilter
-        btn_l = "Submit answer";
-        btn_c = (() => {
-          this.with_response(run_exfilter_exercise).then(() => {});
-        });
-      } else if (this.cell_data.kind == 'exercise') { // menu for running tests
-        btn_l = "Run tests";
-        btn_c = (() => {
-          this.with_response(run_tests).then(() => {});
-        });
-      }
-      let btn_el = btn('lpdoc-runnable-button', btn_l, '', btn_c);
-      btn_el.appendChild(this.status_el);
-      menu_el.appendChild(btn_el);
-      //
-      menu_el.appendChild(btn('lpdoc-runnable-button', "Load in playground", "<span>&#8599;</span>", (() => {
-        this.load_in_playground();
-      })));
-    }
-    //
-    // this.menu_el = menu_el; // TODO: not needed
-    base_el.appendChild(menu_el);
-  }
-
   /** The code editor (creates editor_el and editor) */
   #setup_editor(code) {
     let kind = file_ext_def[code.ext].kind;
@@ -589,7 +322,7 @@ class PGCell {
       // TODO: make 'collab' optional
       const collab = (code.origin === 'SESSION');
       this.editor = create_pg_editor(this.editor_el, code.str, kind, {collab: collab});
-      add_playground_bindings(this.editor, this);
+      this.add_bindings_to_editor(this.editor);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {
         this.autosave_redo = true;
@@ -668,12 +401,12 @@ class PGCell {
         document.body.style.padding = '0px';
         this.preview_el.style.border = '0px';
         if (this.header_el != null) this.header_el.style.display = "none";
-        if (this.menu_el != null) this.menu_el.style.display = "none";
+        if (this.menu.menu_el != null) this.menu.menu_el.style.display = "none";
       } else {
         document.body.style.padding = '8px';
         this.preview_el.style.border = '1px solid var(--border)';
         if (this.header_el != null) this.header_el.style.display = "block";
-        if (this.menu_el != null) this.menu_el.style.display = "flex";
+        if (this.menu.menu_el != null) this.menu.menu_el.style.display = "flex";
       }
       this.vis.force_update('layout'); // Force layout update
     });
@@ -696,7 +429,7 @@ class PGCell {
         el.style.marginTop = '25px'; // TODO: use other class?
         el.style.marginRight = '10px'; // TODO: use other class?
         let btn_el = btn('lpdoc-runnable-button', "Edit mode", '', (() => {
-          toggle_presentation(this).then(() => {}); // TODO: use "async () => { ... }" instead?
+          this.toggle_presentation().then(() => {}); // TODO: use "async () => { ... }" instead?
         }));
         btn_el.appendChild(get_icon('edit'));
         btn_el.classList.add("opacity-transition");
@@ -802,7 +535,7 @@ class PGCell {
   show_toplevel(m) { 
     if (this.is_R) return; /* (do nothing) */
     this.vis.get('layout').t = m;
-    this.update_layout_sel_button_marks();
+    this.menu.update_layout_sel_button_marks(this);
   }
 
   show_preview(m) {
@@ -816,7 +549,7 @@ class PGCell {
       // TODO: mode is not preserved when going from false to true
       if (m !== false && this.vis.get('layout').p !== false) return; // keep previous mode
       this.vis.get('layout').p = m;
-      this.update_layout_sel_button_marks();
+      this.menu.update_layout_sel_button_marks(this);
     }
   }
 
@@ -942,7 +675,7 @@ class PGCell {
     }
   }
   set_code_status_(className, text) {
-    const e = this.status_el;
+    const e = this.menu.status_el;
     if (e === null) return;
     e.className = 'lpdoc-runnable-statusmark';
     e.classList.add(className);
@@ -1096,78 +829,19 @@ class PGCell {
   }
 
   /* ---------------------------------------------------------------------- */
-  /** Menu buttons */
 
-  update_layout_sel_button_marks() {
-    const filter = (k) => {
-      return this.vis.get('layout').enabled_modif(k); 
-    };
-    if (this.layout_sel_button !== undefined) this.layout_sel_button.update_marks(filter);
+  /* (bindings must be set for every editor component) */
+  add_bindings_to_editor(editor) {
+    // Save file to local file-system (C-x C-s)
+    editor.set_key("C-x C-s", () => { this.download_file(); }); // like 'save' button
+    // Go to the other window (C-x o)
+    editor.set_key("C-x o", () => { this.change_focus(); });
+    // Other menu bindings
+    this.menu.add_bindings(editor);
   }
 
-  #setup_layout_button(menu_el) {
-    const btn =
-          new DropdownButton(menu_el,
-                             "Change layout",
-                             get_icon('layout'),
-                             layout_modif_list,
-                             value => {
-                               this.vis.get('layout').toggle(value);
-                               this.update_layout_sel_button_marks();
-                               this.update_inner_layout();
-                             });
-    btn.btn_el.classList.add('menu-button');
-    btn.btn_el.style.height = '100%';
-    this.layout_sel_button = btn;
-    this.update_layout_sel_button_marks();
-  }
-
-  // Decided to keep as a separate button (for code/ALD mode change)
-  #setup_new_button(menu_el) { 
-    const new_list = [];
-    for (let ext of get_allowed_file_exts(this.pgCfg)) {
-      if (file_ext_def[ext].hide === true) continue;
-      new_list.push({ k:'new'+ext,
-                      n:'New '+file_ext_def[ext].desc,
-                      a:(async(pg) => { return await new_code(pg, ext); })});
-    }
-    if (new_list.length > 0) {
-      if (new_list.length == 1) { // No dropdown, just one button
-        const el = btn('menu-button', new_list[0].n, "New", () => {
-          new_list[0].a(this).then(() => {}); // TODO: use "async () => { ... }" instead?
-        });
-        menu_el.appendChild(el);
-      } else { // Dropdown
-        // TODO: refactor
-        const new_button =
-              btn_dropdown_act(this, menu_el,
-                               "New",
-                               elem_from_str("<span>New</span>"),
-                               new_list);
-        new_button.btn_el.classList.add('menu-button');
-        new_button.btn_el.style.height = '100%';
-      }
-    }
-  };
-
-  #setup_file_button(menu_el) { 
-    const new_list = [];
-    new_list.push({ k:'open',
-                    n:'Open local file',
-                    a:(async(pg) => { return await this.upload_file(); })
-                  });
-    new_list.push({ k:'save',
-                    n:'Save locally (download)',
-                    a:(async(pg) => { return await this.download_file() })
-                  });
-    const new_button =
-          btn_dropdown_act(this, menu_el,
-                           "Load, save, or reset files in editor area",
-                           elem_from_str("<span>File</span>"),
-                           new_list);
-    new_button.btn_el.classList.add('menu-button');
-    new_button.btn_el.style.height = '100%';
-  };
+  /* ---------------------------------------------------------------------- */
+  /** Actions for menu buttons */
 
   upload_file() {
     const allowed_exts = get_allowed_file_exts(this.pgCfg);
@@ -1188,199 +862,24 @@ class PGCell {
     URL.revokeObjectURL(url);
   }
 
-  #setup_examples_button(menu_el) {
-    const examples_button =
-          new DropdownButton(menu_el, // Examples menu
-                             "Select and load examples",
-                             elem_from_str("<span>Examples</span>"),
-                             this.pgCfg.example_list,
-                             value => {
-                               (async() => {
-                                 await open_example(this, value);
-                               })();
-                             });
-    examples_button.btn_el.classList.add('menu-button');
-    examples_button.btn_el.style.height = '100%';
+  /** Toggle file extension (.pl/.md) mode */
+  async toggle_file_ext_mode() {
+    if (this.is_R) return; /* (do nothing) */
+    this.cell_data.ext = ( file_ext_is_doc(this.cell_data.ext) ? '.pl' : '.md' ); 
+    this.menu.update_buttons(this);
   }
 
-  #setup_load_button(menu_el) { // Load into top level or generate ALD
-    const el = btn('menu-button',
-                   "Load code into top level or preview document (C-c l)",
-                   "Load &nbsp;&#9654",
-                   () => {
-                     load_code(this).then(() => {}); // TODO: use "async () => { ... }" instead?
-    }); 
-    this.load_button_el=el; // Saved for later modification 
-    menu_el.appendChild(el);
-  }
-
-  #setup_ext_mode_button(menu_el) { // Toggle presentation mode
-    const el = btn('menu-button',
-                   "Current mode: code or notebook. Can be toggled.",  // "Keybinding?",
-                   // file_ext_def[this.cell_data.ext].button_text, 
-                   `<div style="min-width: 30px"></div>`, // Will be  filled in later 
-                   () => { 
-      toggle_file_ext_mode(this).then(() => {}); // TODO: use "async () => { ... }" instead?
-    });
-    this.ext_mode_button_el=el; // Saved for later modification 
-    menu_el.appendChild(el);
+  /** Toggle on-the-fly mode (and button label) */
+  async toggle_on_the_fly() {
+    this.pgCfg.on_the_fly = !this.pgCfg.on_the_fly;
+    this.menu.update_buttons(this);
   }
   
-  #setup_doc_button(menu_el) { // Preview documentation
-    const el = btn('menu-button',
-                   "Generate and preview documentation (C-c D)",
-                   "&#128214;",
-                   () => {
-                     gen_doc_preview(this).then(() => {})} ); // TODO: use "async () => { ... }" instead?
-    menu_el.appendChild(el);
-  }
-
-  #setup_debug_button(menu_el) { // Debug
-    const el = btn('menu-button',
-                   "Debug code (C-c d)",
-                   "&#x1F41E;",
-                   () => {
-                     debug(this).then(() => {})} ); // TODO: use "async () => { ... }" instead?
-    this.debug_button_el=el; // Saved for later modification 
-    menu_el.appendChild(el);
-  }
-
-  #setup_toggle_on_the_fly_button(menu_el) { // Toggle on-the-fly mode
-    const el = btn('menu-button',
-                   "Toggle on-the-fly mode for preview, analysis, etc.",  // "Keybinding?",
-                   '<span style="opacity: 0.5">&#x26A1;</span>', // See toggle code also
-                   () => {
-                     toggle_on_the_fly(this).then(() => {}); // TODO: use "async () => { ... }" instead?
-    }); 
-    this.on_the_fly_button_el=el; // Saved for later modification 
-    menu_el.appendChild(el);
-  }
-  
-  #setup_toggle_presentation_button(menu_el) { // Toggle presentation mode
-    const el = btn('menu-button',
-                   "Toggle presentation (full screen) mode for preview area",  // "Keybinding?",
-                   "&#x26F6;", () => {
-      toggle_presentation(this).then(() => {}); // TODO: use "async () => { ... }" instead?
-    }); 
-    menu_el.appendChild(el);
-  }
-  
-  #setup_advanced_buttons(menu_el) {
-    const adv_list = [];
-    if (this.pgCfg.has_run_tests_button) {
-      adv_list.push({ k:'test', n:'Run tests (if any) (C-c u)', a:run_tests });
-    }
-    if (this.pgCfg.has_acheck_button) {
-      adv_list.push({ k:'acheck', n:'Analyze and check assertions (C-c V)', a:acheck });
-    }
-    if (this.pgCfg.has_acheck_button) {
-      adv_list.push({ k:'acheck_output', n:'Analyze and check assertions (w/output)', a:acheck_output });
-    }
-    if (this.pgCfg.has_spec_button) {
-      adv_list.push({ k:'spec', n:'Specialize code (C-c O)', a:spec_preview });
-    }
-    if (this.pgCfg.has_browse_analysis_opts_button) {
-      adv_list.push({ k:'browse_analysis_opts', n:'Browse analysis/checking/optimizing options', a:browse_analysis_opts });
-    }
-    if (adv_list.length > 0) {
-      const adv_button =
-            btn_dropdown_act(this, menu_el,
-                             "Advanced actions",
-                             elem_from_str("<span>&#x22EF;</span>"), // "More..."
-                             adv_list);
-      adv_button.btn_el.classList.add('menu-button');
-      adv_button.btn_el.style.height = '100%';
-      this.more_button_el = adv_button.btn_el; // Saved for later modification 
-    }
-  }
-  
-  #setup_lptp_buttons(menu_el) {
-    const lptp_list = [];
-    lptp_list.push({
-      k: 'send_buffer',
-      n: 'Send buffer (C-c i s)',
-      a: async () => await send_lptp_buffer(this)});
-
-    lptp_list.push({
-      k: 'get_buffer',
-      n: 'Get buffer (C-c i g)',
-      a: async () => await get_lptp_buffer(this)});
-
-    lptp_list.push({
-      k: 'get_send_buffer',
-      n: 'Send and get buffer (C-c i G)',
-      a: async () => {
-	await send_lptp_buffer(this);
-	await get_lptp_buffer(this);
-      }
-    });
-
-    const tactic_list = [
-      ['auto', 'C-c i a'],
-      ['case', 'C-c i c'],
-      ['comp', 'C-c i o'],
-      ['elim', 'C-c i e'],
-      ['ex', 'C-c i x'],
-      ['fact', 'C-c i f'],
-      ['ind', 'C-c i i'],
-      ['indqf', 'C-c q'],
-      ['tot', 'C-c i t'],
-      ['unfold', 'C-c u']];
-
-    tactic_list.map(([tactic_name, shortcut]) => {
-      lptp_list.push({
-        k: `tactic_${tactic_name}`,
-        n: `Tactic: ${tactic_name} (${shortcut})`,
-        a: async () => await lptp_tactic(this, tactic_name)});
-    });
-
-    lptp_list.push({
-      k: 'lptp_debug',
-      n: 'Debug (C-c i b)',
-      a: async () => await lptp_tactic(this, 'debug')});
-
-
-    lptp_list.push({
-      k: 'list_facts',
-      n: 'List facts (C-c i l)',
-      a: async () => await list_lptp_facts(this)});
-
-    lptp_list.push({
-      k: 'print_definition',
-      n: 'Print definition (C-c i d)',
-      a: async () => await print_lptp_definition(this)});
-
-    lptp_list.push({
-      k: 'lptp_mark',
-      n: 'Mark formula (C-c i m)',
-      a: async () => await lptp_mark(this)});
-
-    const lptp_button = btn_dropdown_act(this, menu_el,
-                                         "Lptp actions",
-                                         elem_from_str("<span>LPTP</span>"),
-                                         lptp_list);
-    lptp_button.btn_el.classList.add('menu-button');
-    lptp_button.btn_el.style.height = '100%';
-    this.lptp_button_el = lptp_button.btn_el; // Saved for later modification 
-  }
-
-  #setup_share_button(menu_el) {
-    const el = elem_cn('button', 'menu-button');
-    el.title = 'Copy a link to this code or document';
-    el.appendChild(get_icon('share'));
-    const msg_el = document.createTextNode("Share!");
-    el.appendChild(msg_el);
-    el.onclick = () => { handle_share(el, msg_el, this); };
-    menu_el.appendChild(el);
-  }
-
-  update_menu_buttons() {
-    const extdef = file_ext_def[this.cell_data.ext];
-    if (this.ext_mode_button_el !== undefined) this.ext_mode_button_el.innerHTML = `<div style="min-width: 30px">`+extdef.button_text+'</div>'; 
-    if (this.load_button_el !== undefined) this.load_button_el.style.display = ( extdef.load_menu ? 'block' : 'none' );
-    if (this.debug_button_el !== undefined) this.debug_button_el.style.display = ( extdef.debug_menu ? 'block' : 'none' );
-    if (this.more_button_el !== undefined) this.more_button_el.style.display = ( extdef.more_menu ? 'block' : 'none' );
-    if (this.on_the_fly_button_el !== undefined) this.on_the_fly_button_el.innerHTML = (this.pgCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
+  /** Toggle presentation mode */
+  async toggle_presentation() {
+    if (this.is_R) return; /* (do nothing) */
+    this.vis.set('presentation', !this.vis.get('presentation'));
+    this.update_inner_layout();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1562,26 +1061,6 @@ function read_state_from_hash() {
   return state;
 }
 
-/** Toggle presentation mode */
-async function toggle_presentation(pg) {
-  if (pg.is_R) return; /* (do nothing) */
-  pg.vis.set('presentation', !pg.vis.get('presentation'));
-  pg.update_inner_layout();
-}
-
-/** Toggle file extension (.pl/.md) mode */
-async function toggle_file_ext_mode(pg) {
-  if (pg.is_R) return; /* (do nothing) */
-  pg.cell_data.ext = ( file_ext_is_doc(pg.cell_data.ext) ? '.pl' : '.md' ); 
-  pg.update_menu_buttons();
-}
-
-/** Toggle on-the-fly mode (and button label) */
-async function toggle_on_the_fly(pg) {
-  pg.pgCfg.on_the_fly = !pg.pgCfg.on_the_fly;
-  pg.update_menu_buttons();
-}
-
 // ---------------------------------------------------------------------------
 // * Update editor theme
 
@@ -1595,7 +1074,7 @@ async function toggle_on_the_fly(pg) {
 };
 
 // ---------------------------------------------------------------------------
-// * Playground actions on code  - new, process, actions (load, gen_doc, exfilter, ...)
+// * Playground actions on code - new, process, actions (load, gen_doc, exfilter, ...)
 
 /** New code for the given extension (reset editor contents) */
 async function new_code(pg, ext) {
@@ -1986,6 +1465,39 @@ async function show_text_highlight(pg, d, kind) {
   pg.update_inner_layout();
 }
 
+function setup_advanced_buttons(menu, pg, menu_el) {
+  const adv_list = [];
+  if (pg.pgCfg.has_run_tests_button) {
+    adv_list.push({ k:'test', n:'Run tests (if any) (C-c u)', a:run_tests });
+    menu.reg_binding("C-c u", () => { run_tests(pg).then(() => {}); });
+  }
+  if (pg.pgCfg.has_acheck_button) {
+    adv_list.push({ k:'acheck', n:'Analyze and check assertions (C-c V)', a:acheck });
+    menu.reg_binding("C-c S-v", () => { acheck(pg).then(() => {}); });
+  }
+  if (pg.pgCfg.has_acheck_button) {
+    adv_list.push({ k:'acheck_output', n:'Analyze and check assertions (w/output)', a:acheck_output });
+  }
+  if (pg.pgCfg.has_spec_button) {
+    adv_list.push({ k:'spec', n:'Specialize code (C-c O)', a:spec_preview });
+  }
+  if (pg.pgCfg.has_browse_analysis_opts_button) {
+    adv_list.push({ k:'browse_analysis_opts', n:'Browse analysis/checking/optimizing options', a:browse_analysis_opts });
+  }
+  if (adv_list.length > 0) {
+    const adv_button =
+          btn_dropdown_act(pg, menu_el,
+                           "Advanced actions",
+                           elem_from_str("<span>&#x22EF;</span>"), // "More..."
+                           adv_list);
+    adv_button.btn_el.classList.add('menu-button');
+    adv_button.btn_el.style.height = '100%';
+    menu.update_hooks.push({ el: adv_button.btn_el, hook: (el) => {
+      el.style.display = ( file_ext_def[pg.cell_data.ext].more_menu ? 'block' : 'none' );
+    } });
+  }
+}
+  
 // ---------------------------------------------------------------------------
 // * Guess module name
 
@@ -2117,64 +1629,286 @@ async function fetch_from_local(p) {
 }
 
 // ---------------------------------------------------------------------------
-// * Common playground bindings 
+// * Menus and bindings
 
-function add_playground_bindings(editor, pg) {
-  // Save file to local file-system (C-x C-s)
-  editor.set_key("C-x C-s", () => { pg.download_file(); }); // like 'save' button
-  // Go to the other window (C-x o)
-  editor.set_key("C-x o", () => { pg.change_focus(); });
-  // Save and run code (C-c l)
-  if (pg.pgCfg.has_load_button) {
-    editor.set_key("C-c l", () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
+import { Modal, btn_dropdown_act } from './ui_aux.js';
+import { get_icon } from './svg_icons.js';
+
+class PGMenu {
+  constructor() {
+    this.menu_el = null;
+    this.key_bindings = [];
+    this.update_hooks = [];
   }
-  // Run tests in current module (C-c u)
-  if (pg.pgCfg.has_run_tests_button) {
-    editor.set_key("C-c u", () => { run_tests(pg).then(() => {}); });
+  setup(pg, base_el) {
+    if (pg.is_R) {
+      this.#setup_menu_R(pg, base_el);
+    } else {
+      this.#setup_menu(pg, base_el);
+    }
   }
-  // Debug source code (C-c d)
-  if (pg.pgCfg.has_debug_button) { // debug
-    editor.set_key("C-c d", () => { debug(pg).then(() => {}); });
+  /** Editor menu (menubar) */
+  #setup_menu(pg, base_el) {
+    let menu_el = elem_cn('div', 'main-menu');
+    // (layout)
+    if (pg.pgCfg.has_layout_button) this.#setup_layout_button(pg, menu_el);
+    // (create/file options)
+    if (pg.pgCfg.has_new_button) this.#setup_new_button(pg, menu_el);
+    if (pg.pgCfg.has_file_button) this.#setup_file_button(pg, menu_el);
+    if (pg.pgCfg.has_examples_button) this.#setup_examples_button(pg, menu_el);
+    if (pg.pgCfg.has_ext_mode_button) this.#setup_ext_mode_button(pg, menu_el);
+    // (actions)
+    if (pg.pgCfg.has_load_button) this.#setup_load_button(pg, menu_el);
+    if (pg.pgCfg.has_debug_button) this.#setup_debug_button(pg, menu_el);
+    if (pg.pgCfg.has_doc_button) this.#setup_doc_button(pg, menu_el);
+    if (pg.pgCfg.has_toggle_presentation_button) this.#setup_toggle_presentation_button(pg, menu_el);
+    if (pg.pgCfg.has_toggle_on_the_fly_button) this.#setup_toggle_on_the_fly_button(pg, menu_el);
+    // (advanced actions)
+    if (pg.pgCfg.has_lptp_button) setup_lptp_buttons(this, pg, menu_el);
+    setup_advanced_buttons(this, pg, menu_el);
+
+    // (right menu part)
+    const right_menu_el = elem_cn('div', 'right-menu');
+    menu_el.appendChild(right_menu_el);
+
+    if (pg.pgCfg.has_share_button) this.#setup_share_button(pg, right_menu_el);
+
+    //
+    this.menu_el = menu_el;
+    base_el.appendChild(menu_el);
   }
-  // Document source code (C-c D)
-  if (pg.pgCfg.has_doc_button) {
-    editor.set_key("C-c S-d", () => { gen_doc_preview(pg).then(() => {}); });
+
+  /** Editor menu (lpdocPG === 'runnable') */
+  #setup_menu_R(pg, base_el) {
+    const menu_el = elem_cn('div', 'lpdoc-runnable-buttons');
+    this.status_el = null; // TODO: set status_el to null before
+    if (pg.cell_data.kind == 'query') { // menu for running queries
+      menu_el.appendChild(btn('lpdoc-runnable-button', "Run query", "<span>&#9654;</span>", (() => {
+        pg.toplevel.treat_enter().then(() => {});
+      })));
+    } else if (pg.cell_data.kind == 'code' || pg.cell_data.kind == 'exercise' || pg.cell_data.kind == 'exfilter' || pg.cell_data.kind == 'exfilterex') {
+      this.status_el = elem_cn('span', 'lpdoc-runnable-statusmark');
+      let btn_l;
+      let btn_c;
+      if (pg.cell_data.kind == 'code') { // menu for loading (focused) code
+        btn_l = "Load";
+        btn_c = (() => {
+          pg.with_response(load_code).then(() => {});
+        });
+      } else if (pg.cell_data.kind == 'exfilter') { // menu for exfilter
+        btn_l = "Show analysis";
+        btn_c = (() => {
+          pg.with_response(run_exfilter).then(() => {});
+        });
+      } else if (pg.cell_data.kind == 'exfilterex') { // menu for exfilter
+        btn_l = "Submit answer";
+        btn_c = (() => {
+          pg.with_response(run_exfilter_exercise).then(() => {});
+        });
+      } else if (pg.cell_data.kind == 'exercise') { // menu for running tests
+        btn_l = "Run tests";
+        btn_c = (() => {
+          pg.with_response(run_tests).then(() => {});
+        });
+      }
+      let btn_el = btn('lpdoc-runnable-button', btn_l, '', btn_c);
+      btn_el.appendChild(this.status_el);
+      menu_el.appendChild(btn_el);
+      //
+      menu_el.appendChild(btn('lpdoc-runnable-button', "Load in playground", "<span>&#8599;</span>", (() => {
+        pg.load_in_playground();
+      })));
+    }
+    //
+    this.menu_el = menu_el; // TODO: not needed
+    base_el.appendChild(menu_el);
   }
-  // Analyze and check assertions (C-c V)
-  if (pg.pgCfg.has_acheck_button) {
-    editor.set_key("C-c S-v", () => { acheck(pg).then(() => {}); });
+
+  #setup_layout_button(pg, menu_el) {
+    const btn =
+          new DropdownButton(menu_el,
+                             "Change layout",
+                             get_icon('layout'),
+                             layout_modif_list,
+                             value => {
+                               pg.vis.get('layout').toggle(value);
+                               pg.update_inner_layout();
+                               this.update_layout_sel_button_marks(pg);
+                             });
+    btn.btn_el.classList.add('menu-button');
+    btn.btn_el.style.height = '100%';
+    this.layout_sel_button = btn;
+    this.update_layout_sel_button_marks(pg);
+  }
+
+  // Decided to keep as a separate button (for code/ALD mode change)
+  #setup_new_button(pg, menu_el) { 
+    const new_list = [];
+    for (let ext of get_allowed_file_exts(pg.pgCfg)) {
+      if (file_ext_def[ext].hide === true) continue;
+      new_list.push({ k:'new'+ext,
+                      n:'New '+file_ext_def[ext].desc,
+                      a:(async(pg) => { return await new_code(pg, ext); })});
+    }
+    if (new_list.length > 0) {
+      if (new_list.length == 1) { // No dropdown, just one button
+        const el = btn('menu-button', new_list[0].n, "New", () => {
+          new_list[0].a(pg).then(() => {}); // TODO: use "async () => { ... }" instead?
+        });
+        menu_el.appendChild(el);
+      } else { // Dropdown
+        // TODO: refactor
+        const new_button =
+              btn_dropdown_act(pg, menu_el,
+                               "New",
+                               elem_from_str("<span>New</span>"),
+                               new_list);
+        new_button.btn_el.classList.add('menu-button');
+        new_button.btn_el.style.height = '100%';
+      }
+    }
+  };
+
+  #setup_file_button(pg, menu_el) { 
+    const new_list = [];
+    new_list.push({ k:'open',
+                    n:'Open local file',
+                    a:(async(pg) => { return await pg.upload_file(); })
+                  });
+    new_list.push({ k:'save',
+                    n:'Save locally (download)',
+                    a:(async(pg) => { return await pg.download_file() })
+                  });
+    const new_button =
+          btn_dropdown_act(pg, menu_el,
+                           "Load, save, or reset files in editor area",
+                           elem_from_str("<span>File</span>"),
+                           new_list);
+    new_button.btn_el.classList.add('menu-button');
+    new_button.btn_el.style.height = '100%';
+  };
+
+  #setup_examples_button(pg, menu_el) {
+    const examples_button =
+          new DropdownButton(menu_el, // Examples menu
+                             "Select and load examples",
+                             elem_from_str("<span>Examples</span>"),
+                             pg.pgCfg.example_list,
+                             value => {
+                               (async() => {
+                                 await open_example(pg, value);
+                               })();
+                             });
+    examples_button.btn_el.classList.add('menu-button');
+    examples_button.btn_el.style.height = '100%';
+  }
+
+  #setup_load_button(pg, menu_el) { // Load into top level or generate ALD
+    const el = btn('menu-button',
+                   "Load code into top level or preview document (C-c l)",
+                   "Load &nbsp;&#9654",
+                   () => { load_code(pg).then(() => {}); // TODO: use "async () => { ... }" instead?
+    }); 
+    this.reg_binding("C-c l", () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
+    this.update_hooks.push({ el: el, hook: (el) => {
+      el.style.display = ( file_ext_def[pg.cell_data.ext].load_menu ? 'block' : 'none' );
+    } });
+    menu_el.appendChild(el);
+  }
+
+  #setup_ext_mode_button(pg, menu_el) { // Toggle extension
+    const el = btn('menu-button',
+                   "Current mode: code or notebook. Can be toggled.",  // "Keybinding?",
+                   // file_ext_def[pg.cell_data.ext].button_text, 
+                   `<div style="min-width: 30px"></div>`, // Will be  filled in later 
+                   () => { 
+      pg.toggle_file_ext_mode().then(() => {}); // TODO: use "async () => { ... }" instead?
+    });
+    this.update_hooks.push({ el: el, hook: (el) => {
+      el.innerHTML = `<div style="min-width: 30px">`+file_ext_def[pg.cell_data.ext].button_text+'</div>'; 
+    } });
+    menu_el.appendChild(el);
   }
   
-  if (pg.pgCfg.has_lptp_button) add_lptp_bindings(editor, pg); 
-}
+  #setup_doc_button(pg, menu_el) { // Preview documentation
+    const el = btn('menu-button',
+                   "Generate and preview documentation (C-c D)",
+                   "&#128214;",
+                   () => { gen_doc_preview(pg).then(() => {})} ); // TODO: use "async () => { ... }" instead?
+    this.reg_binding("C-c S-d", () => { gen_doc_preview(pg).then(() => {}); });
+    menu_el.appendChild(el);
+  }
 
-function add_lptp_bindings(editor, pg) {
-  editor.set_key("C-c i s", () => { send_lptp_buffer(pg).then(() => {}); });
-  editor.set_key("C-c i g", () => { get_lptp_buffer(pg).then(() => {}); });
-  editor.set_key("C-c i S-g", async () => {
-    await send_lptp_buffer(pg);
-    await get_lptp_buffer(pg);
-  });
-  editor.set_key("C-c i l", () => { list_lptp_facts(pg).then(() => {}); });
-  editor.set_key("C-c i d", () => { print_lptp_definition(pg).then(() => {}); });
-  editor.set_key("C-c i m", () => { lptp_mark(pg).then(() => {}); });
+  #setup_debug_button(pg, menu_el) { // Debug
+    const el = btn('menu-button',
+                   "Debug code (C-c d)",
+                   "&#x1F41E;",
+                   () => { debug(pg).then(() => {})} ); // TODO: use "async () => { ... }" instead?
+    this.reg_binding("C-c d", () => { debug(pg).then(() => {}); });
+    this.update_hooks.push({ el: el, hook: (el) => {
+      el.style.display = ( file_ext_def[pg.cell_data.ext].debug_menu ? 'block' : 'none' );
+    } });
+    menu_el.appendChild(el);
+  }
 
-  const tactic_list = [
-    ['auto', 'C-c i a'],
-    ['case', 'C-c i c'],
-    ['comp', 'C-c i o'],
-    ['elim', 'C-c i e'],
-    ['ex', 'C-c i x'],
-    ['fact', 'C-c i f'],
-    ['ind', 'C-c i i'],
-    ['indqf', 'C-c q'],
-    ['tot', 'C-c i t'],
-    ['unfold', 'C-c u'],
-    ['debug', 'C-c i b'],
-  ];
-  tactic_list.map(([tactic_name, shortcut]) => {
-    editor.set_key(shortcut, () => { lptp_tactic(pg, tactic_name).then(() => {}); });
-  });
+  #setup_toggle_on_the_fly_button(pg, menu_el) { // Toggle on-the-fly mode
+    const el = btn('menu-button',
+                   "Toggle on-the-fly mode for preview, analysis, etc.",  // "Keybinding?",
+                   '<span style="opacity: 0.5">&#x26A1;</span>', // See toggle code also
+                   () => {
+                     pg.toggle_on_the_fly().then(() => {}); // TODO: use "async () => { ... }" instead?
+    }); 
+    this.update_hooks.push({ el: el, hook: (el) => {
+      el.innerHTML = (pg.pgCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
+    } });
+    menu_el.appendChild(el);
+  }
+
+  #setup_toggle_presentation_button(pg, menu_el) { // Toggle presentation mode
+    const el = btn('menu-button',
+                   "Toggle presentation (full screen) mode for preview area",  // "Keybinding?",
+                   "&#x26F6;", () => {
+      pg.toggle_presentation().then(() => {}); // TODO: use "async () => { ... }" instead?
+    }); 
+    menu_el.appendChild(el);
+  }
+  
+  #setup_share_button(pg, menu_el) {
+    const el = elem_cn('button', 'menu-button');
+    el.title = 'Copy a link to this code or document';
+    el.appendChild(get_icon('share'));
+    const msg_el = document.createTextNode("Share!");
+    el.appendChild(msg_el);
+    el.onclick = () => { handle_share(el, msg_el, pg); };
+    menu_el.appendChild(el);
+  }
+
+  // ---------------------------------------------------------------------------
+
+  // Update layout_sel_button based on pg.vis
+  update_layout_sel_button_marks(pg) {
+    if (this.layout_sel_button === undefined) return;
+    this.layout_sel_button.update_marks((k) => {
+      return pg.vis.get('layout').enabled_modif(k); 
+    });
+  }
+
+  // Update button visibility based on file_ext_def and pgCfg
+  update_buttons(pg) {
+    this.update_hooks.forEach(({ el, hook }) => { hook(el); } );
+  }
+
+  // ---------------------------------------------------------------------------
+
+  // Register a key binding (for future use in editor components)
+  reg_binding(key, action) {
+    this.key_bindings.push({ key: key, action: action });
+  }
+
+  // Setup all registered key bindings in the editor
+  add_bindings(editor) {
+    this.key_bindings.forEach( ({ key, action }) => editor.set_key(key, action) );
+  }
 }
 
 // =========================================================================== 
@@ -2715,7 +2449,7 @@ class Comint {
         ["RET", () => { this.treat_enter().then(() => {}); }] // Treat the enter binding to run the written query (Enter)
       ].forEach(([key, handler]) => this.editor.set_key(key, handler));
       // Other playground commands
-      add_playground_bindings(this.editor, this.pg);
+      this.pg.add_bindings_to_editor(this.editor);
     }
 
     // Abort running query (C-c C-c)

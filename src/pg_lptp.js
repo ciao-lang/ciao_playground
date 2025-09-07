@@ -81,7 +81,7 @@ function insert_by_clause_at_cursor(editor, content) {
 }
 
 /** Send buffer */
-export async function send_lptp_buffer(pg) {
+/*export*/ async function send_lptp_buffer(pg) {
   const mod = pg.curr_mod_path();
   if (toplevelCfg.statistics) console.log(`{Checking proofs '${mod}'}`);
   const q = "check_proofs_in_module('" + mod + "')";
@@ -89,7 +89,7 @@ export async function send_lptp_buffer(pg) {
 }
 
 /** Get buffer */
-export async function get_lptp_buffer(pg) {
+/*export*/ async function get_lptp_buffer(pg) {
   // Step 1: Extract the last block between "======" from toplevel
   const output = pg.toplevel.editor.extract_delimited_block("======");
 
@@ -103,12 +103,12 @@ export async function get_lptp_buffer(pg) {
 }
 
 /** Tactics */
-export function lptp_tactic(pg, sourceString) {
+/*export*/ function lptp_tactic(pg, sourceString) {
   insert_by_clause_at_cursor(pg.editor, sourceString);
 }
 
 /** Print LPTP definition */
-export async function print_lptp_definition(pg) {
+/*export*/ async function print_lptp_definition(pg) {
   // Define patterns for terminates/succeeds predicates
   const predicatePatterns = [
     /\b(terminates|succeeds)\s+([a-zA-Z0-9_]+\s*\(.*?\))/g
@@ -126,7 +126,7 @@ export async function print_lptp_definition(pg) {
 }
 
 /** List LPTP facts */
-export async function list_lptp_facts(pg) {
+/*export*/ async function list_lptp_facts(pg) {
   const pred = pg.editor.get_predicate_name_at_cursor();
 
   if (!pred) {
@@ -139,7 +139,7 @@ export async function list_lptp_facts(pg) {
 }
 
 /** Mark LPTP */
-export async function lptp_mark(pg) {
+/*export*/ async function lptp_mark(pg) {
   const pred = pg.editor.get_predicate_name_at_cursor();
 
   if (!pred) {
@@ -149,4 +149,86 @@ export async function lptp_mark(pg) {
 
   const q = `mark(${pred})`;
   await pg.toplevel.do_query(q, { msg: 'Listing facts' });
+}
+
+// ---------------------------------------------------------------------------
+
+import { btn_dropdown_act } from './ui_aux.js';
+
+export function setup_lptp_buttons(menu, pg, menu_el) {
+  const lptp_list = [];
+  lptp_list.push({
+    k: 'send_buffer',
+    n: 'Send buffer (C-c i s)',
+    a: async () => await send_lptp_buffer(pg)});
+  menu.reg_binding("C-c i s", () => { send_lptp_buffer(pg).then(() => {}); });
+
+  lptp_list.push({
+    k: 'get_buffer',
+    n: 'Get buffer (C-c i g)',
+    a: async () => await get_lptp_buffer(pg)});
+  menu.reg_binding("C-c i g", () => { get_lptp_buffer(pg).then(() => {}); });
+
+  lptp_list.push({
+    k: 'get_send_buffer',
+    n: 'Send and get buffer (C-c i G)',
+    a: async () => {
+      await send_lptp_buffer(pg);
+      await get_lptp_buffer(pg);
+    }
+  });
+  menu.reg_binding("C-c i S-g", async () => {
+    await send_lptp_buffer(pg);
+    await get_lptp_buffer(pg);
+  });
+
+  const tactic_list = [
+    ['auto', 'C-c i a'],
+    ['case', 'C-c i c'],
+    ['comp', 'C-c i o'],
+    ['elim', 'C-c i e'],
+    ['ex', 'C-c i x'],
+    ['fact', 'C-c i f'],
+    ['ind', 'C-c i i'],
+    ['indqf', 'C-c q'],
+    ['tot', 'C-c i t'],
+    ['unfold', 'C-c u']];
+  tactic_list.map(([tactic_name, shortcut]) => {
+    lptp_list.push({
+      k: `tactic_${tactic_name}`,
+      n: `Tactic: ${tactic_name} (${shortcut})`,
+      a: async () => await lptp_tactic(pg, tactic_name)});
+    menu.reg_binding(shortcut, () => { lptp_tactic(pg, tactic_name).then(() => {}); });
+  });
+
+  lptp_list.push({
+    k: 'lptp_debug',
+    n: 'Debug (C-c i b)',
+    a: async () => await lptp_tactic(pg, 'debug')});
+  menu.reg_binding('C-c i b', () => { lptp_tactic(pg, 'debug').then(() => {}); });
+
+  lptp_list.push({
+    k: 'list_facts',
+    n: 'List facts (C-c i l)',
+    a: async () => await list_lptp_facts(pg)});
+  menu.reg_binding("C-c i l", () => { list_lptp_facts(pg).then(() => {}); });
+
+  lptp_list.push({
+    k: 'print_definition',
+    n: 'Print definition (C-c i d)',
+    a: async () => await print_lptp_definition(pg)});
+  menu.reg_binding("C-c i d", () => { print_lptp_definition(pg).then(() => {}); });
+
+  lptp_list.push({
+    k: 'lptp_mark',
+    n: 'Mark formula (C-c i m)',
+    a: async () => await lptp_mark(pg)});
+  menu.reg_binding("C-c i m", () => { lptp_mark(pg).then(() => {}); });
+
+  const lptp_button = btn_dropdown_act(pg, menu_el,
+                                       "Lptp actions",
+                                       elem_from_str("<span>LPTP</span>"),
+                                       lptp_list);
+  lptp_button.btn_el.classList.add('menu-button');
+  lptp_button.btn_el.style.height = '100%';
 }
