@@ -403,6 +403,9 @@ export function create_pg_editor(container, text, kind, opts) {
       lineNumbersMinChars: 3
     });
   }
+  if (opts.collab === true) {
+    alert("This playground instance is not compiled with collaborative edition support");
+  }
   if (opts.autoresize === true) {
     Object.assign(ops, {
       scrollbar: {

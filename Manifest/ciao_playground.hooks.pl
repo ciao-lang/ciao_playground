@@ -2,6 +2,9 @@
 
 :- use_module(ciaobld(third_party_custom)).
 
+% :- compilation_fact(use_codemirror).
+% :- compilation_fact(use_yjs).
+
 % (hook)
 '$builder_hook'(custom_run(fetch_externals, [])) :- !,
     third_party_custom_install(ciao_playground).
@@ -13,7 +16,6 @@ m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.
 % (split.js for resizable splits)
 m_bundle_foreign_dep(ciao_playground, npm, 'split.js', 'Split.js https://split.js.org/').
 % (editor component)
-% :- compilation_fact(use_codemirror). % TODO: enable './cm/editor_cm.js' import at ciao_playground.js
 :- if(defined(use_codemirror)).
 m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/state', 'CodeMirror6 (state)').
 m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/view', 'CodeMirror6 (view)').
@@ -37,6 +39,12 @@ m_bundle_foreign_dep(ciao_playground, npm, 'y-codemirror.next', 'Y.Text bindings
 % (optional extension)
 m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org').
 
+:- if(defined(use_codemirror)).
+editor_alias := '--alias:EDITOR=./cm/editor_cm.js'. % codemirror6 version
+:- else.
+editor_alias := '--alias:EDITOR=./editor.js'. % monaco version
+:- endif.
+
 % ---------------------------------------------------------------------------
 % Call esbuild
 
@@ -58,6 +66,7 @@ m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org
                            '--minify', % Enable for minification % TODO: disable for debugging
                            '--sourcemap', % For debugging
                            '--bundle', '--format=esm',
+                           ~editor_alias,
                            % '--analyze', % TODO: Enable for debugging dependencies (e.g., for duplicates)
                            ~atom_concat('--outdir=', JSDir)],
                  [cwd(SrcDir),

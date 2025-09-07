@@ -332,11 +332,7 @@ if (window.lpdocPG === 'undefined') {
 // ---------------------------------------------------------------------------
 // * Editor component
 
-// // CodeMirror-based editor
-// import { create_pg_editor, editor_update_theme } from './cm/editor_cm.js';
-
-// Monaco-based editor
-import { create_pg_editor, editor_update_theme } from './editor.js';
+import { create_pg_editor, editor_update_theme } from 'EDITOR'; // see ciao_playground.hooks.pl for EDITOR definition
 
 // ---------------------------------------------------------------------------
 // * UI - Main playground cell class
@@ -349,7 +345,6 @@ import { get_icon } from './svg_icons.js';
 class PGCell {
   constructor(cproc) {
     this.pgCfg = Object.assign({...playgroundCfg_defaults}, globalPlaygroundCfg); // TODO: allow as param?
-    this.code_ext = null;
     this.editor = null;
     this.toplevel = null;
     this.previewEd = null; // TODO: extend to multiple editor buffers
@@ -379,16 +374,18 @@ class PGCell {
 
   /** Set code and process */
   async set_code_and_process(code) {
-    if (!this.is_R) { // Save if we are not in a runnable
-      pers_set_code(this.pgCfg, code);
-    }
-    this.set_auto_action(file_ext_def[code.ext].action);
     this.set_editor_value(code);
+    this.set_def_auto_action();
+    this.pers_save();
     this.update_menu_buttons(); // TODO: needed? menu buttons do not change here (JF)
     this.#cancel_autosave();
     if (!this.is_R) { // TODO: treat is_R == true case
       await process_code(this);
     }
+  }
+
+  set_def_auto_action() {
+    this.set_auto_action(file_ext_def[this.cell_data.ext].action);
   }
 
   /** Set/get auto action */
@@ -451,7 +448,7 @@ class PGCell {
     let initial_code = initial_code_from_cell_data(this.cell_data);
     if (initial_code !== null) {
       this.#setup_editor(initial_code);
-      this.set_auto_action(file_ext_def[this.code_ext].action);
+      this.set_def_auto_action();
       this.update_menu_buttons(); // TODO: why only here? (JF)
     } else {
       this.editor_el = null;
@@ -459,7 +456,7 @@ class PGCell {
     if (!this.is_R) {
       // Turn presentation mode on for docs fetched from URL
       if (this.pgCfg.has_toggle_presentation_button &&
-          file_ext_is_doc(this.code_ext) &&
+          file_ext_is_doc(this.cell_data.ext) &&
           (this.cell_data.origin === 'URL' || this.cell_data.origin === 'URL_link')) {
         this.vis.set('presentation', true); // TODO: only when loading from URL?
       } else {
@@ -579,7 +576,6 @@ class PGCell {
 
   /** The code editor (creates editor_el and editor) */
   #setup_editor(code) {
-    this.code_ext = code.ext;
     let kind = file_ext_def[code.ext].kind;
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
@@ -591,7 +587,8 @@ class PGCell {
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
       // TODO: make 'collab' optional
-      this.editor = create_pg_editor(this.editor_el, code.str, kind, {collab: false/*true*/});
+      const collab = (code.origin === 'SESSION');
+      this.editor = create_pg_editor(this.editor_el, code.str, kind, {collab: collab});
       add_playground_bindings(this.editor, this);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {
@@ -881,17 +878,19 @@ class PGCell {
 
   async #do_autosave() {
     this.autosave_redo = false;
-    // cleanup URL encoded info on changes
-    let prune_idx = -1;
-    let url = document.URL;
-    if (url.includes('?')) prune_idx = url.indexOf('?');
-    if (url.includes('#')) prune_idx = url.indexOf('#');
-    if (prune_idx > -1) {
-      url = url.slice(0, prune_idx);
-      history.replaceState(undefined, undefined, url);
+    // cleanup URL encoded info on changes (when origin is a URL)
+    if (this.cell_data.origin === 'URL' || this.cell_data.origin === 'URL_link') {
+      let prune_idx = -1;
+      let url = document.URL;
+      if (url.includes('?')) prune_idx = url.indexOf('?');
+      if (url.includes('#')) prune_idx = url.indexOf('#');
+      if (prune_idx > -1) {
+        url = url.slice(0, prune_idx);
+        history.replaceState(undefined, undefined, url);
+      }
     }
     // update local storage
-    pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.code_ext});
+    this.pers_save();
     // process if on-the-fly is set
     if (this.pgCfg.on_the_fly) {
       if (this.cproc.state !== QueryState.READY) {
@@ -903,6 +902,13 @@ class PGCell {
     }
     this.autosave_timer = null; // Mark timer as done
     if (this.autosave_redo) this.#sched_autosave(); // Reschedule if needed
+  }
+
+  // Save on persistent storage (if needed)
+  pers_save() {
+    if (this.cell_data.origin === 'SESSION') return; // TODO: use a different key instead?
+    if (this.is_R) return; // Do not save if we are in a runnable
+    pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.cell_data.ext});
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1008,14 +1014,10 @@ class PGCell {
   }
   /* Set editor value (text) and file extension */
   set_editor_value(code) {
-    if (this.code_ext !== code.ext) {
-      this.code_ext = code.ext;
-      let kind = file_ext_def[code.ext].kind;
-      this.editor.set_value(code.str);
-      this.editor.set_kind(kind);
-    } else {
-      this.code_ext = code.ext;
-      this.editor.set_value(code.str);
+    this.editor.set_value(code.str);
+    if (this.cell_data.ext !== code.ext) {
+      this.cell_data.ext = code.ext;
+      this.editor.set_kind(file_ext_def[this.cell_data.ext].kind);
     }
   }
 
@@ -1044,7 +1046,7 @@ class PGCell {
     } else {
       if (this.pgCfg.amend_on_save) {
         // Do not insert module for non .pl files
-        if (this.code_ext == '.pl') { 
+        if (this.cell_data.ext == '.pl') { 
           /* TODO: horrible hack: add module if none if found, works better than 'user' modules */
           let matches = code.match(/:-\s*module\(/g); // (do not wait for '.')
           if (matches === null) {
@@ -1074,7 +1076,7 @@ class PGCell {
     }
   }
   curr_mod_name_ext() { // name and extension
-    return this.curr_mod_name()+this.code_ext;
+    return this.curr_mod_name()+this.cell_data.ext;
   }
   curr_mod_base() { // full path without extension
     return '/'+this.curr_mod_name();
@@ -1215,7 +1217,7 @@ class PGCell {
   #setup_ext_mode_button(menu_el) { // Toggle presentation mode
     const el = btn('menu-button',
                    "Current mode: code or notebook. Can be toggled.",  // "Keybinding?",
-                   // file_ext_def[this.code_ext].button_text, 
+                   // file_ext_def[this.cell_data.ext].button_text, 
                    `<div style="min-width: 30px"></div>`, // Will be  filled in later 
                    () => { 
       toggle_file_ext_mode(this).then(() => {}); // TODO: use "async () => { ... }" instead?
@@ -1373,10 +1375,11 @@ class PGCell {
   }
 
   update_menu_buttons() {
-    if (this.ext_mode_button_el !== undefined) this.ext_mode_button_el.innerHTML = `<div style="min-width: 30px">`+file_ext_def[this.code_ext].button_text+'</div>'; 
-    if (this.load_button_el !== undefined) this.load_button_el.style.display = ( file_ext_def[this.code_ext].load_menu ? 'block' : 'none' );
-    if (this.debug_button_el !== undefined) this.debug_button_el.style.display = ( file_ext_def[this.code_ext].debug_menu ? 'block' : 'none' );
-    if (this.more_button_el !== undefined) this.more_button_el.style.display = ( file_ext_def[this.code_ext].more_menu ? 'block' : 'none' );
+    const extdef = file_ext_def[this.cell_data.ext];
+    if (this.ext_mode_button_el !== undefined) this.ext_mode_button_el.innerHTML = `<div style="min-width: 30px">`+extdef.button_text+'</div>'; 
+    if (this.load_button_el !== undefined) this.load_button_el.style.display = ( extdef.load_menu ? 'block' : 'none' );
+    if (this.debug_button_el !== undefined) this.debug_button_el.style.display = ( extdef.debug_menu ? 'block' : 'none' );
+    if (this.more_button_el !== undefined) this.more_button_el.style.display = ( extdef.more_menu ? 'block' : 'none' );
     if (this.on_the_fly_button_el !== undefined) this.on_the_fly_button_el.innerHTML = (this.pgCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
   }
 
@@ -1510,7 +1513,7 @@ async function open_example(pg, path) {
 /* Handle share */
 function handle_share(btn_el, msg_el, pg) {
   let value = pg.get_editor_value();
-  let ext = pg.code_ext;
+  let ext = pg.cell_data.ext;
   navigator.clipboard.writeText(code_to_URL(value,ext)).then(() => { // success
     let prev = msg_el.textContent;
     msg_el.textContent = 'Copied!';
@@ -1532,6 +1535,9 @@ async function initial_editor_code(pgCfg) {
   if (code !== null) return code;
   // Extract from URL
   code = code_from_URL();
+  if (code !== null) return code;
+  // Extract from session
+  code = code_from_session();
   if (code !== null) return code;
   // Try from persistent store
   code = pers_get_code(pgCfg);
@@ -1566,7 +1572,7 @@ async function toggle_presentation(pg) {
 /** Toggle file extension (.pl/.md) mode */
 async function toggle_file_ext_mode(pg) {
   if (pg.is_R) return; /* (do nothing) */
-  pg.code_ext = ( file_ext_is_doc(pg.code_ext) ? '.pl' : '.md' ); 
+  pg.cell_data.ext = ( file_ext_is_doc(pg.cell_data.ext) ? '.pl' : '.md' ); 
   pg.update_menu_buttons();
 }
 
@@ -1621,7 +1627,7 @@ async function process_code(pg) {
 /** Load code */
 async function load_code(pg) {
   let q;
-  if (file_ext_is_doc(pg.code_ext)) {
+  if (file_ext_is_doc(pg.cell_data.ext)) {
     // .md/.lpdoc are not loaded into top level:
     // instead generate doc and preview
     gen_doc_preview(pg);
@@ -1761,7 +1767,7 @@ async function gen_doc(pg) {
   const filename = pg.curr_mod_name_ext();
   // await pg.cproc.muted_query_dumpout("clean_mods(['"+modbase+"'])"); // (timestamps do not have the right resolution)
   await pg.toplevel.do_query("doc_cmd('"+filename+"', [], clean(intermediate))", {}); // (clean mod above is not enough)
-  if (file_ext_is_doc(pg.code_ext)) { 
+  if (file_ext_is_doc(pg.cell_data.ext)) { 
     // TODO: fix bug in LPdoc!
     // Deleting file.pl in case there is file.pl and file.md
     let plfile = pg.curr_mod_name()+'.pl';
@@ -2028,6 +2034,7 @@ function code_to_URL(value,ext) {
 
 /**
  * Extract the code given in the current document URL (null otherwise)
+ * E.g. https://ciao-lang.org/playground/?code=CODE&ext=EXT
  */
 function code_from_URL() {  
   // Code in '#' [deprecated] (legacy links)
@@ -2042,6 +2049,20 @@ function code_from_URL() {
   let ext = params.get("ext");
   if (ext === null) ext = '.pl'; // default .pl
   return {str:str,ext:ext,origin:'URL'};
+}
+
+/**
+ * The code will be extracted from a collaborative session
+ * E.g. https://ciao-lang.org/playground/?session=SessionId
+ */
+function code_from_session() {  
+  // Empty code and default ext, it will be fetched from Yjs
+  let doc_url = document.location.search; 
+  const params = new URLSearchParams(doc_url);
+  let session = params.get("session");
+  if (session === null) return null; // Not a session
+  // TODO: session ID is currently ignored
+  return {str:'',ext:'.pl',origin:'SESSION'};
 }
 
 /**
@@ -3078,7 +3099,7 @@ function initial_code_from_cell_data(cell_data) {
   case 'full': break;
   default: return null; /* no editable code */
   }
-  return {str:cell_data['focus'], ext:cell_data['ext'], origin:'runnable'};
+  return {str:cell_data['focus'], ext:cell_data['ext'], origin:(cell_data['origin'] || 'runnable')};
 }
 
 // ===========================================================================
