@@ -36,6 +36,7 @@ const playgroundCfg_defaults = {
   has_browse_analysis_opts_button: true,
   has_lptp_button: false,
   //
+  has_collab_button: true,
   has_share_button: true,
   //
   has_layout_button: true,
@@ -84,6 +85,7 @@ var miniPlaygroundCfg = {
   has_spec_button: false,
   has_browse_analysis_opts_button: false,
   //
+  has_collab_button: false,
   has_share_button: false,
   //
   has_layout_button: false,
@@ -155,6 +157,9 @@ if (window.lpdocPG === 'undefined') {
 // (EDITOR defined in ciao_playground.hooks.pl)
 import { create_pg_editor, editor_update_theme } from 'EDITOR';
 
+// (COLLAB defined in ciao_playground.hooks.pl)
+import { can_do_collab } from 'COLLAB';
+
 // ---------------------------------------------------------------------------
 // * UI - Main playground cell class
 
@@ -216,6 +221,24 @@ class PGCell {
   get_auto_action() {
     // TODO: set a field in the PGCell instead
     return this.pgCfg.auto_action;
+  }
+
+  /* ---------------------------------------------------------------------- */
+
+  /** Encode cell_data as a URL (session, value, etc.) */
+  get_URL() {
+    let url;
+    // TODO: sharing session as URL when collab is enabled is a good idea?
+    const origin = this.cell_data.origin;
+    if (origin.startsWith('session-')) {
+      const id = origin.slice('session-'.length); // TODO: better?
+      url = session_to_URL(id);
+    } else {
+      const value = this.get_editor_value();
+      const ext = this.cell_data.ext;
+      url = code_to_URL(value,ext);
+    }
+    return url;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -321,8 +344,11 @@ class PGCell {
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
       this.editor = create_pg_editor(this.editor_el, code.str, kind, {});
-      if (code.origin === 'SESSION') {
-        this.editor.set_collab(kind);
+      const origin = code.origin;
+      if (origin.startsWith('session-')) {
+        const id = origin.slice('session-'.length); // TODO: better?
+        this.editor.set_collab(id);
+        this.menu.display_collab_id(id);
       }
       this.add_bindings_to_editor(this.editor);
       // Save to local storage when content changes (with a delay)
@@ -641,7 +667,7 @@ class PGCell {
 
   // Save on persistent storage (if needed)
   pers_save() {
-    if (this.cell_data.origin === 'SESSION') return; // TODO: use a different key instead?
+    if (this.cell_data.origin.startsWith('session-')) return; // TODO: use a different key instead?
     if (this.is_R) return; // Do not save if we are in a runnable
     pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.cell_data.ext});
   }
@@ -884,6 +910,22 @@ class PGCell {
     this.update_inner_layout();
   }
 
+  /** Update collab mode */
+  update_collab(id) {
+    if (id == null) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("session");
+      history.replaceState(undefined, undefined, url.toString()); // remove ?session
+      this.cell_data.origin = 'storage'; // TODO: sure?
+      this.editor.set_collab(null);
+      this.menu.display_collab_id(null);
+    } else {
+      this.cell_data.origin = 'session-'+id;
+      this.editor.set_collab(id);
+      this.menu.display_collab_id(id);
+    }
+  }
+
   /* ---------------------------------------------------------------------- */
   /** Execute command on response view */
 
@@ -1011,11 +1053,26 @@ async function open_example(pg, path) {
   }
 }
 
+/* Handle collab */
+function handle_collab(pg) {
+  if (pg.editor.collab_id === undefined || pg.editor.collab_id === null) {
+    function random_room_id(length = 4) {
+      const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const array = new Uint8Array(length);
+      crypto.getRandomValues(array);
+      return Array.from(array, n => chars[n % chars.length]).join('');
+    }
+    let id = window.prompt("Select session ID", random_room_id(4));
+    if (id == null) return;
+    pg.update_collab(id);
+  } else {
+    pg.update_collab(null);
+  }    
+}
+
 /* Handle share */
 function handle_share(btn_el, msg_el, pg) {
-  let value = pg.get_editor_value();
-  let ext = pg.cell_data.ext;
-  navigator.clipboard.writeText(code_to_URL(value,ext)).then(() => { // success
+  navigator.clipboard.writeText(pg.get_URL()).then(() => { // success
     let prev = msg_el.textContent;
     msg_el.textContent = 'Copied!';
     btn_el.style.color = 'var(--face-checked-assrt)';
@@ -1034,11 +1091,11 @@ async function initial_editor_code(pgCfg) {
   // Extract from URL link
   code = await code_from_URL_link();
   if (code !== null) return code;
-  // Extract from URL
+  // Extract code from URL
   code = code_from_URL();
   if (code !== null) return code;
-  // Extract from session
-  code = code_from_session();
+  // Extract session from URL
+  code = session_from_URL();
   if (code !== null) return code;
   // Try from persistent store
   code = pers_get_code(pgCfg);
@@ -1566,17 +1623,30 @@ function code_from_URL() {
 }
 
 /**
+ * Encode session Id as a playground URL
+ * @returns {string} Shareable link including the code in the editor
+ * and the extension. 
+ */
+// TODO: Encode also the window layout?
+function session_to_URL(id) {
+  const url = new URL(document.URL);
+  const params = url.searchParams;
+  params.set("session", id); // replace value
+  return url.toString();
+}
+
+/**
  * The code will be extracted from a collaborative session
  * E.g. https://ciao-lang.org/playground/?session=SessionId
  */
-function code_from_session() {  
+function session_from_URL() {  
   // Empty code and default ext, it will be fetched from Yjs
   let doc_url = document.location.search; 
   const params = new URLSearchParams(doc_url);
   let session = params.get("session");
   if (session === null) return null; // Not a session
   // TODO: session ID is currently ignored
-  return {str:'',ext:'.pl',origin:'SESSION'};
+  return {str:'',ext:'.pl',origin:'session-'+session};
 }
 
 /**
@@ -1673,6 +1743,7 @@ class PGMenu {
     const right_menu_el = elem_cn('div', 'right-menu');
     menu_el.appendChild(right_menu_el);
 
+    if (pg.pgCfg.has_collab_button && can_do_collab()) this.#setup_collab_button(pg, right_menu_el);
     if (pg.pgCfg.has_share_button) this.#setup_share_button(pg, right_menu_el);
 
     //
@@ -1875,6 +1946,29 @@ class PGMenu {
     menu_el.appendChild(el);
   }
   
+  // ---------------------------------------------------------------------------
+
+  #setup_collab_button(pg, menu_el) {
+    const el = elem_cn('button', 'menu-button');
+    el.title = 'Join a collaborative edition session';
+    el.appendChild(elem_from_str("<span>&#x1F465;</span>"));
+    const msg_el = document.createTextNode("");
+    el.appendChild(msg_el);
+    this.collab_btn_el = el;
+    this.collab_msg_el = msg_el;
+    el.onclick = () => { handle_collab(pg); };
+    menu_el.appendChild(el);
+  }
+  display_collab_id(id) {
+    if (id == null) {
+      this.collab_msg_el.textContent = '';
+      this.collab_btn_el.style.color = null;
+    } else {
+      this.collab_msg_el.textContent = ` [${id}]`;
+      this.collab_btn_el.style.color = 'var(--face-checked-assrt)';
+    }
+  }
+
   #setup_share_button(pg, menu_el) {
     const el = elem_cn('button', 'menu-button');
     el.title = 'Copy a link to this code or document';

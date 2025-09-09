@@ -33,8 +33,10 @@ m_bundle_foreign_dep(ciao_playground, npm, 'monaco-editor@0.38', 'https://micros
 :- endif.
 % (optional for sharing)
 :- if(defined(use_yjs)).
+%m_bundle_foreign_dep(ciao_playground, npm, 'y-webrtc', 'WebRTC connector for Yjs').
+m_bundle_foreign_dep(ciao_playground, npm, 'y-websocket', 'Websocket connector for Yjs').
+m_bundle_foreign_dep(ciao_playground, npm, '@y/websocket-server', 'Websocket server for Yjs (development)').
 :- if(defined(use_codemirror)).
-m_bundle_foreign_dep(ciao_playground, npm, 'y-webrtc', 'WebRTC connector for Yjs').
 m_bundle_foreign_dep(ciao_playground, npm, 'y-codemirror.next', 'Y.Text bindings for CodeMirror6').
 :- else. % monaco
 m_bundle_foreign_dep(ciao_playground, npm, 'y-monaco', 'Y.Text bindings for Monaco').

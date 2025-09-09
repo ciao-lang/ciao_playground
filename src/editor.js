@@ -74,15 +74,13 @@ class PGEditor {
     this.ed.updateOptions({ lineNumbers: value });
   }
   //
-  can_do_collab() {
-    return can_do_collab();
-  }
-  set_collab(kind) { // (kind=null for disabling)
-    if (kind == null) {
-      alert("disable collab not implemented"); // TODO: fixme
+  set_collab(id) { // (id=null for disabling)
+    if (id == null) {
+      do_destroy_ydoc(this);
     } else {
-      monaco_setup_ydoc(this, kind);
+      do_setup_ydoc(this, id);
     }
+    this.collab_id = id;
   }
   //
   get_line_num() {
@@ -373,8 +371,8 @@ function tr_key(k) {
 
 // ===========================================================================
 
-// (EDITOR defined in ciao_playground.hooks.pl)
-import { monaco_setup_ydoc, can_do_collab } from 'COLLAB';
+// (COLLAB defined in ciao_playground.hooks.pl)
+import { do_setup_ydoc, do_destroy_ydoc } from 'COLLAB';
 
 // ===========================================================================
 

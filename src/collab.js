@@ -7,35 +7,42 @@
 // TODO: See https://github.com/yjs/yjs-demos/blob/main/monaco/monaco.js
 
 import { MonacoBinding } from 'y-monaco'; // TODO: +2MB due to monaco-editor deps!
-import { collab_provider } from "./collab_common.js";
+import { request_collab } from "./collab_common.js";
 
 export function can_do_collab() {
   return true;
 }
-export function monaco_setup_ydoc(editor, kind) {
-  setup_css();
-  const st = collab_provider(kind);
-  let ed = editor.ed;
-  const monaco_binding = new MonacoBinding(st.ytext, ed.getModel(), new Set([ed]), st.provider.awareness);
+export function do_setup_ydoc(editor, room) {
+  ensure_setup_css();
+  const st = request_collab(room, () => { /* value if we win the room */
+    return editor.get_value();
+  }, (winner) => { /* bind to editor */
+    /* NOTE: (text will be replaced in any case) */
+    let ed = editor.ed;
+    const monaco_binding = new MonacoBinding(st.ytext, ed.getModel(), new Set([ed]), st.provider.awareness);
+    editor.monaco_binding = monaco_binding;
+  });
   // TODO: cleanup
   editor.collab_state = st;
-  editor.monaco_binding = monaco_binding;
+  // TODO: add buttons to provider.disconnect() and provider.connect() ?
+}
 
-  // TODO: add buttons
-//  const connectBtn = /** @type {HTMLElement} */ (document.getElementById('y-connect-btn'))
-//  connectBtn.addEventListener('click', () => {
-//    if (provider.shouldConnect) {
-//      provider.disconnect()
-//      connectBtn.textContent = 'Connect'
-//    } else {
-//      provider.connect()
-//      connectBtn.textContent = 'Disconnect'
-//    }
-//  })
+export function do_destroy_ydoc(editor) {
+  let st = editor.collab_state;
+  st.provider.awareness.setLocalState(null); // Stop showing my cursor / presence
+  st.provider.disconnect();  // disconnect from the room
+  //
+  editor.monaco_binding.destroy();
+  editor.monaco_binding = null;
+  //
+  st.provider.destroy();
+  st.ydoc.destroy();
+  //
+  editor.collab_state = null;
 }
 
 var setup_css_done = false;
-function setup_css() {
+function ensure_setup_css() {
   if (setup_css_done) return;
   const style = document.createElement('style');
   style.textContent = `
