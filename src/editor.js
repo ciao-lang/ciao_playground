@@ -9,6 +9,8 @@
 // ===========================================================================
 // * Dynamically load dependencies
 
+// TODO: loading monaco-editor statically is not straightforward with esbuild!
+
 // TODO: not very fast but robust enough; better ways?
 /* NOTE: Do not use res_URL for third parties, only urlPREFIX */
 window.require = { paths: { vs: urlPREFIX+'/node_modules/monaco-editor/min/vs' } };
@@ -70,6 +72,17 @@ class PGEditor {
   set_line_numbers(value) {
     value = value ? "on" : "off";
     this.ed.updateOptions({ lineNumbers: value });
+  }
+  //
+  can_do_collab() {
+    return can_do_collab();
+  }
+  set_collab(kind) { // (kind=null for disabling)
+    if (kind == null) {
+      alert("disable collab not implemented"); // TODO: fixme
+    } else {
+      monaco_setup_ydoc(this, kind);
+    }
   }
   //
   get_line_num() {
@@ -358,10 +371,17 @@ function tr_key(k) {
   return keys;
 }
 
+// ===========================================================================
+
+// (EDITOR defined in ciao_playground.hooks.pl)
+import { monaco_setup_ydoc, can_do_collab } from 'COLLAB';
+
+// ===========================================================================
+
 var pg_editor_num = 0;
 
 /* Create a playground editor component (file or toplevel). If
-   opts.autoresize==true then the size will dinamically change with
+   opts.autoresize==true then the size will dynamically change with
    contents (for lpdoc-runnable). */
 export function create_pg_editor(container, text, kind, opts) {
   const theme = editor_theme[get_actual_theme()];
@@ -402,9 +422,6 @@ export function create_pg_editor(container, text, kind, opts) {
       language: lang,
       lineNumbersMinChars: 3
     });
-  }
-  if (opts.collab === true) {
-    alert("This playground instance is not compiled with collaborative edition support");
   }
   if (opts.autoresize === true) {
     Object.assign(ops, {

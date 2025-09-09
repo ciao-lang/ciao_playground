@@ -152,7 +152,8 @@ if (window.lpdocPG === 'undefined') {
 // ---------------------------------------------------------------------------
 // * Editor component
 
-import { create_pg_editor, editor_update_theme } from 'EDITOR'; // see ciao_playground.hooks.pl for EDITOR definition
+// (EDITOR defined in ciao_playground.hooks.pl)
+import { create_pg_editor, editor_update_theme } from 'EDITOR';
 
 // ---------------------------------------------------------------------------
 // * UI - Main playground cell class
@@ -319,9 +320,10 @@ class PGCell {
       this.set_code_status('unknown'); // set code status (if applicable)
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
-      // TODO: make 'collab' optional
-      const collab = (code.origin === 'SESSION');
-      this.editor = create_pg_editor(this.editor_el, code.str, kind, {collab: collab});
+      this.editor = create_pg_editor(this.editor_el, code.str, kind, {});
+      if (code.origin === 'SESSION') {
+        this.editor.set_collab(kind);
+      }
       this.add_bindings_to_editor(this.editor);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {

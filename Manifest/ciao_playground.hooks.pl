@@ -2,8 +2,8 @@
 
 :- use_module(ciaobld(third_party_custom)).
 
-% :- compilation_fact(use_codemirror).
-% :- compilation_fact(use_yjs).
+% :- compilation_fact(use_codemirror). % base for editor component
+% :- compilation_fact(use_yjs). % collaborative edition
 
 % (hook)
 '$builder_hook'(custom_run(fetch_externals, [])) :- !,
@@ -25,24 +25,37 @@ m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/autocomplete', 'CodeMirr
 m_bundle_foreign_dep(ciao_playground, npm, '@codemirror/search', 'CodeMirror6 (search)').
 m_bundle_foreign_dep(ciao_playground, npm, '@lezer/highlight', 'Lezer (for CodeMirror6)').
 m_bundle_foreign_dep(ciao_playground, npm, '@lezer/generator', 'Lezer (generator)'). % (dev dependency)
-:- else.
-m_bundle_foreign_dep(ciao_playground, npm, 'monaco-editor@0.38', 'https://microsoft.github.io/monaco-editor/index.html').
-:- endif.
 % (optional for default emacs bindings)
 %% TODO: not very useful?
 %% m_bundle_foreign_dep(ciao_playground, npm, '@replit/codemirror-emacs', 'Emacs bindings for CodeMirror6').
+:- else. % monaco
+m_bundle_foreign_dep(ciao_playground, npm, 'monaco-editor@0.38', 'https://microsoft.github.io/monaco-editor/index.html').
+:- endif.
 % (optional for sharing)
+:- if(defined(use_yjs)).
 :- if(defined(use_codemirror)).
 m_bundle_foreign_dep(ciao_playground, npm, 'y-webrtc', 'WebRTC connector for Yjs').
 m_bundle_foreign_dep(ciao_playground, npm, 'y-codemirror.next', 'Y.Text bindings for CodeMirror6').
+:- else. % monaco
+m_bundle_foreign_dep(ciao_playground, npm, 'y-monaco', 'Y.Text bindings for Monaco').
+:- endif.
 :- endif.
 % (optional extension)
 m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org').
 
 :- if(defined(use_codemirror)).
 editor_alias := '--alias:EDITOR=./cm/editor_cm.js'. % codemirror6 version
-:- else.
+:- else. % monaco
 editor_alias := '--alias:EDITOR=./editor.js'. % monaco version
+:- endif.
+:- if(defined(use_yjs)).
+:- if(defined(use_codemirror)).
+collab_alias := '--alias:COLLAB=./cm/collab_cm.js'. % codemirror6 version
+:- else. % monaco
+collab_alias := '--alias:COLLAB=./collab.js'. % monaco version
+:- endif.
+:- else. % no collab
+collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 :- endif.
 
 % ---------------------------------------------------------------------------
@@ -65,8 +78,10 @@ editor_alias := '--alias:EDITOR=./editor.js'. % monaco version
     process_call(ESBuild, ['ciao_playground.js',
                            '--minify', % Enable for minification % TODO: disable for debugging
                            '--sourcemap', % For debugging
+                           % '--loader:.ttf=dataurl', % For monaco fonts
                            '--bundle', '--format=esm',
                            ~editor_alias,
+                           ~collab_alias,
                            % '--analyze', % TODO: Enable for debugging dependencies (e.g., for duplicates)
                            ~atom_concat('--outdir=', JSDir)],
                  [cwd(SrcDir),

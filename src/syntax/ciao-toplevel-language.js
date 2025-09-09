@@ -3,6 +3,8 @@
  * @author Guillermo García
  */
 
+// import * as monaco from 'monaco-editor';
+
 // language configuration
 const toplevel_conf = {
   comments: {},
