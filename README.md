@@ -20,7 +20,7 @@ Steps to build this bundle and prepare a working playground in your
 `build/site` area:
 
  - Install the `ciaowasm` bundle (see `ciaowasm/README.md`)
- - Execute the `build.sh` script. 
+ - Execute the `build.sh` script (see its documentation for options)
 
 The script above performs several steps:
 
