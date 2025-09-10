@@ -74,11 +74,11 @@ class PGEditor {
     this.ed.updateOptions({ lineNumbers: value });
   }
   //
-  set_collab(id) { // (id=null for disabling)
+  set_collab(id, on_status) { // (id=null for disabling)
     if (id == null) {
       do_destroy_ydoc(this);
     } else {
-      do_setup_ydoc(this, id);
+      do_setup_ydoc(this, id, on_status);
     }
     this.collab_id = id;
   }

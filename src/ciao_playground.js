@@ -115,7 +115,7 @@ function get_splash_code_for_ext(pgCfg, ext) {
   } else {
     str = pgCfg.splash_code[ext];
   }
-  return {str:str, ext:ext, origin:'splash'};
+  return { kind:'full', focus:str, ext:ext, origin:'splash' };
 }
 
 /* Default file extension for splash code */
@@ -169,7 +169,7 @@ import { Layout, layout_modif_list, Vis } from './ui_aux.js';
 /** A playground cell with an IDE layout */
 class PGCell {
   constructor(cproc) {
-    this.pgCfg = Object.assign({...playgroundCfg_defaults}, globalPlaygroundCfg); // TODO: allow as param?
+    this.pgCfg = Object.assign({...playgroundCfg_defaults}, globalPlaygroundCfg); // TODO: allow as param? get from cell_data?
     this.editor = null;
     this.toplevel = null;
     this.previewEd = null; // TODO: extend to multiple editor buffers
@@ -229,9 +229,8 @@ class PGCell {
   get_URL() {
     let url;
     // TODO: sharing session as URL when collab is enabled is a good idea?
-    const origin = this.cell_data.origin;
-    if (origin.startsWith('session-')) {
-      const id = origin.slice('session-'.length); // TODO: better?
+    if (this.cell_data.origin.startsWith('session-')) {
+      const id = this.cell_data.origin.slice('session-'.length); // TODO: better?
       url = session_to_URL(id);
     } else {
       const value = this.get_editor_value();
@@ -279,9 +278,9 @@ class PGCell {
     this.menu = new PGMenu();
     this.menu.setup(this, base_el);
     // Editor
-    let initial_code = initial_code_from_cell_data(this.cell_data);
-    if (initial_code !== null) {
-      this.#setup_editor(initial_code);
+    if (this.cell_data.origin === undefined) this.cell_data.origin = 'runnable'; // TODO: fill origin, right? needed? 
+    if (cell_data_is_editable(this.cell_data)) {
+      this.#setup_editor();
       this.set_def_auto_action();
       this.menu.update_buttons(this); // TODO: why only here? (JF)
     } else {
@@ -329,26 +328,32 @@ class PGCell {
         this.toplevel.display(this.cell_data['query']);
       }
     }
+    // Show splash screen based on code origin annotation
+    // TODO: show splash with '?' button, add link to help there
+    if (this.cell_data.origin === 'splash') {
+      show_splash(base_el);
+    }
   }
 
   /** The code editor (creates editor_el and editor) */
-  #setup_editor(code) {
-    let kind = file_ext_def[code.ext].kind;
+  #setup_editor() {
+    let kind = file_ext_def[this.cell_data.ext].kind;
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
-      this.editor = create_pg_editor(this.editor_el, code.str, kind, {autoresize: true});
+      this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {autoresize: true});
       this.editor.on_change_content(e => {
         this.set_code_status('unknown');
       });
       this.set_code_status('unknown'); // set code status (if applicable)
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
-      this.editor = create_pg_editor(this.editor_el, code.str, kind, {});
-      const origin = code.origin;
-      if (origin.startsWith('session-')) {
-        const id = origin.slice('session-'.length); // TODO: better?
-        this.editor.set_collab(id);
+      this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {});
+      if (this.cell_data.origin.startsWith('session-')) {
+        const id = this.cell_data.origin.slice('session-'.length); // TODO: better?
+        // TODO: factorize next lines
+        this.editor.set_collab(id, (status) => { if (status == 'connected') this.menu.display_collab_status('connected'); });
         this.menu.display_collab_id(id);
+        this.menu.display_collab_status('connecting');
       }
       this.add_bindings_to_editor(this.editor);
       // Save to local storage when content changes (with a delay)
@@ -910,6 +915,7 @@ class PGCell {
     this.update_inner_layout();
   }
 
+  // TODO: display_collab_id should reflect connection status
   /** Update collab mode */
   update_collab(id) {
     if (id == null) {
@@ -917,12 +923,14 @@ class PGCell {
       url.searchParams.delete("session");
       history.replaceState(undefined, undefined, url.toString()); // remove ?session
       this.cell_data.origin = 'storage'; // TODO: sure?
-      this.editor.set_collab(null);
+      this.editor.set_collab(null, null);
       this.menu.display_collab_id(null);
+      this.menu.display_collab_status('disconnected');
     } else {
       this.cell_data.origin = 'session-'+id;
-      this.editor.set_collab(id);
+      this.editor.set_collab(id, (status) => { if (status == 'connected') this.menu.display_collab_status('connected'); });
       this.menu.display_collab_id(id);
+      this.menu.display_collab_status('connecting');
     }
   }
 
@@ -1085,21 +1093,22 @@ function handle_share(btn_el, msg_el, pg) {
   });
 }
 
-/* Initial editor code (splash, URI encoded, URL from a CDN, from storage, etc.) */
-async function initial_editor_code(pgCfg) {
-  let code;
+/* Initial cell_data (splash, URI encoded, URL from a CDN, from storage, etc.) */
+async function initial_cell_data() {
+  let cell_data;
+  let pgCfg = Object.assign({...playgroundCfg_defaults}, globalPlaygroundCfg); // TODO: allow as param? get from cell_data?
   // Extract from URL link
-  code = await code_from_URL_link();
-  if (code !== null) return code;
-  // Extract code from URL
-  code = code_from_URL();
-  if (code !== null) return code;
+  cell_data = await code_from_URL_link();
+  if (cell_data !== null) return cell_data;
+  // Extract cell_data from URL
+  cell_data = code_from_URL();
+  if (cell_data !== null) return cell_data;
   // Extract session from URL
-  code = session_from_URL();
-  if (code !== null) return code;
+  cell_data = session_from_URL();
+  if (cell_data !== null) return cell_data;
   // Try from persistent store
-  code = pers_get_code(pgCfg);
-  if (code !== null) return code;
+  cell_data = pers_get_code(pgCfg);
+  if (cell_data !== null) return cell_data;
   // Just show splash code
   return get_splash_code_for_ext(pgCfg, splash_default_ext(pgCfg));
 }
@@ -1140,8 +1149,8 @@ async function new_code(pg, ext) {
   let text = "Discard the current editor contents?";
   // TODO: use custom dialog, make default to cancel
   if (confirm(text) == true) {
-    let code = get_splash_code_for_ext(pg.pgCfg, ext);
-    await pg.set_code_and_process(code); 
+    let cell_data = get_splash_code_for_ext(pg.pgCfg, ext);
+    await pg.set_code_and_process({str:cell_data['focus'], ext:cell_data['ext']}); 
   }  
 }
 
@@ -1610,7 +1619,8 @@ function code_to_URL(value,ext) {
 function code_from_URL() {  
   // Code in '#' [deprecated] (legacy links)
   if (document.URL.includes('#')) {
-    return decodeURI(document.location.hash.substring(1)); // (decode, without #)
+    let str = decodeURI(document.location.hash.substring(1)); // (decode, without #)
+    return { kind:'full', focus: str, ext: '.pl', origin: 'URL' };
   }
   // Code in 'code' param and 'ext' params
   let doc_url = document.location.search; 
@@ -1619,7 +1629,7 @@ function code_from_URL() {
   if (str === null) return null; // Code not in URL
   let ext = params.get("ext");
   if (ext === null) ext = '.pl'; // default .pl
-  return {str:str,ext:ext,origin:'URL'};
+  return { kind:'full', focus:str, ext:ext, origin:'URL' };
 }
 
 /**
@@ -1640,13 +1650,12 @@ function session_to_URL(id) {
  * E.g. https://ciao-lang.org/playground/?session=SessionId
  */
 function session_from_URL() {  
-  // Empty code and default ext, it will be fetched from Yjs
+  // (Empty code and default ext, it will be fetched from Yjs)
   let doc_url = document.location.search; 
   const params = new URLSearchParams(doc_url);
   let session = params.get("session");
   if (session === null) return null; // Not a session
-  // TODO: session ID is currently ignored
-  return {str:'',ext:'.pl',origin:'session-'+session};
+  return { kind:'full', focus:'', ext:'.pl', origin:'session-'+session };
 }
 
 /**
@@ -1667,14 +1676,14 @@ async function code_from_URL_link() {
     let p = hash.substring(github_hash.length);
     let str = await fetch_from_github(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return {str:str,ext:ext,origin:'URL_link'};
+    return { kind:'full', focus:str, ext:ext, origin:'URL_link' };
   } else if (hash.startsWith(local_hash)) {
     // Load from a URI local to the playground server
     //   https://ciao-lang.org/playground/#/tmp/foo.md
     let p = hash.substring(local_hash.length);
     let str = await fetch_from_local(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return {str:str,ext:ext,origin:'URL_link'};
+    return { kind:'full', focus:str, ext:ext, origin:'URL_link' };
   } else {
     return null;
   }
@@ -1960,13 +1969,13 @@ class PGMenu {
     menu_el.appendChild(el);
   }
   display_collab_id(id) {
-    if (id == null) {
-      this.collab_msg_el.textContent = '';
-      this.collab_btn_el.style.color = null;
-    } else {
-      this.collab_msg_el.textContent = ` [${id}]`;
-      this.collab_btn_el.style.color = 'var(--face-checked-assrt)';
-    }
+    this.collab_msg_el.textContent = ( id == null ? '' : ` [${id}]` );
+  }
+  display_collab_status(status) {
+    this.collab_btn_el.style.color = (
+      status == 'connecting' ? 'var(--face-warning-mess)' :
+        status == 'connected' ? 'var(--face-checked-assrt)' :
+        null);
   }
 
   #setup_share_button(pg, menu_el) {
@@ -2692,7 +2701,7 @@ function pers_get_code(pgCfg) {
     let str = window.localStorage.getItem(k+".str");
     let ext = window.localStorage.getItem(k+".ext");
     if (str === null) return null;
-    return {str:str, ext:ext, origin:'storage'};
+    return { kind:'full', focus:str, ext:ext, origin:'storage' };
   } catch (e) {
     // Swallow up any security exceptions...
     return null;
@@ -2739,6 +2748,8 @@ function pers_remove_code(pgCfg) {
 
 // ---------------------------------------------------------------------------
 // * Set of playground cells
+//
+// All cells share the same toplevel process
 
 class PGSet {
   constructor() {
@@ -2753,19 +2764,12 @@ class PGSet {
     main_doc.has_focus_hook = () => { return this.has_focus(); };
   }  
 
-  async setup(base_el, code) { // standalone playground
+  async setup(base_el, cell_data) { // standalone playground
     this.base_el = base_el;
     let i = 0;
     this.main_doc.runnables = [];
     //
     this.cells[i] = new PGCell(this.cproc);
-    if (code == null) code = await initial_editor_code(this.cells[i].pgCfg);
-    // Show splash screen based on code origin annotation
-    // TODO: show splash with '?' button, add link to help there
-    if (code.origin === 'splash') {
-      show_splash(base_el);
-    }
-    let cell_data = { kind:'full', focus: code.str, ext: code.ext, origin: code.origin };
     this.main_doc.runnables[i] = cell_data;
     await this.cells[i].setup(base_el, cell_data, this);
   }
@@ -2919,7 +2923,7 @@ function scan_runnable(text) {
 }
 
 // Initial editable code from cell data
-function initial_code_from_cell_data(cell_data) {
+function cell_data_is_editable(cell_data) {
   switch(cell_data.kind) {
   case 'exercise': break;
   case 'code': break;
@@ -2927,9 +2931,9 @@ function initial_code_from_cell_data(cell_data) {
   case 'exfilterex': break;
   case 'miniplayground': break;
   case 'full': break;
-  default: return null; /* no editable code */
+  default: return false; /* no editable code */
   }
-  return {str:cell_data['focus'], ext:cell_data['ext'], origin:(cell_data['origin'] || 'runnable')};
+  return true;
 }
 
 // ===========================================================================
@@ -3106,7 +3110,8 @@ window.onload = function () {
       if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
-        await pgset.setup(base_el, null);
+        let cell_data = await initial_cell_data();
+        await pgset.setup(base_el, cell_data);
       }
       main_doc.update_dimensions();
     })();

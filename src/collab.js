@@ -9,31 +9,37 @@
 import { MonacoBinding } from 'y-monaco'; // TODO: +2MB due to monaco-editor deps!
 import { request_collab } from "./collab_common.js";
 
+// TODO: add buttons to provider.disconnect() and provider.connect() ?
+
 export function can_do_collab() {
   return true;
 }
-export function do_setup_ydoc(editor, room) {
+export function do_setup_ydoc(editor, room, on_status) {
   ensure_setup_css();
   const st = request_collab(room, () => { /* value if we win the room */
     return editor.get_value();
   }, (winner) => { /* bind to editor */
-    /* NOTE: (text will be replaced in any case) */
+    on_status('connected'); // TODO: more status
+    // NOTE: no need to do "editor.set_value(...);", MonacoBinding overrides text
     let ed = editor.ed;
     const monaco_binding = new MonacoBinding(st.ytext, ed.getModel(), new Set([ed]), st.provider.awareness);
     editor.monaco_binding = monaco_binding;
   });
   // TODO: cleanup
   editor.collab_state = st;
-  // TODO: add buttons to provider.disconnect() and provider.connect() ?
 }
 
 export function do_destroy_ydoc(editor) {
+  // (be careful with this precise order! if bindings are destroyed
+  // before, cursors are not removed)
   let st = editor.collab_state;
   st.provider.awareness.setLocalState(null); // Stop showing my cursor / presence
   st.provider.disconnect();  // disconnect from the room
   //
-  editor.monaco_binding.destroy();
-  editor.monaco_binding = null;
+  if (editor.monaco_binding) { // only if it is already bound
+    editor.monaco_binding.destroy();
+    editor.monaco_binding = null;
+  }
   //
   st.provider.destroy();
   st.ydoc.destroy();

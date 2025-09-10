@@ -30,16 +30,17 @@ export function request_collab(room, get_winner_text, on_sync) {
     ydoc.transact(() => {
       console.log('[collab] transaction');
       if (!ymap.has('doc-id')) { // winner, creates room with its text
+        winner = true;
         ymap.set('doc-id', crypto.randomUUID());
         console.log(`[collab] new document ID ${ymap.get('doc-id')}`);
-        ytext.delete(0, ytext.length) // remove everything
+        ytext.delete(0, ytext.length); // remove everything
         ytext.insert(0, get_winner_text());
-        on_sync(true);
       } else { // lose text
+        winner = false;
         console.log(`[collab] ${ydoc.clientID} joins, document ID ${ymap.get('doc-id')}`);
-        on_sync(false);
       }
     });
+    on_sync(winner);
   });
 
   return { ydoc, provider, ymap, ytext };
