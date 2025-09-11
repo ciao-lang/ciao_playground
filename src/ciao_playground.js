@@ -115,7 +115,7 @@ function get_splash_code_for_ext(pgCfg, ext) {
   } else {
     str = pgCfg.splash_code[ext];
   }
-  return { kind:'full', focus:str, ext:ext, origin:'splash' };
+  return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'splash'});
 }
 
 /* Default file extension for splash code */
@@ -210,7 +210,7 @@ class PGCell {
   }
 
   set_def_auto_action() {
-    this.set_auto_action(file_ext_def[this.cell_data.ext].action);
+    this.set_auto_action(this.cell_data.file_def().action);
   }
 
   /** Set/get auto action */
@@ -229,8 +229,8 @@ class PGCell {
   get_URL() {
     let url;
     // TODO: sharing session as URL when collab is enabled is a good idea?
-    if (this.cell_data.origin.startsWith('session-')) {
-      const id = this.cell_data.origin.slice('session-'.length); // TODO: better?
+    const id = this.cell_data.get_session();
+    if (id !== null) {
       url = session_to_URL(id);
     } else {
       const value = this.get_editor_value();
@@ -246,23 +246,13 @@ class PGCell {
     this.pgset = pgset;
     this.cell_data = cell_data;
     //
-    if (this.cell_data.kind === 'full' || this.cell_data.kind === 'miniplayground') {
-    } else {
-      this.is_R = true;
-    }
+    this.is_R = this.cell_data.is_R();
     if (this.is_R) {
       base_el.classList.add("lpdoc-runnable-container");
       base_el.replaceChildren();
     }
     //
-    if (!this.is_R) {
-      if (this.cell_data.kind === 'full') {
-      } else if (this.cell_data.kind === 'miniplayground') {
-        setup_mini_pg(this, base_el);
-      } else {
-        return; // TODO: what is this case?
-      }
-    }
+    this.cell_data.custom_pg_setup(this, base_el);
     // Configurable layout
     if (!this.is_R) {
       this.splits = [];
@@ -279,7 +269,7 @@ class PGCell {
     this.menu.setup(this, base_el);
     // Editor
     if (this.cell_data.origin === undefined) this.cell_data.origin = 'runnable'; // TODO: fill origin, right? needed? 
-    if (cell_data_is_editable(this.cell_data)) {
+    if (this.cell_data.has_code()) {
       this.#setup_editor();
       this.set_def_auto_action();
       this.menu.update_buttons(this); // TODO: why only here? (JF)
@@ -288,10 +278,10 @@ class PGCell {
     }
     if (!this.is_R) {
       // Turn presentation mode on for docs fetched from URL
+      // TODO: make it overridable from URL params
       if (this.pgCfg.has_toggle_presentation_button &&
-          file_ext_is_doc(this.cell_data.ext) &&
-          (this.cell_data.origin === 'URL' || this.cell_data.origin === 'URL_link')) {
-        this.vis.set('presentation', true); // TODO: only when loading from URL?
+          this.cell_data.default_presentation()) {
+        this.vis.set('presentation', true);
       } else {
         this.vis.set('presentation', false);
       }
@@ -303,41 +293,17 @@ class PGCell {
     // Setup window layout
     this.#setup_layout(base_el);
     // Start cell (if needed)
-    if (this.is_R) {
-      if (this.cell_data.kind == 'query') {
-        await this.enable_response({onequery: true, autoresize:true});
-        await this.cproc.ensure_started(this.toplevel);
-      } else if (this.cell_data.kind == 'code') {
-        await this.enable_response({noprompt: true, autoresize:true, noshrink: true});
-        this.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
-        await this.cproc.ensure_started(this.toplevel);
-      } else if (this.cell_data.kind == 'jseval') { // (expects an async function in 'jscode')
-        let f = Function('"use strict";return (' +
-                         this.cell_data['jscode'] +
-                         ')')();
-        await f(this);
-      }
-    } else {
-      await this.cproc.ensure_started(this.toplevel);
-    }
-    // Write (without evaluating) default query (once started)
-    if (this.is_R) {
-      if (this.cell_data.kind == 'query') {
-        this.toplevel.clear_output();
-        this.toplevel.print_prompt();
-        this.toplevel.display(this.cell_data['query']);
-      }
-    }
+    await this.cell_data.start(this);
     // Show splash screen based on code origin annotation
     // TODO: show splash with '?' button, add link to help there
-    if (this.cell_data.origin === 'splash') {
+    if (this.cell_data.needs_splash()) {
       show_splash(base_el);
     }
   }
 
   /** The code editor (creates editor_el and editor) */
   #setup_editor() {
-    let kind = file_ext_def[this.cell_data.ext].kind;
+    let kind = this.cell_data.file_def().kind;
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
       this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {autoresize: true});
@@ -348,13 +314,8 @@ class PGCell {
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
       this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {});
-      if (this.cell_data.origin.startsWith('session-')) {
-        const id = this.cell_data.origin.slice('session-'.length); // TODO: better?
-        // TODO: factorize next lines
-        this.editor.set_collab(id, (status) => { if (status == 'connected') this.menu.display_collab_status('connected'); });
-        this.menu.display_collab_id(id);
-        this.menu.display_collab_status('connecting');
-      }
+      const id = this.cell_data.get_session();
+      if (id !== null) this.update_collab(id); /* (only if needed) */
       this.add_bindings_to_editor(this.editor);
       // Save to local storage when content changes (with a delay)
       this.editor.on_change_content(e => {
@@ -384,28 +345,13 @@ class PGCell {
     this.preview_doc = null; // nested doc/view (if needed)
   }
 
-  /** Help footer */
-  #setup_help_footer(base_el) {
-    const el = btn('lpdoc-runnable-help', "Copy the solution", "&#9733; Show solution", () => {
-      let sol = this.cell_data['solution'];
-      (async() => {
-        await this.set_code_and_process({str:sol,ext:'.pl'});
-      })();
-    });
-    this.help_el = el;
-    base_el.appendChild(this.help_el);
-  }
-
   /** Setup internal layout */
   #setup_layout(base_el) {
     if (this.is_R) {
       if (this.editor_el !== null) base_el.appendChild(this.editor_el);
       base_el.appendChild(this.toplevel_el);
       base_el.appendChild(this.preview_el);
-      // Help footer
-      if (this.cell_data.kind == 'exercise' || this.cell_data.kind == 'exfilterex') {
-        this.#setup_help_footer(base_el);
-      }
+      this.cell_data.setup_help_footer(this, base_el); // help footer (if needed)
     } else {
       this.layout_el = elem_cn('div', 'playground');
       base_el.appendChild(this.layout_el);
@@ -672,7 +618,8 @@ class PGCell {
 
   // Save on persistent storage (if needed)
   pers_save() {
-    if (this.cell_data.origin.startsWith('session-')) return; // TODO: use a different key instead?
+    const id = this.cell_data.get_session();
+    if (id !== null) return; // TODO: save but with a different key?
     if (this.is_R) return; // Do not save if we are in a runnable
     pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.cell_data.ext});
   }
@@ -681,22 +628,9 @@ class PGCell {
   /** Marks and code status (on the editor side) */
 
   set_code_status(st) {
-    let txt = null;
-    if (this.cell_data.kind == 'code') {
-      switch(st) {
-      case 'failed': txt = '&#10008;'; break;
-      case 'checked': txt = '&#10004;'; break;
-      default: txt = '?';
-      }
-    } else if (this.cell_data.kind == 'exercise' || this.cell_data.kind == 'exfilterex') {
-      switch(st) {
-      case 'failed': txt = '&#128576; &#10008;'; break;
-      case 'checked': txt = '&#128571; &#10004;'; break;
-      default: txt = '&#129300; ?';
-      }
-    } else if (this.cell_data.kind == 'exfilter') {
-      txt = '&#129300; ?';
-    }
+    const e = this.menu.status_el;
+    if (e === null) return;
+    const txt = this.cell_data.get_status_text(st);
     if (txt !== null) {
       let sty;
       switch(st) {
@@ -704,15 +638,10 @@ class PGCell {
       case 'checked': sty = 'lpdoc-runnable-status-checked'; break;
       default: sty = 'lpdoc-runnable-status-unknown';
       }
-      this.set_code_status_(sty, txt);
+      e.className = 'lpdoc-runnable-statusmark';
+      e.classList.add(sty);
+      e.innerHTML = txt;
     }
-  }
-  set_code_status_(className, text) {
-    const e = this.menu.status_el;
-    if (e === null) return;
-    e.className = 'lpdoc-runnable-statusmark';
-    e.classList.add(className);
-    e.innerHTML = text;
   }
 
   /** Post-process warning/error messages after load */ // TODO: generalize
@@ -729,17 +658,8 @@ class PGCell {
             has_errs |= true;
           });
       });
-      if (this.cell_data.kind == 'code' || this.cell_data.kind == 'exfilter') { // menu for loading (focused) code
-        this.set_code_status(has_errs ? 'failed' : 'checked');
-      } else if (this.cell_data.kind == 'exercise') { /* run tests */
-        const regex = /Passed: [0-9]* \((?<passed>[0-9\.]*%)\)/;
-        let str = out+err;
-        const found = str.match(regex);
-        if (found !== null && found.groups.passed !== "100.00%") {
-          has_errs |= true;
-        }
-        this.set_code_status(has_errs ? 'failed' : 'checked');
-      }
+      has_errs |= this.cell_data.custom_has_errs(out, err);
+      this.set_code_status(has_errs ? 'failed' : 'checked');
       // show toplevel only on errors // TODO: not for queries!
       this.toplevel_el.className = has_errs ? '' : 'comint-echo-hidden';
       this.toplevel.update_dimensions();
@@ -783,7 +703,7 @@ class PGCell {
     this.editor.set_value(code.str);
     if (this.cell_data.ext !== code.ext) {
       this.cell_data.ext = code.ext;
-      this.editor.set_kind(file_ext_def[this.cell_data.ext].kind);
+      this.editor.set_kind(this.cell_data.file_def().kind);
     }
   }
 
@@ -791,24 +711,7 @@ class PGCell {
   complete_code(prettify) {
     let code = this.get_editor_value();
     if (this.is_R) {
-      if (prettify) {
-        let code0 = code;
-        code = '';
-        if (this.cell_data['preamble'] !== '') {
-          code += (this.cell_data['preamble'] + "\n" +
-                   "\n% << end of preamble, next is focused code >>\n\n");
-        }
-        code += code0 + "\n";
-        if (this.cell_data['postamble'] !== '') {
-          code += ("\n% << end of focused code, next is postamble >>\n\n" +
-                   this.cell_data['postamble'] + "\n");
-        }
-      } else {
-        // TODO: add directive to fix line numbers; this hack only works if preamble has one line
-        code = (this.cell_data['preamble'] + " " +
-                code + "\n" +
-                this.cell_data['postamble'] + "\n");
-      }
+      code = this.cell_data.complete_code(code, prettify);
     } else {
       if (this.pgCfg.amend_on_save) {
         // Do not insert module for non .pl files
@@ -898,7 +801,7 @@ class PGCell {
   /** Toggle file extension (.pl/.md) mode */
   async toggle_file_ext_mode() {
     if (this.is_R) return; /* (do nothing) */
-    this.cell_data.ext = ( file_ext_is_doc(this.cell_data.ext) ? '.pl' : '.md' ); 
+    this.cell_data.ext = ( this.cell_data.is_doc() ? '.pl' : '.md' ); 
     this.menu.update_buttons(this);
   }
 
@@ -1028,16 +931,6 @@ function handle_file_upload(event, file_el, pg) {
     };
     reader.readAsText(file);
   }
-}
-
-/** Mini-playgrond (e.g, for website) */
-function setup_mini_pg(pg, el) {
-  pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg);
-  el.style.width='100%';
-  el.style.height='250px'; // TODO: customize?
-  el.style.display='flex';
-  el.style.marginBottom='24px';
-  el.style.flexFlow='column';
 }
 
 /** Open example */
@@ -1174,7 +1067,7 @@ async function process_code(pg) {
 /** Load code */
 async function load_code(pg) {
   let q;
-  if (file_ext_is_doc(pg.cell_data.ext)) {
+  if (pg.cell_data.is_doc()) {
     // .md/.lpdoc are not loaded into top level:
     // instead generate doc and preview
     gen_doc_preview(pg);
@@ -1314,7 +1207,7 @@ async function gen_doc(pg) {
   const filename = pg.curr_mod_name_ext();
   // await pg.cproc.muted_query_dumpout("clean_mods(['"+modbase+"'])"); // (timestamps do not have the right resolution)
   await pg.toplevel.do_query("doc_cmd('"+filename+"', [], clean(intermediate))", {}); // (clean mod above is not enough)
-  if (file_ext_is_doc(pg.cell_data.ext)) { 
+  if (pg.cell_data.is_doc()) { 
     // TODO: fix bug in LPdoc!
     // Deleting file.pl in case there is file.pl and file.md
     let plfile = pg.curr_mod_name()+'.pl';
@@ -1561,7 +1454,7 @@ function setup_advanced_buttons(menu, pg, menu_el) {
     adv_button.btn_el.classList.add('menu-button');
     adv_button.btn_el.style.height = '100%';
     menu.update_hooks.push({ el: adv_button.btn_el, hook: (el) => {
-      el.style.display = ( file_ext_def[pg.cell_data.ext].more_menu ? 'block' : 'none' );
+      el.style.display = ( pg.cell_data.file_def().more_menu ? 'block' : 'none' );
     } });
   }
 }
@@ -1620,7 +1513,7 @@ function code_from_URL() {
   // Code in '#' [deprecated] (legacy links)
   if (document.URL.includes('#')) {
     let str = decodeURI(document.location.hash.substring(1)); // (decode, without #)
-    return { kind:'full', focus: str, ext: '.pl', origin: 'URL' };
+    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:'.pl', origin:'URL'});
   }
   // Code in 'code' param and 'ext' params
   let doc_url = document.location.search; 
@@ -1629,7 +1522,7 @@ function code_from_URL() {
   if (str === null) return null; // Code not in URL
   let ext = params.get("ext");
   if (ext === null) ext = '.pl'; // default .pl
-  return { kind:'full', focus:str, ext:ext, origin:'URL' };
+  return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL'});
 }
 
 /**
@@ -1655,7 +1548,7 @@ function session_from_URL() {
   const params = new URLSearchParams(doc_url);
   let session = params.get("session");
   if (session === null) return null; // Not a session
-  return { kind:'full', focus:'', ext:'.pl', origin:'session-'+session };
+  return Object.assign(new DefaultCellData(), {kind:'full', focus:'', ext:'.pl', origin:'session-'+session});
 }
 
 /**
@@ -1676,14 +1569,14 @@ async function code_from_URL_link() {
     let p = hash.substring(github_hash.length);
     let str = await fetch_from_github(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return { kind:'full', focus:str, ext:ext, origin:'URL_link' };
+    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL_link'});
   } else if (hash.startsWith(local_hash)) {
     // Load from a URI local to the playground server
     //   https://ciao-lang.org/playground/#/tmp/foo.md
     let p = hash.substring(local_hash.length);
     let str = await fetch_from_local(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return { kind:'full', focus:str, ext:ext, origin:'URL_link' };
+    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL_link'});
   } else {
     return null;
   }
@@ -1764,39 +1657,22 @@ class PGMenu {
   #setup_menu_R(pg, base_el) {
     const menu_el = elem_cn('div', 'lpdoc-runnable-buttons');
     this.status_el = null; // TODO: set status_el to null before
-    if (pg.cell_data.kind == 'query') { // menu for running queries
+    if (pg.cell_data.is_query()) { // menu for running queries
       menu_el.appendChild(btn('lpdoc-runnable-button', "Run query", "<span>&#9654;</span>", (() => {
         pg.toplevel.treat_enter().then(() => {});
       })));
-    } else if (pg.cell_data.kind == 'code' || pg.cell_data.kind == 'exercise' || pg.cell_data.kind == 'exfilter' || pg.cell_data.kind == 'exfilterex') {
-      this.status_el = elem_cn('span', 'lpdoc-runnable-statusmark');
-      let btn_l;
-      let btn_c;
-      if (pg.cell_data.kind == 'code') { // menu for loading (focused) code
-        btn_l = "Load";
-        btn_c = (() => {
-          pg.with_response(load_code).then(() => {});
-        });
-      } else if (pg.cell_data.kind == 'exfilter') { // menu for exfilter
-        btn_l = "Show analysis";
-        btn_c = (() => {
-          pg.with_response(run_exfilter).then(() => {});
-        });
-      } else if (pg.cell_data.kind == 'exfilterex') { // menu for exfilter
-        btn_l = "Submit answer";
-        btn_c = (() => {
-          pg.with_response(run_exfilter_exercise).then(() => {});
-        });
-      } else if (pg.cell_data.kind == 'exercise') { // menu for running tests
-        btn_l = "Run tests";
-        btn_c = (() => {
-          pg.with_response(run_tests).then(() => {});
-        });
+    } else if (pg.cell_data.has_code()) {
+      let lab_action = pg.cell_data.get_code_action();
+      // process (action) button
+      if (lab_action !== null) {
+        let btn_el = btn('lpdoc-runnable-button', lab_action.label, '', (() => {
+          pg.with_response(lab_action.action).then(() => {});
+        }));
+        this.status_el = elem_cn('span', 'lpdoc-runnable-statusmark');
+        btn_el.appendChild(this.status_el);
+        menu_el.appendChild(btn_el);
       }
-      let btn_el = btn('lpdoc-runnable-button', btn_l, '', btn_c);
-      btn_el.appendChild(this.status_el);
-      menu_el.appendChild(btn_el);
-      //
+      // load in playground button
       menu_el.appendChild(btn('lpdoc-runnable-button', "Load in playground", "<span>&#8599;</span>", (() => {
         pg.load_in_playground();
       })));
@@ -1893,7 +1769,7 @@ class PGMenu {
     }); 
     this.reg_binding("C-c l", () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
     this.update_hooks.push({ el: el, hook: (el) => {
-      el.style.display = ( file_ext_def[pg.cell_data.ext].load_menu ? 'block' : 'none' );
+      el.style.display = ( pg.cell_data.file_def().load_menu ? 'block' : 'none' );
     } });
     menu_el.appendChild(el);
   }
@@ -1901,13 +1777,13 @@ class PGMenu {
   #setup_ext_mode_button(pg, menu_el) { // Toggle extension
     const el = btn('menu-button',
                    "Current mode: code or notebook. Can be toggled.",  // "Keybinding?",
-                   // file_ext_def[pg.cell_data.ext].button_text, 
+                   // pg.cell_data.file_def().button_text, 
                    `<div style="min-width: 30px"></div>`, // Will be  filled in later 
                    () => { 
       pg.toggle_file_ext_mode().then(() => {}); // TODO: use "async () => { ... }" instead?
     });
     this.update_hooks.push({ el: el, hook: (el) => {
-      el.innerHTML = `<div style="min-width: 30px">`+file_ext_def[pg.cell_data.ext].button_text+'</div>'; 
+      el.innerHTML = `<div style="min-width: 30px">`+pg.cell_data.file_def().button_text+'</div>'; 
     } });
     menu_el.appendChild(el);
   }
@@ -1928,7 +1804,7 @@ class PGMenu {
                    () => { debug(pg).then(() => {})} ); // TODO: use "async () => { ... }" instead?
     this.reg_binding("C-c d", () => { debug(pg).then(() => {}); });
     this.update_hooks.push({ el: el, hook: (el) => {
-      el.style.display = ( file_ext_def[pg.cell_data.ext].debug_menu ? 'block' : 'none' );
+      el.style.display = ( pg.cell_data.file_def().debug_menu ? 'block' : 'none' );
     } });
     menu_el.appendChild(el);
   }
@@ -2701,7 +2577,7 @@ function pers_get_code(pgCfg) {
     let str = window.localStorage.getItem(k+".str");
     let ext = window.localStorage.getItem(k+".ext");
     if (str === null) return null;
-    return { kind:'full', focus:str, ext:ext, origin:'storage' };
+    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'storage'});
   } catch (e) {
     // Swallow up any security exceptions...
     return null;
@@ -2810,7 +2686,7 @@ class PGSet {
 
   async reset_all_code() {
     for (const x of this.cells) {
-      if (x.cell_data !== undefined && x.cell_data.kind == 'code') {
+      if (x.cell_data !== undefined && x.cell_data.needs_reset()) {
         x.set_code_status('unknown');
         // // Load all cells // TODO: make it configurable (add to jseval_trick.md)
         // await x.with_response(load_code);
@@ -2819,121 +2695,230 @@ class PGSet {
   }
 }
 
+// ---------------------------------------------------------------------------
+// * CellData
+
+const cell_data_def = [];
+
+class DefaultCellData {
+  constructor(data) {
+    Object.assign(this, data);
+  }
+  is_R() { // embedded cell? (otherwise standalone playground)
+    if (this.kind === 'full' || this.kind === 'miniplayground') return false;
+    return true;
+  }
+  is_doc() {
+    return file_ext_is_doc(this.ext);
+  }
+  file_def() {
+    return file_ext_def[this.ext];
+  }
+  get_session() {
+    // TODO: better way?
+    if (this.origin.startsWith('session-')) {
+      return this.origin.slice('session-'.length);
+    } else {
+      return null;
+    }
+  }
+  custom_pg_setup(pg, base_el) {
+    if (this.kind === 'miniplayground') {
+      /** Mini-playgrond (e.g, for website) */
+      pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg);
+      base_el.style.width='100%';
+      base_el.style.height='250px'; // TODO: customize?
+      base_el.style.display='flex';
+      base_el.style.marginBottom='24px';
+      base_el.style.flexFlow='column';
+    }
+  }
+  /** Help footer */
+  setup_help_footer(pg, base_el) {
+    if (this.kind == 'exercise' || this.kind == 'exfilterex') {
+      const el = btn('lpdoc-runnable-help', "Copy the solution", "&#9733; Show solution", () => {
+        let sol = this.solution;
+        (async() => {
+          await pg.set_code_and_process({str:sol,ext:'.pl'});
+        })();
+      });
+      pg.help_el = el;
+      base_el.appendChild(pg.help_el);
+    }
+  }
+  // TODO: only when loading from URL?
+  default_presentation() {
+    return this.is_doc() && (this.origin === 'URL' || this.origin === 'URL_link');
+  }
+
+  needs_splash() {
+    return this.origin === 'splash';
+  }
+  is_query() {
+    return this.kind === 'query';
+  }
+  has_code() { /* has code to show or edit (not queries, not special cells, etc.) */
+    switch(this.kind) {
+    case 'exercise': break;
+    case 'code': break;
+    case 'exfilter': break;
+    case 'exfilterex': break;
+    case 'miniplayground': break;
+    case 'full': break;
+    default: return false; /* no editable code */
+    }
+    return true;
+  }
+  get_code_action() {
+    if (this.kind == 'code') { // menu for loading (focused) code
+      return {label:"Load", action:load_code};
+    } else if (this.kind == 'exfilter') { // menu for exfilter
+      return {label:"Show analysis", action:run_exfilter};
+    } else if (this.kind == 'exfilterex') { // menu for exfilter
+      return {label:"Submit answer", action:run_exfilter_exercise};
+    } else if (this.kind == 'exercise') { // menu for running tests
+      return {label:"Run tests", action:run_tests};
+    }
+    return null;
+  }
+  needs_reset() {
+    return this.kind == 'code'; // TODO: why?
+  }
+  async start(pg) {
+    if (this.kind === 'full' || this.kind === 'miniplayground') {
+      await pg.cproc.ensure_started(pg.toplevel);
+    } else {
+      if (this.kind == 'query') {
+        await pg.enable_response({onequery: true, autoresize:true});
+        await pg.cproc.ensure_started(pg.toplevel);
+        // Write (without evaluating) default query (once started)
+        pg.toplevel.clear_output();
+        pg.toplevel.print_prompt();
+        pg.toplevel.display(this.query);
+      } else if (this.kind == 'code') {
+        await pg.enable_response({noprompt: true, autoresize:true, noshrink: true});
+        pg.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
+        await pg.cproc.ensure_started(pg.toplevel);
+      } else if (this.kind == 'jseval') { // (expects an async function in 'jscode')
+        const jscode = this.jscode;
+        const f = Function('"use strict";return ('+jscode+')')();
+        await f(pg);
+      } else if (this.kind == 'dynpreview') {
+        const opts = this.opts;
+        const jscode = "async(pg) => { await pg.setup_dynpreview("+opts+"); }";
+        const f = Function('"use strict";return ('+jscode+')')();
+        await f(pg);
+      }
+    }
+  }
+  get_status_text(st) {
+    let txt = null;
+    if (this.kind == 'code') {
+      switch(st) {
+      case 'failed': txt = '&#10008;'; break;
+      case 'checked': txt = '&#10004;'; break;
+      default: txt = '?';
+      }
+    } else if (this.kind == 'exercise' || this.kind == 'exfilterex') {
+      switch(st) {
+      case 'failed': txt = '&#128576; &#10008;'; break;
+      case 'checked': txt = '&#128571; &#10004;'; break;
+      default: txt = '&#129300; ?';
+      }
+    } else if (this.kind == 'exfilter') {
+      txt = '&#129300; ?';
+    }
+    return txt;
+  }
+  custom_has_errs(out, err) {
+    if (this.kind == 'exercise') { /* errors from run tests */
+      // If passed is not "100.00%" there is an error
+      const regex = /Passed: [0-9]* \((?<passed>[0-9\.]*%)\)/;
+      let str = out+err;
+      const found = str.match(regex);
+      if (found !== null && found.groups.passed !== "100.00%") {
+        return true;
+      }
+    }
+    return false;
+  }
+  complete_code(code, prettify) {
+    if (prettify) {
+      let code0 = code;
+      code = '';
+      if (this.preamble !== '') {
+        code += (this.preamble + "\n" +
+                 "\n% << end of preamble, next is focused code >>\n\n");
+      }
+      code += code0 + "\n";
+      if (this.postamble !== '') {
+        code += ("\n% << end of focused code, next is postamble >>\n\n" +
+                 this.postamble + "\n");
+      }
+    } else {
+      // TODO: add directive to fix line numbers; this hack only works if preamble has one line
+      code = (this.preamble + " " +
+              code + "\n" +
+              this.postamble + "\n");
+    }
+    return code;
+  }
+}
+cell_data_def.push({ // hint+solution
+  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'exercise', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // focus (code)
+  e: /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'code', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim() }),
+  c: DefaultCellData
+});
+cell_data_def.push({ // exfilter exercises
+  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'exfilterex', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(),
+              opts: m[3].trim(), solution: m[4].trim(), postamble: m[5].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // exfilter
+  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'exfilter', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), opts: m[3].trim(), postamble: m[4].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // miniplayground regexp
+  e: /(.*)^%![\s]*\\begin{miniplayground}(.*)^%![\s]*\\end{miniplayground}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'miniplayground', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // jseval regexp
+  e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'jseval', jscode: m[2].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // dynpreview regexp
+  e: /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'dynpreview', opts: m[2].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // query regexp
+  // e: /(.*)^%![\s]*\\begin{query}[\s]*\?-[\s]*(.*)^%![\s]*\\end{query}[\s]*(.*)/sm,
+  // d: (m) => ({preamble: m[1].trim(), query: m[2].trim(), postamble: m[3].trim()})
+  e: /[\s]*\?-[\s]*(.*)/sm,
+  d: (m) => ({kind: 'query', query: m[1].trim()}),
+  c: DefaultCellData
+});
+
 function scan_runnable(text) {
-  let cell_data = {};
   // TODO: ugly regexp based solution, syntax is fixed
-  // hint+solution regexp
-  const re_hs = /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sgm;
-  // focus regexp
-  const re_f = /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sgm;
-  // miniplayground regexp
-  const re_mp = /(.*)^%![\s]*\\begin{miniplayground}(.*)^%![\s]*\\end{miniplayground}[\s]*(.*)/sgm;
-  // query regexp
-  //const re_q = /(.*)^%![\s]*\\begin{query}[\s]*\?-[\s]*(.*)^%![\s]*\\end{query}[\s]*(.*)/sgm;
-  const re_q = /[\s]*\?-[\s]*(.*)/sgm;
-  // jseval regexp
-  const re_jse = /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sgm;
-  // dynpreview regexp
-  const re_dynpreview = /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sgm;
-  // exfilter exercises
-  const re_exfilter_ex = /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sgm;
-  // exfilter
-  const re_exfilter = /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*(.*)/sgm;
-  //  
-  let match;
-  match = re_hs.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'exercise';
-    cell_data['ext'] = '.pl';
-    cell_data['preamble'] = match[1].trim();
-    cell_data['focus'] = match[2].trim();
-    cell_data['solution'] = match[3].trim();
-    cell_data['postamble'] = match[4].trim();
-    return cell_data;
-  }
-  match = re_f.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'code';
-    cell_data['ext'] = '.pl';
-    cell_data['preamble'] = match[1].trim();
-    cell_data['focus'] = match[2].trim();
-    cell_data['postamble'] = match[3].trim();
-    return cell_data;
-  }
-  match = re_exfilter_ex.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'exfilterex';
-    cell_data['ext'] = '.pl';
-    cell_data['preamble'] = match[1].trim(); 
-    cell_data['focus'] = match[2].trim();
-    cell_data['opts'] = match[3].trim();
-    cell_data['solution'] = match[4].trim();
-    cell_data['postamble'] = match[5].trim();
-    return cell_data;
-  }
-  match = re_exfilter.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'exfilter';
-    cell_data['ext'] = '.pl';
-    cell_data['preamble'] = match[1].trim(); 
-    cell_data['focus'] = match[2].trim();
-    cell_data['opts'] = match[3].trim();
-    cell_data['postamble'] = match[4].trim();
-    return cell_data;
-  }
-  match = re_mp.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'miniplayground';
-    cell_data['ext'] = '.pl';
-    cell_data['preamble'] = match[1].trim();
-    cell_data['focus'] = match[2].trim();
-    cell_data['postamble'] = match[3].trim();
-    return cell_data;
-  }
-  match = re_jse.exec(text);
-  if (match !== null) {
-    cell_data.kind = 'jseval';
-    //cell_data['preamble'] = match[1].trim();
-    cell_data['jscode'] = match[2].trim();
-    //cell_data['postamble'] = match[3].trim();
-    return cell_data;
-  }
-  match = re_dynpreview.exec(text); // (expand as jseval)
-  if (match !== null) {
-    cell_data.kind = 'jseval';
-    cell_data['jscode'] = "async(pg) => { await pg.setup_dynpreview("+match[2].trim()+"); }";
-    return cell_data;
-  }
-  match = re_q.exec(text);
-  if (match !== null) {
-//    cell_data['preamble'] = match[1].trim();
-//    cell_data['query'] = match[2].trim();
-//    cell_data['postamble'] = match[3].trim();
-    cell_data.kind = 'query';
-    cell_data['query'] = match[1].trim();
-    return cell_data;
+  for (let i = 0; i < cell_data_def.length; i++) {
+    const s = cell_data_def[i];
+    let match = s.e.exec(text);
+    if (match !== null) {
+      return new s.c(s.d(match));
+    }
   }
   // Assume all is the 'focus'
-  cell_data.kind = 'code';
-  cell_data['ext'] = '.pl';
-  cell_data['preamble'] = '';
-  cell_data['focus'] = text;
-  cell_data['postamble'] = '';
-  return cell_data;
-}
-
-// Initial editable code from cell data
-function cell_data_is_editable(cell_data) {
-  switch(cell_data.kind) {
-  case 'exercise': break;
-  case 'code': break;
-  case 'exfilter': break;
-  case 'exfilterex': break;
-  case 'miniplayground': break;
-  case 'full': break;
-  default: return false; /* no editable code */
-  }
-  return true;
+  return new DefaultCellData({kind:'code', ext:'.pl', preamble:'', focus:text, postamble:''});
 }
 
 // ===========================================================================
