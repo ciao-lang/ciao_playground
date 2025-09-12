@@ -3,7 +3,7 @@
 :- use_module(ciaobld(third_party_custom)).
 
 % :- compilation_fact(use_codemirror). % base for editor component
-% :- compilation_fact(use_yjs). % collaborative edition
+:- compilation_fact(use_yjs). % collaborative edition
 
 % (hook)
 '$builder_hook'(custom_run(fetch_externals, [])) :- !,

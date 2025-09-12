@@ -115,7 +115,7 @@ function get_splash_code_for_ext(pgCfg, ext) {
   } else {
     str = pgCfg.splash_code[ext];
   }
-  return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'splash'});
+  return new FullCellData({focus:str, ext:ext, origin:'splash'});
 }
 
 /* Default file extension for splash code */
@@ -306,14 +306,14 @@ class PGCell {
     let kind = this.cell_data.file_def().kind;
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
-      this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {autoresize: true});
+      this.editor = create_pg_editor(this.editor_el, this.cell_data.focus, kind, {autoresize: true});
       this.editor.on_change_content(e => {
         this.set_code_status('unknown');
       });
       this.set_code_status('unknown'); // set code status (if applicable)
     } else {
       this.editor_el = elem_cn('div', 'editor-container');
-      this.editor = create_pg_editor(this.editor_el, this.cell_data['focus'], kind, {});
+      this.editor = create_pg_editor(this.editor_el, this.cell_data.focus, kind, {});
       const id = this.cell_data.get_session();
       if (id !== null) this.update_collab(id); /* (only if needed) */
       this.add_bindings_to_editor(this.editor);
@@ -728,13 +728,8 @@ class PGCell {
     return code;
   }
 
-  options_exfilter() {
-    let opts = this.cell_data['opts'];    
-    return opts;
-  }
-
   solution_exercise() {
-    let sol = this.cell_data['solution'];    
+    let sol = this.cell_data.solution;    
     return sol;
   }
   curr_mod_name() { // just the name
@@ -906,8 +901,8 @@ class PGCell {
   }
 }
 
-function get_file_extension(filename) {
-  return filename.match(/\.[0-9a-z]+$/i)[0]; 
+function get_file_extension(filename) { // '' if there is no extension
+  return filename.match(/\.[0-9a-z]+$/i)?.[0] || ''; 
 }
 
 function handle_file_upload(event, file_el, pg) {
@@ -1043,7 +1038,7 @@ async function new_code(pg, ext) {
   // TODO: use custom dialog, make default to cancel
   if (confirm(text) == true) {
     let cell_data = get_splash_code_for_ext(pg.pgCfg, ext);
-    await pg.set_code_and_process({str:cell_data['focus'], ext:cell_data['ext']}); 
+    await pg.set_code_and_process({str:cell_data.focus, ext:cell_data.ext}); 
   }  
 }
 
@@ -1052,6 +1047,7 @@ async function process_code(pg) {
   let pmuted = null;
   if (pg.pgCfg.on_the_fly) pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
   switch(pg.get_auto_action()) {
+  case 'none': break;
   case 'load': await load_code(pg); break;
   case 'doc': await gen_doc_preview(pg); break;
   case 'test': await run_tests(pg); break;
@@ -1093,7 +1089,7 @@ async function run_exfilter(pg) {
   const mod = pg.curr_mod_path();
   const modbase = pg.curr_mod_base();
   // Heuristic to determine if the filtering output comes from a ciaopp output file or from top-level messages
-  const opts = pg.options_exfilter().split(",");
+  const opts = pg.cell_data.opts.split(",");
   if (opts.includes("V") === true) {
     if (opts.includes("output=on") === true) {
       var kind = file_ext_def['.pl'].kind;
@@ -1117,7 +1113,7 @@ async function run_exfilter_exercise(pg) {
   const mod = pg.curr_mod_path();
   const modbase = pg.curr_mod_base();
   // Heuristic to determine if the filtering output comes from a ciaopp output file or from top-level messages
-  const opts = pg.options_exfilter().split(",");
+  const opts = pg.cell_data.opts.split(",");
   if (opts.includes("solution=errors") === true) {
     var kind = 'toplevel';
   } else {
@@ -1513,7 +1509,7 @@ function code_from_URL() {
   // Code in '#' [deprecated] (legacy links)
   if (document.URL.includes('#')) {
     let str = decodeURI(document.location.hash.substring(1)); // (decode, without #)
-    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:'.pl', origin:'URL'});
+    return new FullCellData({focus:str, ext:'.pl', origin:'URL'});
   }
   // Code in 'code' param and 'ext' params
   let doc_url = document.location.search; 
@@ -1522,7 +1518,7 @@ function code_from_URL() {
   if (str === null) return null; // Code not in URL
   let ext = params.get("ext");
   if (ext === null) ext = '.pl'; // default .pl
-  return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL'});
+  return new FullCellData({focus:str, ext:ext, origin:'URL'});
 }
 
 /**
@@ -1548,7 +1544,7 @@ function session_from_URL() {
   const params = new URLSearchParams(doc_url);
   let session = params.get("session");
   if (session === null) return null; // Not a session
-  return Object.assign(new DefaultCellData(), {kind:'full', focus:'', ext:'.pl', origin:'session-'+session});
+  return new FullCellData({focus:'', ext:'.pl', origin:'session-'+session});
 }
 
 /**
@@ -1569,14 +1565,14 @@ async function code_from_URL_link() {
     let p = hash.substring(github_hash.length);
     let str = await fetch_from_github(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL_link'});
+    return new FullCellData({focus:str, ext:ext, origin:'URL_link'});
   } else if (hash.startsWith(local_hash)) {
     // Load from a URI local to the playground server
     //   https://ciao-lang.org/playground/#/tmp/foo.md
     let p = hash.substring(local_hash.length);
     let str = await fetch_from_local(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'URL_link'});
+    return new FullCellData({focus:str, ext:ext, origin:'URL_link'});
   } else {
     return null;
   }
@@ -1589,9 +1585,18 @@ async function fetch_from_github(p) {
   let gh_repo = p.substring(0, p.indexOf('/blob/')); p = p.substring(p.indexOf('/blob/')+'/blob/'.length);
   let gh_branch = p.substring(0, p.indexOf('/')); p = p.substring(p.indexOf('/')+1);
   let gh_relpath = p;
-  let url = `https://cdn.jsdelivr.net/gh/${gh_user}/${gh_repo}@${gh_branch}/${gh_relpath}`;
+  // let url = `https://cdn.jsdelivr.net/gh/${gh_user}/${gh_repo}@${gh_branch}/${gh_relpath}`; // CORS friendly but mirror takes time
+  // let url = `https://raw.githubusercontent.com/${gh_user}/${gh_repo}@${gh_branch}/${gh_relpath}` // not CORS friendly
+  let url = `https://api.github.com/repos/${gh_user}/${gh_repo}/contents/${gh_relpath}?ref=${gh_branch}`;
   let res = await fetch(url);
-  let txt = await res.text();
+  // let txt = await res.text(); // not for api.github.com
+  let data = await res.json();  // parse JSON
+  let txt;
+  if (data.content === undefined) {
+    txt = JSON.stringify(data, null, 2); // TODO: represent objects like directories
+  } else {
+    txt = atob(data.content);  // base64 decode
+  }
   return txt;
 }
 
@@ -1732,6 +1737,13 @@ class PGMenu {
     new_list.push({ k:'open',
                     n:'Open local file',
                     a:(async(pg) => { return await pg.upload_file(); })
+                  });
+    new_list.push({ k:'open',
+                    n:'Open from URL',
+                    a:(async(pg) => {
+                      let u = window.prompt("Select the URL (only https://github.com/... supported)");
+                      document.location.hash = u;
+                    })
                   });
     new_list.push({ k:'save',
                     n:'Save locally (download)',
@@ -2577,7 +2589,7 @@ function pers_get_code(pgCfg) {
     let str = window.localStorage.getItem(k+".str");
     let ext = window.localStorage.getItem(k+".ext");
     if (str === null) return null;
-    return Object.assign(new DefaultCellData(), {kind:'full', focus:str, ext:ext, origin:'storage'});
+    return new FullCellData({focus:str, ext:ext, origin:'storage'});
   } catch (e) {
     // Swallow up any security exceptions...
     return null;
@@ -2705,7 +2717,7 @@ class DefaultCellData {
     Object.assign(this, data);
   }
   is_R() { // embedded cell? (otherwise standalone playground)
-    if (this.kind === 'full' || this.kind === 'miniplayground') return false;
+    if (this.kind === 'full') return false;
     return true;
   }
   is_doc() {
@@ -2723,7 +2735,7 @@ class DefaultCellData {
     }
   }
   custom_pg_setup(pg, base_el) {
-    if (this.kind === 'miniplayground') {
+    if (this.kind === 'full' && this.is_mini) {
       /** Mini-playgrond (e.g, for website) */
       pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg);
       base_el.style.width='100%';
@@ -2763,7 +2775,6 @@ class DefaultCellData {
     case 'code': break;
     case 'exfilter': break;
     case 'exfilterex': break;
-    case 'miniplayground': break;
     case 'full': break;
     default: return false; /* no editable code */
     }
@@ -2774,7 +2785,7 @@ class DefaultCellData {
       return {label:"Load", action:load_code};
     } else if (this.kind == 'exfilter') { // menu for exfilter
       return {label:"Show analysis", action:run_exfilter};
-    } else if (this.kind == 'exfilterex') { // menu for exfilter
+    } else if (this.kind == 'exfilterex') { // menu for exfilter_exercise
       return {label:"Submit answer", action:run_exfilter_exercise};
     } else if (this.kind == 'exercise') { // menu for running tests
       return {label:"Run tests", action:run_tests};
@@ -2785,30 +2796,28 @@ class DefaultCellData {
     return this.kind == 'code'; // TODO: why?
   }
   async start(pg) {
-    if (this.kind === 'full' || this.kind === 'miniplayground') {
+    if (this.kind === 'full') {
       await pg.cproc.ensure_started(pg.toplevel);
-    } else {
-      if (this.kind == 'query') {
-        await pg.enable_response({onequery: true, autoresize:true});
-        await pg.cproc.ensure_started(pg.toplevel);
-        // Write (without evaluating) default query (once started)
-        pg.toplevel.clear_output();
-        pg.toplevel.print_prompt();
-        pg.toplevel.display(this.query);
-      } else if (this.kind == 'code') {
-        await pg.enable_response({noprompt: true, autoresize:true, noshrink: true});
-        pg.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
-        await pg.cproc.ensure_started(pg.toplevel);
-      } else if (this.kind == 'jseval') { // (expects an async function in 'jscode')
-        const jscode = this.jscode;
-        const f = Function('"use strict";return ('+jscode+')')();
-        await f(pg);
-      } else if (this.kind == 'dynpreview') {
-        const opts = this.opts;
-        const jscode = "async(pg) => { await pg.setup_dynpreview("+opts+"); }";
-        const f = Function('"use strict";return ('+jscode+')')();
-        await f(pg);
-      }
+    } if (this.kind == 'query') {
+      await pg.enable_response({onequery: true, autoresize:true});
+      await pg.cproc.ensure_started(pg.toplevel);
+      // Write (without evaluating) default query (once started)
+      pg.toplevel.clear_output();
+      pg.toplevel.print_prompt();
+      pg.toplevel.display(this.query);
+    } else if (this.kind == 'code') {
+      await pg.enable_response({noprompt: true, autoresize:true, noshrink: true});
+      pg.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
+      await pg.cproc.ensure_started(pg.toplevel);
+    } else if (this.kind == 'jseval') { // (expects an async function in 'jscode')
+      const jscode = this.jscode;
+      const f = Function('"use strict";return ('+jscode+')')();
+      await f(pg);
+    } else if (this.kind == 'dynpreview') {
+      const opts = this.opts;
+      const jscode = "async(pg) => { await pg.setup_dynpreview("+opts+"); }";
+      const f = Function('"use strict";return ('+jscode+')')();
+      await f(pg);
     }
   }
   get_status_text(st) {
@@ -2864,14 +2873,21 @@ class DefaultCellData {
     return code;
   }
 }
-cell_data_def.push({ // hint+solution
-  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'exercise', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
-  c: DefaultCellData
-});
+class FullCellData extends DefaultCellData {
+  constructor(data) {
+    super(data);
+    this.kind = 'full';
+  }
+}
+// TODO: hint vs focus vs code? unify
 cell_data_def.push({ // focus (code)
   e: /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sm,
   d: (m) => ({kind: 'code', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim() }),
+  c: DefaultCellData
+});
+cell_data_def.push({ // hint+solution
+  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'exercise', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter exercises
@@ -2887,8 +2903,8 @@ cell_data_def.push({ // exfilter
 });
 cell_data_def.push({ // miniplayground regexp
   e: /(.*)^%![\s]*\\begin{miniplayground}(.*)^%![\s]*\\end{miniplayground}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'miniplayground', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim()}),
-  c: DefaultCellData
+  d: (m) => ({is_mini: true, ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim()}),
+  c: FullCellData
 });
 cell_data_def.push({ // jseval regexp
   e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
@@ -3095,6 +3111,11 @@ window.onload = function () {
       if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
+        window.addEventListener("hashchange", async () => {
+          // Set new code if hash changes, assume only one PGCell!
+          let cell_data = await code_from_URL_link();
+          await pgset.cells[0].set_code_and_process({str:cell_data.focus, ext:cell_data.ext}); 
+        });
         let cell_data = await initial_cell_data();
         await pgset.setup(base_el, cell_data);
       }
