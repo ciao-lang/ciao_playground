@@ -1,5 +1,9 @@
 // Definition of file extensions
 export const file_ext_def = {};
+file_ext_def[''] = { // TODO: introduce "unknown" file kind
+  desc:'code', button_text:'.pl', action:'none', kind:'prolog',
+  load_menu:true, debug_menu:true, more_menu:true
+};
 file_ext_def['.pl'] = {
   desc:'code', button_text:'.pl', action:'load', kind:'prolog',
   load_menu:true, debug_menu:true, more_menu:true
@@ -16,6 +20,6 @@ file_ext_def['.lpdoc'] = {
 
 /* The file extension indicates a documentation file (.md, .lpdoc) */
 export function file_ext_is_doc(ext) {
-  return file_ext_def[ext].action == 'doc';
+  return file_ext_def[ext]?.action == 'doc';
 }
 
