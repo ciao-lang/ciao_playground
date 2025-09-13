@@ -408,7 +408,7 @@ class PGCell {
         el.style.marginTop = '25px'; // TODO: use other class?
         el.style.marginRight = '10px'; // TODO: use other class?
         let btn_el = btn('lpdoc-runnable-button', "Edit mode", '', (() => {
-          this.toggle_presentation().then(() => {}); // TODO: use "async () => { ... }" instead?
+          this.toggle_presentation();
         }));
         btn_el.appendChild(get_icon('edit'));
         btn_el.classList.add("opacity-transition");
@@ -807,7 +807,7 @@ class PGCell {
   }
   
   /** Toggle presentation mode */
-  async toggle_presentation() {
+  toggle_presentation() {
     if (this.is_R) return; /* (do nothing) */
     this.vis.set('presentation', !this.vis.get('presentation'));
     this.update_inner_layout();
@@ -1838,7 +1838,7 @@ class PGMenu {
     const el = btn('menu-button',
                    "Toggle presentation (full screen) mode for preview area",  // "Keybinding?",
                    "&#x26F6;", () => {
-      pg.toggle_presentation().then(() => {}); // TODO: use "async () => { ... }" instead?
+      pg.toggle_presentation();
     }); 
     menu_el.appendChild(el);
   }
@@ -3086,6 +3086,21 @@ function create_header(pgCfg) {
 }
 
 // ===========================================================================
+// * Setup print events
+
+/** Prepare for printing for 'full' playground (switch to presentation) */
+function setup_print_events(pg) {
+  let was_presentation_mode;
+  window.addEventListener("beforeprint", () => {
+    was_presentation_mode = pg.vis.get('presentation');
+    if (!was_presentation_mode) pg.toggle_presentation();
+  });
+  window.addEventListener("afterprint", () => {
+    if (!was_presentation_mode) pg.toggle_presentation();
+  });
+}
+
+// ===========================================================================
 // * Startup code
 
 if (window.lpdocPG === 'runnable') setup_mathjax();
@@ -3118,6 +3133,7 @@ window.onload = function () {
         });
         let cell_data = await initial_cell_data();
         await pgset.setup(base_el, cell_data);
+        setup_print_events(pgset.cells[0]); // (after setup so that cells[0] is set)
       }
       main_doc.update_dimensions();
     })();
