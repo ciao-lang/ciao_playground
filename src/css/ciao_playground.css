@@ -47,7 +47,8 @@ html[data-theme='dark'] {
 
 /* --------------------------------------------------------------------------- */
 
-body {
+/* (required for full playground, disabled in presentation mode) */
+body.pg-full {
   display: flex;
   flex-flow: column;
   height: 100vh;

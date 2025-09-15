@@ -376,13 +376,16 @@ class PGCell {
     // Handle 'presentation' updates
     this.vis.inc_update('presentation', (st) => {
       // TODO: less ad-hoc way?
-      if (st) {
-        document.body.style.padding = '0px';
+      if (st) { /* enable presentation mode */
+        /* make preview_el's parent as simple as possible (fewer interactions in print media) */
+        document.body.classList.remove("pg-full");
+        this.layout_el.classList.remove("playground");
         this.preview_el.style.border = '0px';
         if (this.header_el != null) this.header_el.style.display = "none";
         if (this.menu.menu_el != null) this.menu.menu_el.style.display = "none";
-      } else {
-        document.body.style.padding = '8px';
+      } else { /* disable presentation mode */
+        document.body.classList.add("pg-full");
+        this.layout_el.classList.add("playground");
         this.preview_el.style.border = '1px solid var(--border)';
         if (this.header_el != null) this.header_el.style.display = "block";
         if (this.menu.menu_el != null) this.menu.menu_el.style.display = "flex";
@@ -3088,12 +3091,23 @@ function create_header(pgCfg) {
 // ===========================================================================
 // * Setup print events
 
+// just some heuristics when it appears in docking
+function is_devtools_open() {
+  const threshold = 150; // TODO: ok?
+  const w_gap = window.outerWidth - window.innerWidth;
+  const h_gap = window.outerHeight - window.innerHeight;
+  return (w_gap > threshold || h_gap > threshold);
+}
+
 /** Prepare for printing for 'full' playground (switch to presentation) */
 function setup_print_events(pg) {
   let was_presentation_mode;
   window.addEventListener("beforeprint", () => {
     was_presentation_mode = pg.vis.get('presentation');
     if (!was_presentation_mode) pg.toggle_presentation();
+    if (is_devtools_open()) {
+      alert("Looks like DevTools is open, please close it before printing for correct results.");
+    }
   });
   window.addEventListener("afterprint", () => {
     if (!was_presentation_mode) pg.toggle_presentation();
@@ -3126,6 +3140,7 @@ window.onload = function () {
       if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
+        document.body.classList.add("pg-full");
         window.addEventListener("hashchange", async () => {
           // Set new code if hash changes, assume only one PGCell!
           let cell_data = await code_from_URL_link();
@@ -3141,6 +3156,7 @@ window.onload = function () {
 };
 
 globalThis.PGCell = PGCell; // TODO: turn into a proper module (required for multi.html)
+globalThis.FullCellData = FullCellData; // TODO: turn into a proper module (required for multi.html)
 
 // Local Variables:
 // eval: (outshine-mode)
