@@ -18,8 +18,14 @@
     <script src="https://cdn.jsdelivr.net/gh/nextapps-de/winbox@0.1.8/dist/winbox.bundle.js" defer></script>
     <style>
       body {
+          height: 100vh;
+          margin: 0px;
+          padding: 8px;
+          box-sizing: border-box; 
           background: black;
-          background-image: url('https://lh6.googleusercontent.com/-A0tXm8gjfMU/U08VDMRGtuI/AAAAAAAAvrI/IQEscTGZyJY/s1920-w1920-h1080-c/IMG_0293%2Bhe.jpg');
+          // https://github.com/dconnolly/chromecast-backgrounds?tab=readme-ov-file
+          // background-image: url('https://lh6.googleusercontent.com/-A0tXm8gjfMU/U08VDMRGtuI/AAAAAAAAvrI/IQEscTGZyJY/s1920-w1920-h1080-c/IMG_0293%2Bhe.jpg');
+          background-image: url('https://camo.githubusercontent.com/d4d2cb0ab40c4d9990e463d2be0c7dc1e87eb8a368d4817772021f9e099ae6cd/68747470733a2f2f6c68332e676f6f676c6575736572636f6e74656e742e636f6d2f2d565a3876474a36516676632f5467316267434d4a3148492f4141414141414141414a452f514d61354c59793770684d2f73313932302d77313932302d68313038302d632f3036313132312d313338392d556e645069657248616e616c65692e6a7067');
           background-size: auto 100%;
       }
       .winbox {
@@ -63,7 +69,7 @@
       pg.pgCfg.with_header = false;
       pg.pgCfg.has_share_button = false;
       (async() => {
-        let cell_data = { kind:'full', focus:"", ext:'.pl' };
+        let cell_data = new FullCellData({focus:'', ext:'.pl', origin:'runnable'});
         await pg.setup(pg_el, cell_data, null); // TODO: use pgset?
       })();
       //
