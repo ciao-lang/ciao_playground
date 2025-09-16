@@ -116,9 +116,7 @@ build_bundles() {
     # [[website]]
     # rm -rf "$ciaoroot"/build/site/index.cachedoc; ciao custom_run website dist
     if has_bundle website; then
-        ciao build --bin website
-        ciao build --grade=wasm website
-        ciao install --grade=wasm website
+        build_website
     fi
 
     # [[lpdoc]]
@@ -155,6 +153,13 @@ build_bundles() {
     fi
 }
 
+build_website() {
+    ciao build --bin website
+    ciao build --grade=wasm website
+    ciao install --grade=wasm website
+    ciao custom_run website dist
+}
+
 build_extra_bundle() {
     ciao build --bin "$1"
     ciao install --grade=wasm "$1"
@@ -178,13 +183,19 @@ build_extra_bundles() {
 case $1 in
     ciaowasm) build_ciaowasm ;;
     ciao_playground) build_ciao_playground ;;
+    website) shift; build_website "$@" ;;
     extra_bundle) shift; build_extra_bundle "$@" ;;
     extra_bundles) build_extra_bundles ;;
-    *) 
+    '') 
         build_ciaowasm
         build_ciao_playground
         build_bundles
         build_extra_bundles
+        ;;
+    *) 
+        cat <<EOF
+See build.sh for options.
+EOF
         ;;
 esac
 
