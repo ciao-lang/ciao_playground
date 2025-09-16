@@ -858,50 +858,6 @@ class PGCell {
     let code = this.complete_code(true);
     window.open(playground_URL(code, '.pl')); // open playground in new tab
   }
-
-  /** Set up cell with dynamic preview (TODO: experimental) */
-  async setup_dynpreview(opts) { /* pre: this.is_R */
-    let pgset = this.pgset;
-    let render_pred = opts.render_pred;
-    // extend dependencies and init queries (before start)
-    if (opts.depends !== undefined) this.cproc.push_depends(opts.depends);
-    if (opts.on_init !== undefined) this.cproc.push_on_init(opts.on_init);
-    // assign an identifier in pgset // TODO: hardwired!
-    if (pgset.dynpreview === undefined) {
-      pgset.dynpreview = [];
-    }
-    const id = pgset.dynpreview.length;
-    pgset.dynpreview.push(this);
-    // create a dummy console comint (this cell has no output)
-    this.toplevel = new ConsoleComint(this);
-    // start
-    await this.cproc.ensure_started(this.toplevel);
-    // 
-    window.dynpreview_visit = (id,state) => { // push state and render
-      const pg = pgset.dynpreview[id];
-      if (opts.state_hash === true) {
-        push_state_to_hash(state);
-        window.scrollTo(0,0);
-      }
-      (async() => {
-        await pg.cproc.muted_query_dumpout(render_pred+"("+id+",'"+state+"')"); // TODO: json state?
-      })();
-    };
-    window.dynpreview_render = (id,html) => {
-      const pg = pgset.dynpreview[id];
-      pg.show_preview(true);
-      pg.update_inner_layout();
-      const e = pg.preview_el;
-      e.innerHTML=html;
-    }
-    // 
-    const read_state_and_render = async() => {
-      const state = (opts.state_hash === true) ? read_state_from_hash() : '';
-      await this.cproc.muted_query_dumpout(render_pred+"("+id+",'"+state+"')"); // TODO: json state?
-    };
-    await read_state_and_render();
-    if (opts.state_hash === true) addEventListener('hashchange', event => { read_state_and_render().then(() => {}); });
-  }
 }
 
 function get_file_extension(filename) { // '' if there is no extension
@@ -1003,6 +959,8 @@ async function initial_cell_data() {
   // Just show splash code
   return get_splash_code_for_ext(pgCfg, splash_default_ext(pgCfg));
 }
+
+// ---------------------------------------------------------------------------
 
 // (for dynpreview)
 function push_state_to_hash(state) {
@@ -2750,7 +2708,7 @@ class DefaultCellData {
   }
   /** Help footer */
   setup_help_footer(pg, base_el) {
-    if (this.kind == 'exercise' || this.kind == 'exfilterex') {
+    if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter') {
       const el = btn('lpdoc-runnable-help', "Copy the solution", "&#9733; Show solution", () => {
         let sol = this.solution;
         (async() => {
@@ -2774,10 +2732,10 @@ class DefaultCellData {
   }
   has_code() { /* has code to show or edit (not queries, not special cells, etc.) */
     switch(this.kind) {
-    case 'exercise': break;
     case 'code': break;
     case 'exfilter': break;
-    case 'exfilterex': break;
+    case 'exercise_runtests': break;
+    case 'exercise_exfilter': break;
     case 'full': break;
     default: return false; /* no editable code */
     }
@@ -2788,9 +2746,9 @@ class DefaultCellData {
       return {label:"Load", action:load_code};
     } else if (this.kind == 'exfilter') { // menu for exfilter
       return {label:"Show analysis", action:run_exfilter};
-    } else if (this.kind == 'exfilterex') { // menu for exfilter_exercise
+    } else if (this.kind == 'exercise_exfilter') { // menu for exfilter_exercise
       return {label:"Submit answer", action:run_exfilter_exercise};
-    } else if (this.kind == 'exercise') { // menu for running tests
+    } else if (this.kind == 'exercise_runtests') { // menu for running tests
       return {label:"Run tests", action:run_tests};
     }
     return null;
@@ -2812,15 +2770,6 @@ class DefaultCellData {
       await pg.enable_response({noprompt: true, autoresize:true, noshrink: true});
       pg.toplevel_el.className = 'comint-echo-hidden'; // TODO: override (hide until by default)
       await pg.cproc.ensure_started(pg.toplevel);
-    } else if (this.kind == 'jseval') { // (expects an async function in 'jscode')
-      const jscode = this.jscode;
-      const f = Function('"use strict";return ('+jscode+')')();
-      await f(pg);
-    } else if (this.kind == 'dynpreview') {
-      const opts = this.opts;
-      const jscode = "async(pg) => { await pg.setup_dynpreview("+opts+"); }";
-      const f = Function('"use strict";return ('+jscode+')')();
-      await f(pg);
     }
   }
   get_status_text(st) {
@@ -2831,7 +2780,7 @@ class DefaultCellData {
       case 'checked': txt = '&#10004;'; break;
       default: txt = '?';
       }
-    } else if (this.kind == 'exercise' || this.kind == 'exfilterex') {
+    } else if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter') {
       switch(st) {
       case 'failed': txt = '&#128576; &#10008;'; break;
       case 'checked': txt = '&#128571; &#10004;'; break;
@@ -2843,7 +2792,7 @@ class DefaultCellData {
     return txt;
   }
   custom_has_errs(out, err) {
-    if (this.kind == 'exercise') { /* errors from run tests */
+    if (this.kind == 'exercise_runtests') { /* errors from run tests */
       // If passed is not "100.00%" there is an error
       const regex = /Passed: [0-9]* \((?<passed>[0-9\.]*%)\)/;
       let str = out+err;
@@ -2882,26 +2831,93 @@ class FullCellData extends DefaultCellData {
     this.kind = 'full';
   }
 }
+class JSEvalCellData extends DefaultCellData {
+  constructor(data) {
+    super(data);
+    this.kind = 'jseval';
+  }
+  async start(pg) {
+    const jscode = this.jscode;
+    const f = Function('"use strict";return ('+jscode+')')();
+    await f(pg);
+  }
+}
+/** Cell for dynamic preview (render) from Prolog (TODO: experimental) */
+class DynpreviewCellData extends DefaultCellData {
+  constructor(data) {
+    super(data);
+    this.kind = 'dynpreview';
+  }
+  async start(pg) {
+    await this.setup_dynpreview(pg);
+  }
+  async setup_dynpreview(pg) { /* pre: pg.is_R */
+    let opts = this.dynpreview_opts;
+    let pgset = pg.pgset;
+    let render_pred = opts.render_pred;
+    // extend dependencies and init queries (before start)
+    if (opts.depends !== undefined) pg.cproc.push_depends(opts.depends);
+    if (opts.on_init !== undefined) pg.cproc.push_on_init(opts.on_init);
+    // assign an identifier in pgset // TODO: hardwired!
+    if (pgset.dynpreview === undefined) {
+      pgset.dynpreview = [];
+    }
+    const id = pgset.dynpreview.length;
+    pgset.dynpreview.push(pg);
+    // create a dummy console comint (this cell has no output)
+    pg.toplevel = new ConsoleComint(pg);
+    // start
+    await pg.cproc.ensure_started(pg.toplevel);
+    // 
+    window.dynpreview_visit = (id,state) => { // push state and render
+      const pg = pgset.dynpreview[id];
+      if (opts.state_hash === true) {
+        push_state_to_hash(state);
+        window.scrollTo(0,0);
+      }
+      (async() => {
+        await pg.cproc.muted_query_dumpout(render_pred+"("+id+",'"+state+"')"); // TODO: json state?
+      })();
+    };
+    window.dynpreview_render = (id,html) => {
+      const pg = pgset.dynpreview[id];
+      pg.show_preview(true);
+      pg.update_inner_layout();
+      const e = pg.preview_el;
+      e.innerHTML=html;
+    }
+    // 
+    const read_state_and_render = async() => {
+      const state = (opts.state_hash === true) ? read_state_from_hash() : '';
+      await pg.cproc.muted_query_dumpout(render_pred+"("+id+",'"+state+"')"); // TODO: json state?
+    };
+    await read_state_and_render();
+    if (opts.state_hash === true) addEventListener('hashchange', event => { read_state_and_render().then(() => {}); });
+  }
+}
 // TODO: hint vs focus vs code? unify
-cell_data_def.push({ // focus (code)
-  e: /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'code', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim() }),
-  c: DefaultCellData
-});
 cell_data_def.push({ // hint+solution
   e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'exercise', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
+  d: (m) => ({kind: 'exercise_runtests', ext: '.pl',
+              preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter exercises
   e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'exfilterex', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(),
-              opts: m[3].trim(), solution: m[4].trim(), postamble: m[5].trim()}),
+  d: (m) => ({kind: 'exercise_exfilter', ext: '.pl', opts: m[3].trim(),
+              preamble: m[1].trim(), focus: m[2].trim(), solution: m[4].trim(), postamble: m[5].trim()}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter
   e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'exfilter', ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), opts: m[3].trim(), postamble: m[4].trim()}),
+  d: (m) => ({kind: 'exfilter', ext: '.pl', opts: m[3].trim(),
+              preamble: m[1].trim(), focus: m[2].trim(), postamble: m[4].trim()}),
+  c: DefaultCellData
+});
+cell_data_def.push({ // focus (code)
+  e: /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'code', ext: '.pl',
+              preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim() }),
   c: DefaultCellData
 });
 cell_data_def.push({ // miniplayground regexp
@@ -2911,13 +2927,13 @@ cell_data_def.push({ // miniplayground regexp
 });
 cell_data_def.push({ // jseval regexp
   e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'jseval', jscode: m[2].trim()}),
-  c: DefaultCellData
+  d: (m) => ({jscode: m[2].trim()}),
+  c: JSEvalCellData
 });
 cell_data_def.push({ // dynpreview regexp
   e: /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
-  d: (m) => ({kind: 'dynpreview', opts: m[2].trim()}),
-  c: DefaultCellData
+  d: (m) => ({dynpreview_opts: JSON.parse(m[2].trim())}),
+  c: DynpreviewCellData
 });
 cell_data_def.push({ // query regexp
   // e: /(.*)^%![\s]*\\begin{query}[\s]*\?-[\s]*(.*)^%![\s]*\\end{query}[\s]*(.*)/sm,
@@ -2946,6 +2962,7 @@ function scan_runnable(text) {
 // TODO: integrate or move closer to lpdoc.js?
 
 function setup_mathjax() {
+  if (window.MathJax !== undefined) return;
   window.MathJax = {
     tex: {
       inlineMath: [['$', '$']],
@@ -2979,6 +2996,8 @@ function setup_mathjax() {
     document.head.appendChild(script);
   })();
 }
+// TODO: turn into a proper module
+globalThis.setup_mathjax = setup_mathjax; // re-initialize
 
 // ===========================================================================
 // * UI - cover window
