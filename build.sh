@@ -161,6 +161,7 @@ build_website() {
 }
 
 build_extra_bundle() {
+    check_bundle "$1"
     ciao build --bin "$1"
     ciao install --grade=wasm "$1"
     # TODO: better way? this installs html files into the playground/ directory
@@ -181,22 +182,24 @@ build_extra_bundles() {
 # ---------------------------------------------------------------------------
 
 case $1 in
-    ciaowasm) build_ciaowasm ;;
-    ciao_playground) build_ciao_playground ;;
-    website) shift; build_website "$@" ;;
-    extra_bundle) shift; build_extra_bundle "$@" ;;
-    extra_bundles) build_extra_bundles ;;
+    "-h"|"--help") 
+        cat <<EOF
+See build.sh for options.
+EOF
+        ;;
+    # (shortcuts)
     '') 
         build_ciaowasm
         build_ciao_playground
         build_bundles
         build_extra_bundles
         ;;
-    *) 
-        cat <<EOF
-See build.sh for options.
-EOF
-        ;;
+    extra_bundles) build_extra_bundles ;;
+    # (special build rules)
+    ciaowasm) shift; build_ciaowasm "$@" ;;
+    ciao_playground) shift; build_ciao_playground "$@" ;;
+    website) shift; build_website "$@" ;;
+    *) build_extra_bundle "$@" ;;
 esac
 
 
