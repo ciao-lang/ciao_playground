@@ -22,7 +22,6 @@ indices := lib|regtype|concept|author|global.
 
 allow_markdown := yes.
 syntax_highlight := yes.
-allow_runnable := yes.
 
 % (extensions)
 load_doc_module := exfilter(exfilter_lpdoc).
