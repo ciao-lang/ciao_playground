@@ -63,7 +63,7 @@ const playgroundCfg_defaults = {
   auto_action: null, // This set later depending on whether .md, .pl, etc.
   // Do auto-* actions on the fly (as document changes)
   on_the_fly: false,
-  // Keep worker alive (only when window.lpdocPG=='runnable' at this moment)
+  // Keep worker alive (only when window.lpdocCfg?.mode=='runnable' at this moment)
   runnable_keep_alive: true
 };
 
@@ -130,13 +130,12 @@ import { setup_lptp_buttons } from './pg_lptp.js';
 
 /* --------------------------------------------------------------------------- */
 
-// lpdocPG:
+// window.lpdocCfg.mode (usually set from lpdoc):
 //   'raw': do not setup pgset (custom setups)
 //   'runnable': setup runnable code blocks in a LPdoc document
 //   'playground': setup a playground
-if (window.lpdocPG === 'undefined') {
-  console.error('loading ciao_playground.js without lpdocPG');
-  window.lpdocPG = 'raw';
+if (window.lpdocCfg?.mode === undefined) {
+  throw('ERROR: loading ciao_playground.js without window.lpdocCfg');
 }
 
 // ===========================================================================
@@ -1619,7 +1618,7 @@ class PGMenu {
     base_el.appendChild(menu_el);
   }
 
-  /** Editor menu (lpdocPG === 'runnable') */
+  /** Editor menu (window.lpdocCfg?.mode === 'runnable') */
   #setup_menu_R(pg, base_el) {
     const menu_el = elem_cn('div', 'lpdoc-runnable-buttons');
     this.status_el = null; // TODO: set status_el to null before
@@ -3136,13 +3135,13 @@ function setup_print_events(pg) {
 // ===========================================================================
 // * Startup code
 
-if (window.lpdocPG === 'runnable') setup_mathjax();
-if (window.lpdocPG === 'playground') show_cover();
+if (window.lpdocCfg?.mode === 'runnable') setup_mathjax();
+if (window.lpdocCfg?.mode === 'playground') show_cover();
 
 var globalPlaygroundCfg;
 
 window.onload = function () {
-  if (window.lpdocPG === 'playground') hide_cover();
+  if (window.lpdocCfg?.mode === 'playground') hide_cover();
 
   globalPlaygroundCfg = (typeof window.playgroundCfg !== 'undefined') ? window.playgroundCfg : {};
 
@@ -3150,13 +3149,13 @@ window.onload = function () {
   // Editor theme is selected on creation. It will be updated if needed.
   update_theme_hook();
 
-  if (window.lpdocPG !== 'raw') {
+  if (window.lpdocCfg?.mode !== 'raw') {
     // (collection of playgrounds for this document)
     var pgset = new PGSet();
     pgset.attach_main_doc(main_doc);
     const base_el = document.body;
     (async() => {
-      if (window.lpdocPG === 'runnable') { // LPdoc with runnable code
+      if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
         await pgset.setup_runnable(base_el);
       } else { // Full playground
         document.body.classList.add("pg-full");
