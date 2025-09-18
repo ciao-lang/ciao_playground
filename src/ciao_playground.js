@@ -2626,7 +2626,7 @@ class PGSet {
   async setup_runnable(base_el) { // playground cells for an LPdoc document
     this.main_doc.runnables = [];
     let i = 0;
-    for (let node of [...base_el.getElementsByClassName("lpdoc-codeblock-runnable")]) {
+    for (let node of [...base_el.getElementsByClassName("lpdoc-codeblock-dynamic")]) {
       let txt = node.innerText;
       // TODO: we need to amend wrong double quotes generated from LPdoc code code blocks (fix in lpdoc!)
       txt = txt.replace(/\u201D/g, "''"); // &rdquo;
