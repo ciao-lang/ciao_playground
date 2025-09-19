@@ -2615,26 +2615,26 @@ class PGSet {
   async setup(base_el, cell_data) { // standalone playground
     this.base_el = base_el;
     let i = 0;
-    this.main_doc.runnables = [];
+    this.main_doc.dyncells = [];
     //
     this.cells[i] = new PGCell(this.cproc);
-    this.main_doc.runnables[i] = cell_data;
+    this.main_doc.dyncells[i] = cell_data;
     await this.cells[i].setup(base_el, cell_data, this);
   }
 
   async setup_runnable(base_el) { // playground cells for an LPdoc document
-    this.main_doc.runnables = [];
+    this.main_doc.dyncells = [];
     let i = 0;
     for (let node of [...base_el.getElementsByClassName("lpdoc-codeblock-dynamic")]) {
       let txt = node.innerText;
       // TODO: we need to amend wrong double quotes generated from LPdoc code code blocks (fix in lpdoc!)
       txt = txt.replace(/\u201D/g, "''"); // &rdquo;
       //
-      const cell_data = scan_runnable(txt);
+      const cell_data = scan_dyncell(node.dataset.lang, node.dataset.attr, txt);
       cell_data.modname = "code_"+i;
       const el = document.createElement('div');
       node.replaceWith(el);
-      this.main_doc.runnables[i] = cell_data;
+      this.main_doc.dyncells[i] = cell_data;
       this.cells[i] = new PGCell(this.cproc);
       await this.cells[i].setup(el, cell_data, this);
       i += 1;
@@ -2830,6 +2830,7 @@ class FullCellData extends DefaultCellData {
     this.kind = 'full';
   }
 }
+// TODO: by default code is the body of a async with a 'pg' argument; make it more flexible?
 class JSEvalCellData extends DefaultCellData {
   constructor(data) {
     super(data);
@@ -2837,7 +2838,8 @@ class JSEvalCellData extends DefaultCellData {
   }
   async start(pg) {
     const jscode = this.jscode;
-    const f = Function('"use strict";return ('+jscode+')')();
+    // TODO: create in constructor instead?
+    const f = Function('"use strict";return (async(pg) => {'+jscode+'})')();
     await f(pg);
   }
 }
@@ -2895,6 +2897,19 @@ class DynpreviewCellData extends DefaultCellData {
   }
 }
 // TODO: hint vs focus vs code? unify
+cell_data_def.push({ // "js {exec}" blocks
+  // e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
+  // d: (m) => ({jscode: m[2].trim()}),
+  lang: "js",
+  attr: "exec",
+  d: (text) => ({jscode: text}),
+  c: JSEvalCellData
+});
+cell_data_def.push({ // dynpreview regexp
+  e: /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
+  d: (m) => ({dynpreview_opts: JSON.parse(m[2].trim())}),
+  c: DynpreviewCellData
+});
 cell_data_def.push({ // hint+solution
   e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
   d: (m) => ({kind: 'exercise_runtests', ext: '.pl',
@@ -2924,16 +2939,6 @@ cell_data_def.push({ // miniplayground regexp
   d: (m) => ({is_mini: true, ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim()}),
   c: FullCellData
 });
-cell_data_def.push({ // jseval regexp
-  e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
-  d: (m) => ({jscode: m[2].trim()}),
-  c: JSEvalCellData
-});
-cell_data_def.push({ // dynpreview regexp
-  e: /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
-  d: (m) => ({dynpreview_opts: JSON.parse(m[2].trim())}),
-  c: DynpreviewCellData
-});
 cell_data_def.push({ // query regexp
   // e: /(.*)^%![\s]*\\begin{query}[\s]*\?-[\s]*(.*)^%![\s]*\\end{query}[\s]*(.*)/sm,
   // d: (m) => ({preamble: m[1].trim(), query: m[2].trim(), postamble: m[3].trim()})
@@ -2942,13 +2947,23 @@ cell_data_def.push({ // query regexp
   c: DefaultCellData
 });
 
-function scan_runnable(text) {
+function scan_dyncell(lang, attr, text) {
   // TODO: ugly regexp based solution, syntax is fixed
   for (let i = 0; i < cell_data_def.length; i++) {
     const s = cell_data_def[i];
-    let match = s.e.exec(text);
-    if (match !== null) {
-      return new s.c(s.d(match));
+    if (s.lang !== undefined && s.lang !== lang) { // TODO: allow regexp?
+      continue; /* language required but not matched, continue */
+    }
+    if (s.attr !== undefined && s.attr !== attr) { // TODO: allow regexp?
+      continue; /* attribute required but not matched, continue */
+    }
+    if (s.e !== undefined) { /* try to match */
+      let match = s.e.exec(text);
+      if (match !== null) {
+        return new s.c(s.d(match));
+      }
+    } else { /* no match needed, pass all text */
+      return new s.c(s.d(text));
     }
   }
   // Assume all is the 'focus'
