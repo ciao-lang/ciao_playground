@@ -800,6 +800,9 @@ class PGCell {
     if (this.is_R) return; /* (do nothing) */
     this.cell_data.ext = ( this.cell_data.is_doc() ? '.pl' : '.md' ); 
     this.menu.update_buttons(this);
+    // (force pers_save to remember ext_mode)
+    this.pers_save();
+    this.#cancel_autosave();
   }
 
   /** Toggle on-the-fly mode (and button label) */
