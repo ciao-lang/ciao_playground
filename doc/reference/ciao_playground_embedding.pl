@@ -118,7 +118,7 @@ the following notebook:
 @begin{verbatim}
 \\title A member look-alike
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_).
 
 is_in_list(X,[X|_]).
@@ -127,7 +127,7 @@ is_in_list(X,[_|T]) :-
 ```
 Load (press **?**) and try for example:
 
-```prolog_runnable
+```ciao {runnable}
 ?- is_in_list(X,[1,2,3]).
 ```
 @end{verbatim}

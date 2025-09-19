@@ -314,7 +314,7 @@ const lang = {
 
 // add new custom language (ciao prolog)
 // (add aliases for markdown highlight)
-for (let i of ['ciao-prolog', 'ciao', 'ciao_runnable']) {
+for (let i of ['ciao-prolog', 'ciao', 'ciao_runnable', 'prolog']) { // TODO: deprecate 'ciao_runnable'
   monaco.languages.register({ id: i });
   monaco.languages.setLanguageConfiguration(i, conf);
   monaco.languages.setMonarchTokensProvider(i, lang);

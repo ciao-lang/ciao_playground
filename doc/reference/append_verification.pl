@@ -10,7 +10,7 @@
  
 Let us analyze this implementation of the @pred{app/3} predicate:
 
-```ciao_runnable
+```ciao {runnable}
 %! \\begin{code}
 :- module(_, [app/3], [assertions]).
 
@@ -67,7 +67,7 @@ Run the analysis again (clicking @key{?} button) to see the result.
 
 @begin{cartouche}
 @bf{Exercise. }@em{What assertion would we need to add?}
-```ciao_runnable
+```ciao {runnable}
 %! \\begin{code}
 :- module(_, [app/3], [assertions]).
 
@@ -98,7 +98,7 @@ app([X|Xs], Ys, [X|Zs]) :-
 The following program naively implements a predicate that duplicates the first
 element of a list. 
 
-```ciao_runnable
+```ciao {runnable}
 %! \\begin{code}
 :- module(_, [dup_first/2], []).
 

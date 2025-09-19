@@ -34,7 +34,7 @@ You can use:
 
 Most importantly, you can include **runnable examples**:
 
-\`\`\`ciao_runnable
+\`\`\`ciao {runnable}
 :- module(_,_).
 
 app([],X,X).
@@ -45,11 +45,11 @@ app([X|L1],L2,[X|L3]) :-
 You can edit the example code and click on the \`?\` sign
 to load it. Then you can then **query** the examples:
 
-\`\`\`ciao_runnable
+\`\`\`ciao {runnable}
   ?- app([1,2],[3,4],L).
 \`\`\`
 
-\`\`\`ciao_runnable
+\`\`\`ciao {runnable}
   ?- app(A,B,[1,2,3,4]).
 \`\`\`
 
