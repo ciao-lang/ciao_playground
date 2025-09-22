@@ -1701,7 +1701,7 @@ class PGMenu {
                     n:'Open local file',
                     a:(async(pg) => { return await pg.upload_file(); })
                   });
-    new_list.push({ k:'open',
+    new_list.push({ k:'open_url',
                     n:'Open from URL',
                     a:(async(pg) => {
                       let u = window.prompt("Select the URL (only https://github.com/... supported)");
