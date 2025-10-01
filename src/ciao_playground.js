@@ -141,15 +141,11 @@ if (window.lpdocCfg?.mode === undefined) {
 // ===========================================================================
 // * Dynamically load dependencies
 
-// TODO: turn ciao_menu.js into a module; do not import dynamically
-(function() {
-  //importCSS('/playground/css/ciao_playground.css'); // (better from main html)
-  // Ciao menu html library // TODO: modularize (this requires changes in ciao_vsc)
-  importScript(res_URL('/playground/js/ciao_menu.js'));
-})();
+// Ciao menu html library
+import { Menu } from '@core/library/menu/etc/ciao_menu.js';
 
 // Ciao engine and interface (ciaowasm)
-import { QueryState, ToplevelProc } from '../../ciaowasm/src/ciao-prolog.js';
+import { QueryState, ToplevelProc } from '@ciaowasm/src/ciao-prolog.js';
 
 globalThis.ToplevelProc = ToplevelProc; // TODO: required by multi.html; remove once we turn this into a module!
 

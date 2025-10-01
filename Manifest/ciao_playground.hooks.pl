@@ -47,6 +47,8 @@ m_bundle_foreign_dep(ciao_playground, npm, 'y-monaco', 'Y.Text bindings for Mona
 % (optional extension)
 m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org').
 
+bundle_alias(Bundle) := ~atom_concat('--alias:@', ~atom_concat(Bundle, ~atom_concat('=', ~bundle_path(Bundle, '.')))).
+
 :- if(defined(use_codemirror)).
 editor_alias := '--alias:EDITOR=./cm/editor_cm.js'. % codemirror6 version
 :- else. % monaco
@@ -76,6 +78,8 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 build_ciao_playground_js :-
     build_js(ciao_playground, 'src/ciao_playground.js', [
         '--external:fs/promises', % for ciao-ll.js
+        ~bundle_alias(core),
+        ~bundle_alias(ciaowasm),
         ~editor_alias,
         ~collab_alias]).
 
@@ -126,7 +130,6 @@ site_copy_files :-
     site_glob_cp(ciao_playground, 'src/css', '*.css', '/playground/css'),
     site_glob_cp(ciao_playground, 'src/images', '*.png', '/playground/images'),
     site_glob_cp(ciao_playground, 'src/images', '*.svg', '/playground/images'),
-    site_glob_cp(core, 'library/menu/etc', '*.js', '/playground/js'), % (for ciao_menu.js)
     site_glob_cp(core, 'library/menu/etc', '*.css', '/playground/css'), % (for ciao_menu.css)
     % (part of the manual)
     site_glob_cp(ciao_playground, 'examples', '*.tex', '/playground/examples'),
