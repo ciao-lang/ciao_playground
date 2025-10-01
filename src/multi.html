@@ -64,7 +64,7 @@
       var pg_wrapper_el = elem_cn('div', 'pg-wrapper');
       var pg_el = elem_cn('div', 'pg');
       pg_wrapper_el.appendChild(pg_el);
-      const cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS); 
+      const cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined); 
       var pg = new PGCell(cproc);
       pg.pgCfg.with_header = false;
       pg.pgCfg.has_share_button = false;
