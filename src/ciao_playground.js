@@ -141,14 +141,17 @@ if (window.lpdocCfg?.mode === undefined) {
 // ===========================================================================
 // * Dynamically load dependencies
 
-// TODO: not very fast but robust enough; better ways?
+// TODO: turn ciao_menu.js into a module; do not import dynamically
 (function() {
   //importCSS('/playground/css/ciao_playground.css'); // (better from main html)
   // Ciao menu html library // TODO: modularize (this requires changes in ciao_vsc)
   importScript(res_URL('/playground/js/ciao_menu.js'));
-  // Ciao engine and interface (ciaowasm)
-  importScript(res_URL('/js/ciao-prolog.js'));
 })();
+
+// Ciao engine and interface (ciaowasm)
+import { QueryState, ToplevelProc } from '../../ciaowasm/src/ciao-prolog.js';
+
+globalThis.ToplevelProc = ToplevelProc; // TODO: required by multi.html; remove once we turn this into a module!
 
 // ---------------------------------------------------------------------------
 // * Editor component
@@ -503,7 +506,7 @@ class PGCell {
         }
       }
     }
-    if (toplevelCfg.statistics) console.log(str);
+    if (globalThis.toplevelCfg.statistics) console.log(str);
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1036,9 +1039,9 @@ async function load_code(pg) {
       pg.update_inner_layout();
     }
     const mod = pg.curr_mod_path();
-    if (toplevelCfg.statistics) console.log(`{loading '${mod}'}`);
-    if (toplevelCfg.custom_load_query !== undefined) {
-      q = toplevelCfg.custom_load_query(mod);
+    if (globalThis.toplevelCfg.statistics) console.log(`{loading '${mod}'}`);
+    if (globalThis.toplevelCfg.custom_load_query !== undefined) {
+      q = globalThis.toplevelCfg.custom_load_query(mod);
     } else {
       q = "use_module('" + mod + "')";
     }
@@ -2605,7 +2608,7 @@ function pers_remove_code(pgCfg) {
 class PGSet {
   constructor() {
     this.cells = [];
-    this.cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS); // (shared)
+    this.cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined); // (shared)
   }
 
   attach_main_doc(main_doc) {

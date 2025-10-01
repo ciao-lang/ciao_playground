@@ -9,10 +9,12 @@
 '$builder_hook'(custom_run(fetch_externals, [])) :- !,
     third_party_custom_install(ciao_playground).
 
-m_bundle_foreign_dep(ciao_playground, cmd, 'node', 'Node (http://nodejs.org)').
-m_bundle_foreign_dep(ciao_playground, cmd, 'npm', 'NPM (http://www.npmjs.com)').
-% (bundler)
-m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.github.io/)').
+% (already dependencies of ciaowasm)
+% m_bundle_foreign_dep(ciao_playground, cmd, 'node', 'Node (http://nodejs.org)').
+% m_bundle_foreign_dep(ciao_playground, cmd, 'npm', 'NPM (http://www.npmjs.com)').
+% % (bundler)
+% m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.github.io/)').
+
 % (split.js for resizable splits)
 m_bundle_foreign_dep(ciao_playground, npm, 'split.js', 'Split.js https://split.js.org/').
 % (editor component)
@@ -63,32 +65,26 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 % ---------------------------------------------------------------------------
 % Call esbuild
 
-% TODO: move to builder?
+:- use_module(ciaobld(grade_wasm), [build_js/3]). % TODO: avoid direct use!
 
-:- use_module(ciaobld(third_party_custom), [third_party_custom_path/2]).
-:- use_module(library(bundle/bundle_paths), [bundle_path/3, bundle_path/4]).
-:- use_module(library(process)).
-:- use_module(library(pathnames)).
+% TODO: move to builder?
 
 '$builder_hook'(prepare_build_bin) :-
     generate_grammar,
-    %
-    NodePath = ~third_party_custom_path(node_modules),
-    ESBuild = ~path_concat(NodePath, '.bin/esbuild'),
-    SrcDir = ~bundle_path(ciao_playground, 'src'),
-    JSDir = ~bundle_path(ciao_playground, builddir, 'js'),
-    process_call(ESBuild, ['ciao_playground.js',
-                           '--minify', % Enable for minification % TODO: disable for debugging
-                           '--sourcemap', % For debugging
-                           % '--loader:.ttf=dataurl', % For monaco fonts
-                           '--bundle', '--format=esm',
-                           ~editor_alias,
-                           ~collab_alias,
-                           % '--analyze', % TODO: Enable for debugging dependencies (e.g., for duplicates)
-                           ~atom_concat('--outdir=', JSDir)],
-                 [cwd(SrcDir),
-                  env(['NODE_PATH'=NodePath])
-                 ]).
+    build_ciao_playground_js.
+
+build_ciao_playground_js :-
+    build_js(ciao_playground, 'src/ciao_playground.js', [
+        '--external:fs/promises', % for ciao-ll.js
+        ~editor_alias,
+        ~collab_alias]).
+
+% ---------------------------------------------------------------------------
+
+:- use_module(ciaobld(third_party_custom), [third_party_custom_path/2]).
+:- use_module(library(process)).
+:- use_module(library(pathnames)).
+:- use_module(library(bundle/bundle_paths), [bundle_path/3]).
 
 :- if(defined(use_codemirror)).
 % Generate lezer (codemirror) grammar for syntax highlight, etc.
