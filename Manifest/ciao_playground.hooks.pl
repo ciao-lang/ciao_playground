@@ -52,13 +52,13 @@ bundle_alias(Bundle) := ~atom_concat('--alias:@', ~atom_concat(Bundle, ~atom_con
 :- if(defined(use_codemirror)).
 editor_alias := '--alias:EDITOR=./cm/editor_cm.js'. % codemirror6 version
 :- else. % monaco
-editor_alias := '--alias:EDITOR=./editor.js'. % monaco version
+editor_alias := '--alias:EDITOR=./mo/editor_mo.js'. % monaco version
 :- endif.
 :- if(defined(use_yjs)).
 :- if(defined(use_codemirror)).
 collab_alias := '--alias:COLLAB=./cm/collab_cm.js'. % codemirror6 version
 :- else. % monaco
-collab_alias := '--alias:COLLAB=./collab.js'. % monaco version
+collab_alias := '--alias:COLLAB=./mo/collab_mo.js'. % monaco version
 :- endif.
 :- else. % no collab
 collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
@@ -126,7 +126,8 @@ site_copy_files :-
     site_glob_cp(ciao_playground, builddir, 'js', 'ciao_playground.js.map', '/playground/js'),
     % (copy rest of sources)
     site_glob_cp(ciao_playground, 'src', '*.html', '/playground'),
-    site_glob_cp(ciao_playground, 'src/syntax', '*.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
+    site_glob_cp(ciao_playground, 'src/mo', 'ciao-language.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
+    site_glob_cp(ciao_playground, 'src/mo', 'ciao-toplevel-language.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
     site_glob_cp(ciao_playground, 'src/css', '*.css', '/playground/css'),
     site_glob_cp(ciao_playground, 'src/images', '*.png', '/playground/images'),
     site_glob_cp(ciao_playground, 'src/images', '*.svg', '/playground/images'),

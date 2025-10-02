@@ -7,7 +7,7 @@
 // TODO: See https://github.com/yjs/yjs-demos/blob/main/monaco/monaco.js
 
 import { MonacoBinding } from 'y-monaco'; // TODO: +2MB due to monaco-editor deps!
-import { request_collab } from "./collab_common.js";
+import { request_collab } from "../collab_common.js";
 
 // TODO: add buttons to provider.disconnect() and provider.connect() ?
 
