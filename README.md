@@ -19,8 +19,9 @@ client layer.
 Steps to build this bundle and prepare a working playground in your
 `build/site` area:
 
- - Install the `ciaowasm` bundle (see `ciaowasm/README.md`)
- - Execute the `build.sh` script (see its documentation for options)
+ - Fetch the `ciaowasm` bundle (see `ciaowasm/README.md`)
+ - Execute the `build.sh --all` script to build and install 
+   this and all related bundles (use `help` option for help)
 
 The script above performs several steps:
 
