@@ -17,13 +17,14 @@ client layer.
 ## Build instructions
 
 Steps to build this bundle and prepare a working playground in your
-`build/site` area:
+`build/site` are:
 
- - Fetch the `ciaowasm` bundle (see `ciaowasm/README.md`)
- - Execute the `build.sh --all` script to build and install 
-   this and all related bundles (use `help` option for help)
+ - Fetch the `ciaowasm` bundle (see `ciaowasm/README.md` for
+   requirements)
 
-The script above performs several steps:
+ - Execute `ciao wasm:install --all` (use `ciao wasm:help` option for help).
+
+The installation **automatically** performs the following steps:
 
  - Install external dependencies (using `ciao custom_run
    ciao_playground fetch_externals` (which use
