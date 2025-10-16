@@ -69,8 +69,10 @@
       pg.pgCfg.with_header = false;
       pg.pgCfg.has_share_button = false;
       (async() => {
+        // TODO: use pgset instead?
         let cell_data = new FullCellData({focus:'', ext:'.pl', origin:'runnable'});
-        await pg.setup(pg_el, cell_data, null); // TODO: use pgset?
+        pg.setup(pg_el, cell_data, null);
+        await pg.start();
       })();
       //
       var winbox = new WinBox("Ciao Prolog playground", {

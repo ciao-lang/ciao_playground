@@ -181,6 +181,11 @@ class PGCell {
     this.vis = new Vis(); // visibility state
   }
 
+  /** Start cell (if needed) */
+  async start() {
+    await this.cell_data.start(this);
+  }
+
   /** Executed by ToplevelProc on (re)start */
   // TODO: one cproc may have several pg attached! (just read/write to the top one)
   async on_cproc_start() {
@@ -290,8 +295,6 @@ class PGCell {
     this.#setup_preview();
     // Setup window layout
     this.#setup_layout(base_el);
-    // Start cell (if needed)
-    await this.cell_data.start(this);
     // Show splash screen based on code origin annotation
     // TODO: show splash with '?' button, add link to help there
     if (this.cell_data.needs_splash()) {
@@ -1300,7 +1303,8 @@ async function show_lpdoc_html(pg, d) {
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
   let preview_pgset = new PGSet(); // TODO: reuse!?
   preview_pgset.attach_main_doc(preview_doc);
-  await preview_pgset.setup_runnable(preview);
+  preview_pgset.setup_runnable(preview);
+  await preview_pgset.start();
   if (preview_pgset.cproc.state === QueryState.READY) { // TODO: schedule run?
     await preview_pgset.reset_all_code();
   }
@@ -2614,17 +2618,17 @@ class PGSet {
     main_doc.has_focus_hook = () => { return this.has_focus(); };
   }  
 
-  async setup(base_el, cell_data) { // standalone playground
+  setup(base_el, cell_data) { // standalone playground
     this.base_el = base_el;
     let i = 0;
     this.main_doc.dyncells = [];
     //
     this.cells[i] = new PGCell(this.cproc);
     this.main_doc.dyncells[i] = cell_data;
-    await this.cells[i].setup(base_el, cell_data, this);
+    this.cells[i].setup(base_el, cell_data, this);
   }
 
-  async setup_runnable(base_el) { // playground cells for an LPdoc document
+  setup_runnable(base_el) { // playground cells for an LPdoc document
     this.main_doc.dyncells = [];
     let i = 0;
     for (let node of [...base_el.getElementsByClassName("lpdoc-codeblock-dynamic")]) {
@@ -2638,8 +2642,15 @@ class PGSet {
       node.replaceWith(el);
       this.main_doc.dyncells[i] = cell_data;
       this.cells[i] = new PGCell(this.cproc);
-      await this.cells[i].setup(el, cell_data, this);
+      this.cells[i].setup(el, cell_data, this);
       i += 1;
+    }
+  }
+
+  // Start all cells // TODO: dependencies? parallel? lazy?
+  async start() {
+    for (const x of this.cells) {
+      await x.start();
     }
   }
 
@@ -3173,7 +3184,8 @@ window.onload = function () {
     const base_el = document.body;
     (async() => {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
-        await pgset.setup_runnable(base_el);
+        pgset.setup_runnable(base_el);
+        await pgset.start();
       } else { // Full playground
         document.body.classList.add("pg-full");
         window.addEventListener("hashchange", async () => {
@@ -3182,7 +3194,8 @@ window.onload = function () {
           await pgset.cells[0].set_code_and_process({str:cell_data.focus, ext:cell_data.ext}); 
         });
         let cell_data = await initial_cell_data();
-        await pgset.setup(base_el, cell_data);
+        pgset.setup(base_el, cell_data);
+        await pgset.start();
         setup_print_events(pgset.cells[0]); // (after setup so that cells[0] is set)
       }
       main_doc.update_dimensions();
