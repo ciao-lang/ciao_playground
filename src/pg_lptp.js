@@ -7,6 +7,8 @@
  * @author The Ciao Development Team
  */
 
+import { file_ext_def } from './file_exts.js';
+
 function get_line_indentation(line) {
   const match = line.match(/^(\s*)/);
   return match ? match[1] : "";
@@ -231,4 +233,29 @@ export function setup_lptp_buttons(menu, pg, menu_el) {
                                        lptp_list);
   lptp_button.btn_el.classList.add('menu-button');
   lptp_button.btn_el.style.height = '100%';
+
+  menu.update_hooks.push({ el: lptp_button.btn_el, hook: (el) => {
+    el.style.display = ( file_ext_def[pg.cell_data.ext].desc == 'code' ? 'block' : 'none' );
+  } });
+}
+
+/** ALD lptp cell */
+export async function run_lptp_cell(pg) {
+  const mod = pg.curr_mod_path();
+  const modbase = pg.curr_mod_base();
+
+  const q = "check_proofs_in_module('" + mod + "')";
+  await pg.toplevel.do_query(q, {msg: 'Checking proofs'});
+
+  const output = pg.toplevel.editor.get_value()
+
+  const kind = 'toplevel';
+  await pg.show_text_highlight(output, kind);
+  pg.set_auto_action('lptp');
+
+  if (output.includes('ERROR') || output.includes('WARNING')) {
+    pg.set_code_status('failed');
+  } else {
+    pg.set_code_status('checked');
+  }
 }

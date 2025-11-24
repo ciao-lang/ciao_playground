@@ -126,7 +126,7 @@ function splash_default_ext(pgCfg) {
 // ---------------------------------------------------------------------------
 // * LPTP extension
 
-import { setup_lptp_buttons } from './pg_lptp.js';
+import { setup_lptp_buttons,  run_lptp_cell } from './pg_lptp.js';
 
 /* --------------------------------------------------------------------------- */
 
@@ -862,6 +862,26 @@ class PGCell {
     let code = this.complete_code(true);
     window.open(playground_URL(code, '.pl')); // open playground in new tab
   }
+
+  async show_text_highlight(d, kind) {
+    this.show_preview('tall'); // use tall preview
+    var preview = this.preview_el; 
+    preview.replaceChildren();
+    preview.style.overflowX = 'hidden';
+    preview.style.overflowY = 'hidden';
+    var el = elem_cn('pre', 'lpdoc-codeblock');
+    el.style.height = '100%';
+    el.style.marginTop = '5px';
+    el.style.border = null;
+    el.style.borderRadius = null;
+    el.style.overflowX = null;
+    el.style.overflow = 'hidden'; // TODO: better way?
+    preview.appendChild(el);
+    var previewEd = create_pg_editor(el, d, kind, {autoresize: true}); // TODO: the reference to this editor is lost
+    previewEd.set_read_only(true);
+    previewEd.set_line_numbers(false);
+    this.update_inner_layout();
+  }
 }
 
 function get_file_extension(filename) { // '' if there is no extension
@@ -1068,7 +1088,7 @@ async function run_exfilter(pg) {
   var str = await pg.cproc.w.readFile(modbase+'.txt');
   if (str !== null) {
     str = str.trim(); // TODO: this should be done by exfilter
-    await show_text_highlight(pg, str, kind);
+    await pg.show_text_highlight(str, kind);
   } 
   pg.set_auto_action('exfilter');
 }
@@ -1090,7 +1110,7 @@ async function run_exfilter_exercise(pg) {
   if (str !== null) {
     str = str.trim(); // TODO: this should be done by exfilter
     let msgs = parse_error_msg("{Reading\n"+str+"\n}"); // note: surround by {Reading ... } so that the parser understands it
-    await show_text_highlight(pg, str, kind);
+    await pg.show_text_highlight(str, kind);
     if (str == "Correct"){
       pg.set_code_status('checked');
       var preview = pg.preview_el; 
@@ -1367,26 +1387,6 @@ async function show_text_preview(pg, d, kind) {
   pg.update_inner_layout();
 }
 
-/** Show highlighted text in a read-only editor view (for lpdoc-runnable) */
-async function show_text_highlight(pg, d, kind) {
-  pg.show_preview('tall'); // use tall preview
-  var preview = pg.preview_el; 
-  preview.replaceChildren();
-  preview.style.overflowX = 'hidden';
-  preview.style.overflowY = 'hidden';
-  var el = elem_cn('pre', 'lpdoc-codeblock');
-  el.style.height = '100%';
-  el.style.marginTop = '5px';
-  el.style.border = null;
-  el.style.borderRadius = null;
-  el.style.overflowX = null;
-  el.style.overflow = 'hidden'; // TODO: better way?
-  preview.appendChild(el);
-  var previewEd = create_pg_editor(el, d, kind, {autoresize: true}); // TODO: the reference to this editor is lost
-  previewEd.set_read_only(true);
-  previewEd.set_line_numbers(false);
-  pg.update_inner_layout();
-}
 
 function setup_advanced_buttons(menu, pg, menu_el) {
   const adv_list = [];
@@ -2720,7 +2720,7 @@ class DefaultCellData {
   }
   /** Help footer */
   setup_help_footer(pg, base_el) {
-    if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter') {
+    if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter' || this.kind == 'exercise_lptp') {
       const el = btn('lpdoc-runnable-help', "Copy the solution", "&#9733; Show solution", () => {
         let sol = this.solution;
         (async() => {
@@ -2748,6 +2748,7 @@ class DefaultCellData {
     case 'exfilter': break;
     case 'exercise_runtests': break;
     case 'exercise_exfilter': break;
+    case 'exercise_lptp': break;
     case 'full': break;
     default: return false; /* no editable code */
     }
@@ -2762,6 +2763,8 @@ class DefaultCellData {
       return {label:"Submit answer", action:run_exfilter_exercise};
     } else if (this.kind == 'exercise_runtests') { // menu for running tests
       return {label:"Run tests", action:run_tests};
+    } else if (this.kind == 'exercise_lptp') { // menu for running tests
+      return {label:"Check proofs", action: run_lptp_cell };
     }
     return null;
   }
@@ -2792,7 +2795,7 @@ class DefaultCellData {
       case 'checked': txt = '&#10004;'; break;
       default: txt = '?';
       }
-    } else if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter') {
+    } else if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter' || this.kind == 'exercise_lptp') {
       switch(st) {
       case 'failed': txt = '&#128576; &#10008;'; break;
       case 'checked': txt = '&#128571; &#10004;'; break;
@@ -2923,10 +2926,19 @@ cell_data_def.push({ // dynpreview regexp
   d: (m) => ({dynpreview_opts: JSON.parse(m[2].trim())}),
   c: DynpreviewCellData
 });
+
+cell_data_def.push({ //lptp exercises
+  // This regex detects looks for a module declaration importing the package ciao_lptp and for the hint-soution structure similar to exfilter_exercise
+  e: /(.*?ciao_lptp\s*\(\s*ciao_lptp\s*\)[^)]*?\]\s*\)\..*?)^%![\s]*\\begin{hint}(.*?)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*?)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  d: (m) => ({kind: 'exercise_lptp', ext: '.pl',
+	     preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4] ? m[4].trim() : ''}),
+  c: DefaultCellData
+});
+
 cell_data_def.push({ // hint+solution
   e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
   d: (m) => ({kind: 'exercise_runtests', ext: '.pl',
-              preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
+      preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter exercises

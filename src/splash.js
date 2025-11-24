@@ -12,11 +12,11 @@ app([X|L1],L2,[X|L3]) :-
 % ?- app([1,2],[3,4],L).
 % ?- app(A,B,[1,2,3,4]).
 %
-% - Click on the magnifier button to run the debugger.
+% - Click on the ladybug button to run the debugger.
 % - Load some examples.
 % - Click on the book icon to generate documentation.
 
-% - Choose 'New document' to start a new
+% - Choose 'New->document' to start a new
 %   notebook (an 'active logic document')!
 `;
 export const splash_code_md = `\
