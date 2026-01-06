@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Execute the y-webrtc signaling server (required for collaborative edition)
-# This server is part of https://github.com/yjs/y-websocket
+# This server is part of https://github.com/yjs/y-webrtc (bin/server.js file)
 # ---------------------------------------------------------------------------
 
 # Physical directory where the script is located
