@@ -21,8 +21,14 @@
 \usepackage{listings}
 \usepackage{textcomp}
 % \usepackage{hyperref}
-\usepackage[unicode]{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\RequirePackage{hyperref}
 \usepackage{amssymb} % For triangle right
+\RequirePackage{expl3}
+\RequirePackage{xparse}
+\RequirePackage{fancyvrb}
+\IfFileExists{listingsutf8.sty}{\RequirePackage{listingsutf8}}{}
+\RequirePackage{url}
 
 \definecolor{background}    {rgb}{0.97,0.97, 1.0}
 \definecolor{shadecolor}    {rgb}{0.97,0.97, 1.0}
@@ -239,6 +245,156 @@
  
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% End Prolog code coloring and playground connection
+% Ciao Playground link generation (verbatim)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+\newcounter{ciaoplayground}
+\newcommand\ciaoplaysavename{}
+\newcommand\ciaoplaytmpfile{}
+\newcommand\ciaoplayext{.pl}
+\newcommand\setciaoplaygroundext[1]{\def\ciaoplayext{#1}}
+\newcommand\ciaoplaylstoptions{language=Prolog}
+\newcommand\setciaoplaygroundlstoptions[1]{\def\ciaoplaylstoptions{#1}}
+
+\ExplSyntaxOn
+\tl_new:N \g__ciaoplay_encoded_tl
+\tl_new:N \l__ciaoplay_url_tl
+\tl_new:N \g__ciaoplay_last_url_tl
+\str_new:N \l__ciaoplay_line_str
+\ior_new:N \l__ciaoplay_in_ior
+\iow_new:N \l__ciaoplay_out_iow
+
+\cs_new:Npn \__ciaoplay_hex_two:n #1
+  {
+    \int_compare:nNnTF {#1} < {16}
+      { 0\tl_upper_case:n { \int_to_hex:n {#1} } }
+      { \tl_upper_case:n { \int_to_hex:n {#1} } }
+  }
+
+\cs_new_protected:Npn \__ciaoplay_encode_string:n #1
+  {
+    \str_set:Nx \l__ciaoplay_line_str { \tl_to_str:n {#1} }
+    \str_map_inline:Nn \l__ciaoplay_line_str
+      {
+        \regex_match:nnTF { \A [A-Za-z0-9\-\._~\(\)] \Z } {##1}
+          { \tl_gput_right:Nn \g__ciaoplay_encoded_tl {##1} }
+          {
+            \tl_gput_right:Nx \g__ciaoplay_encoded_tl
+              { \c_percent_str \__ciaoplay_hex_two:n {`##1} }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__ciaoplay_build_url_from_saved:nn #1#2
+  {
+    \tl_gclear:N \g__ciaoplay_encoded_tl
+    \group_begin:
+      \cs_set_protected:cpn {FV@ProcessLine} ##1
+        {
+          \exp_args:Ne \__ciaoplay_encode_string:n { \detokenize{##1} }
+          \tl_gput_right:Nn \g__ciaoplay_encoded_tl {\c_percent_str 0A}
+        }
+      \exp_args:Nx \use:c {FV@SV@#1}
+    \group_end:
+
+    \tl_set:Nx \l__ciaoplay_url_tl
+      {
+        https://ciao-lang.org/playground/?code=
+        \tl_use:N \g__ciaoplay_encoded_tl
+        \c_ampersand_str ext=\tl_to_str:n {#2}
+      }
+    \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
+  }
+
+\cs_new_protected:Npn \__ciaoplay_build_url_from_file:nn #1#2
+  {
+    \tl_gclear:N \g__ciaoplay_encoded_tl
+    \ior_open:Nn \l__ciaoplay_in_ior {#1}
+    \ior_map_inline:Nn \l__ciaoplay_in_ior
+      {
+        \tl_set:Nx \l_tmpa_tl { \tl_to_str:n {##1} }
+        \regex_replace_once:nnN { \s+\Z } {} \l_tmpa_tl
+        \str_if_eq:eeF { \l_tmpa_tl } { \c_backslash_str par }
+          { \exp_args:NV \__ciaoplay_encode_string:n \l_tmpa_tl }
+        \tl_gput_right:Nn \g__ciaoplay_encoded_tl {\c_percent_str 0A}
+      }
+    \ior_close:N \l__ciaoplay_in_ior
+    \tl_set:Nx \l__ciaoplay_url_tl
+      {
+        https://ciao-lang.org/playground/?code=
+        \tl_use:N \g__ciaoplay_encoded_tl
+        \c_ampersand_str ext=\tl_to_str:n {#2}
+      }
+    \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
+  }
+
+\cs_new_protected:Npn \__ciaoplay_write_saved_to_file:nn #1#2
+  {
+    \iow_open:Nn \l__ciaoplay_out_iow {#2}
+    \group_begin:
+      \cs_set_protected:cpn {FV@ProcessLine} ##1
+        { \iow_now:Nx \l__ciaoplay_out_iow { \tl_to_str:n {##1} } }
+      \exp_args:Nx \use:c {FV@SV@#1}
+    \group_end:
+    \iow_close:N \l__ciaoplay_out_iow
+  }
+
+\NewExpandableDocumentCommand{\ciaoplaygroundlasturl}{}{
+  \tl_use:N \g__ciaoplay_last_url_tl
+}
+\cs_new_protected:Npn \ciaoplaybuildurl #1#2
+  { \exp_args:Nee \__ciaoplay_build_url_from_saved:nn {#1} {#2} }
+\cs_new_protected:Npn \ciaoplaybuildurlfromfile #1#2
+  { \exp_args:Nee \__ciaoplay_build_url_from_file:nn {#1} {#2} }
+\cs_new_protected:Npn \ciaoplaywritesavedtofile #1#2
+  { \exp_args:Nee \__ciaoplay_write_saved_to_file:nn {#1} {#2} }
+\ExplSyntaxOff
+
+% Verbatim-only environment that builds a playground URL into \thenormalizedlink
+% Usage:
+% \begin{gencodelink}
+%   ...Prolog code...
+% \end{gencodelink}
+% \begin{prologrun} ... \end{prologrun}
+\newenvironment{gencodelink}
+  {%
+    \VerbatimEnvironment%
+    \stepcounter{ciaoplayground}%
+    \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
+    \begin{SaveVerbatim}{\ciaoplaysavename}%
+  }
+  {%
+    \end{SaveVerbatim}%
+    \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+    \codelink{\ciaoplaygroundlasturl}%
+    \xdef\thenormalizedlink{\thenormalizedlink}%
+  }
+
+% Combined generator + runnable listing (no repeated code)
+% Usage:
+% \begin{prologrunlink}
+%   ...Prolog code...
+% \end{prologrunlink}
+\newenvironment{prologrunlink}
+  {%
+    \VerbatimEnvironment%
+    \stepcounter{ciaoplayground}%
+    \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
+    \edef\ciaoplaytmpfile{\jobname.ciaoplay-\theciaoplayground.tmp}%
+    \begin{SaveVerbatim}{\ciaoplaysavename}%
+  }
+  {%
+    \end{SaveVerbatim}%
+    \ciaoplaywritesavedtofile{\ciaoplaysavename}{\ciaoplaytmpfile}%
+    \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+    \codelink{\ciaoplaygroundlasturl}%
+    \xdef\thenormalizedlink{\thenormalizedlink}%
+    \lstset{language=Ciao}\vspace*{1mm}%
+    \hfill \vspace*{-5mm}%
+    \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}%
+    \lstinputlisting{\ciaoplaytmpfile}%
+  }
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% End Prolog code coloring and playground connection
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
