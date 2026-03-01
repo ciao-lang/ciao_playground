@@ -59,7 +59,7 @@ functionalities:
 
   Here is a [simple example in pdf generated with LaTeX](/playground/examples/append_latex_simple.pdf).
 
-@item The playground also allows running the @bf{CiaoPP} preprocessor
+@item An easy way to run the @bf{CiaoPP} preprocessor
   on programs for verifying modes, types, and assertions in general;
   optimizing programs; and interacting with the @bf{LPTP} theorem
   prover for proving general properties of Prolog programs.

@@ -32,7 +32,7 @@ sharing/freeness domain (@tt{shfr}).  The inferred information is expressed with
 (@tt{true}) assertions (for a more extensive tutorial of the assertion
 language see section @em{Using assertions for preprocessing programs}
 in the @apl{CiaoPP} manual).
-@tt{true} represents abstractions of the behaviour of the program inferred by the
+@tt{true} represents abstractions of the behavior of the program inferred by the
 analyzer. In this case, it was inferred:
 
 @exfilter{app_assrt_false.pl}{A,filter=tpred}

@@ -8,12 +8,12 @@
 @cindex{verification tutorial}
 @cindex{interactive}
 
-This part describes advanced uses of LPdoc and the Ciao Playground to
+This part describes advanced uses of @apl{LPdoc} and the Ciao Playground to
 create and maintain interactive tutorials for analysis and
-verification using CiaoPP.
+verification using @apl{CiaoPP}.
 
 These documents require the features provided in the @apl{exfilter}
-bundle, which extends LPdoc and the playground with functionality to
+bundle, which extends @apl{LPdoc} and the playground with functionality to
 extract, filter, and compare the output of program analyses, both
 statically and dynamically.
 
@@ -21,12 +21,12 @@ statically and dynamically.
 
 Messages and output generated during @apl{Ciao} compilation or
 @apl{CiaoPP} analysis, for a particular code snippet, can be filtered
-and included in manuals with the following LPdoc command:
+and included in manuals with the following @apl{LPdoc} command:
 
  @tt{@@}@em{exfilter}@tt{@{}@var{Code}@tt{@}@{}@var{Action}, @var{FlagsValues}, @var{Filters}@tt{@}}.
 
 In order to enable this functionality it is necessary to include this
-line in the LPdoc document configuration files (e.g.,
+line in the @apl{LPdoc} document configuration files (e.g.,
 @tt{SETTINGS.pl}):
 ```
 load_doc_module := exfilter(exfilter_lpdoc).

@@ -25,14 +25,17 @@
 
 @item You can also open the playground and load at the same time a file from a URL by
       appending to @tt{https://ciao-lang.org/playground/} a @tt{#}
-      symbol and the URL of the code or document to be loded. E.g., the following notebook: 
+      symbol and the URL of the code or document to be loaded. E.g., the following notebook: 
       [https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md](https://ciao-lang.org/playground/#https://github.com/ciao-lang/lpdoc/blob/master/examples/factorial_peano_iso.md): the notebook is opened in @em{presentation mode} and can be edited with the edit button on the top right).
 
-@item To open the playground with LPTP theorem prover incorporated
-      use:
+@item To open the playground with the LPTP theorem prover incorporated use:
       [https://ciao-lang.org/playground/lptp.html](https://ciao-lang.org/playground/lptp.html)
       (subject to change). This also allows developing notebooks, slides, etc. with
       LPTP runnable cells (do @key{New document} for an example).
+
+@item There are other Ciao-based playgrounds available, such as the
+      [s(CASP) playground](/playground/scasp.html); and new ones can
+      be easily created.
 
 @end{itemize}
 
@@ -72,7 +75,7 @@ configurable):
 
 @end{itemize}
 
-@section{Buttons}
+@section{Buttons and functionality}
 
 @begin{description}
 
@@ -81,22 +84,26 @@ configurable):
 @item{@key{New}} Erases all previous content from the editor and
  allows loading a small sample program or document.  This also
  switches the new content in the editor area to be treated as a
- program (@tt{.pl}) or as a document (@tt{.md}).
+ program (@key{New code}, @tt{.pl}) or as a document (@key{New code},
+ @tt{.md} / @tt{.lpdoc}).
 
 
 @item{@key{File}} 
 
    @begin{description}
 
-   @item{@key{Open}} Lets you upload your own Prolog code (@tt{.pl}
-   file) or document (@tt{.md} or @tt{.lpdoc} file) from your local
+   @item{@key{Open local file}} Lets you upload Prolog code (@tt{.pl}
+   file) or a document (@tt{.md} or @tt{.lpdoc} file) from your local
    file system. This action also erases all previous content present
    in the editor. The playground will switch to program mode or
    document mode depending on the type of file uploaded.
 
-   @item{@key{Save} (@key{Ctrl}-@key{x} + @key{Ctrl}-@key{s})} Allows
-   downloading the code or document written in the playground directly
-   to your file system.  @cindex{saving}
+   @item{@key{Open from URL}} Same as above but allows loading from a URL.
+
+   @item{@key{Save locally (download)} (@key{Ctrl}-@key{x} +
+   @key{Ctrl}-@key{s})} Allows downloading the code or document
+   written in the playground directly to your file system.
+   @cindex{saving}
 
    @end{description}
 
@@ -132,7 +139,7 @@ configurable):
 
    @item In code mode (@key{.pl}) generate and preview the
    documentation for the code in the editor area using
-   LPdoc. @cindex{documenting programs}
+   @apl{LPdoc}. @cindex{documenting programs}
 
    @item In document mode (@key{.md}) process the document source in
    the editor it in the top level and render it in the preview area
@@ -168,6 +175,39 @@ configurable):
   document source are shown progressively as the document is edited.
   This button is highlighted when on-the-fly mode is on. 
 
+@item{@key{👥} (Collaboration mode)} This button allows establishing 
+collaborative editing sessions.
+
+@begin{itemize}
+
+@item Pressing the button opens a dialog in which a session ID can be
+      input (a default value is proposed, but can be changed).
+
+@item The user initiating the collaboration can input a new ID (e.g.,
+      the name of the course, the classroom, etc.) and this ID can be
+      given to the recipients which can then enter it also using the
+      collaboration button, to join the session.
+
+@item When connected to a session the ID is shown next to the @key{👥}
+      symbol. This ID shows in green if the connection is up and red
+      otherwise.
+
+@item Pressing the collaboration button again disconnects from the
+      collaboration session.
+
+@end{itemize}
+
+Collaboration sessions can be very useful for example in education
+environments. For example, students can be asked to write some code or
+write some document and can then show it to the class from their
+computer.  Students can have, e.g., two playgrounds open, one in which
+they are doing their work, and another which is in a collaborative
+session with the instructor's computer, which is being shown on the
+projector (o shared online). A given student can paste his or her
+solution in the collaborative session and both the instructor and the
+student can make changes.
+
+
 @item{@key{Share!}} Is an alternative form of save, very useful for
   sharing!:
 
@@ -188,7 +228,7 @@ configurable):
    These links can be sent by email, embedded in other documents, etc.
    See also [adding links to runnable examples and notebooks to
    arbitrary
-   documents](/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html)).
+   documents](/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html).
 
 @comment{ % begin comment
 @begin{alert} 

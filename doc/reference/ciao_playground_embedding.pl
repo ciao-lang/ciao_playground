@@ -61,10 +61,10 @@ such as @em{scalability to any number of users, privacy, efficiency,}
 etc.
 
 This functionality is provided by an integration of @apl{LPdoc} with
-the playground. The [**Editable and runnable
+the playground. The [**Including Editable and runnable
 examples**](/ciao/build/doc/lpdoc.html/Runnables.html) and
 [**Documentation markdown language**](/ciao/build/doc/lpdoc.html/Markdown.html) chapters of the
-LPdoc manual provides a description of the markdown syntax and other
+LPdoc manual provide a description of the markdown syntax and other
 commands that can be used in ALDs.
 
 @comment{allowing runnable and editable code blocks
@@ -151,7 +151,7 @@ This is a simple example in LaTeX:
 
 @includecode{append_latex_simple.tex}
 
-and this [the pdf output generated](/playground/examples/append_latex_simple.pdf).
+This is [the pdf output generated](/playground/examples/append_latex_simple.pdf).
 
 These are a few more examples in LaTeX. In this case we use the
 [prologrun.sty](/playground/examples/prologrun.sty) style
@@ -159,11 +159,11 @@ file provided in the playground [@tt{examples}](/playground/examples) directory:
 
 @includecode{append_latex_nicer.tex}
 
-and this [the pdf output generated](/playground/examples/append_latex_nicer.pdf).
+This is [the pdf output generated](/playground/examples/append_latex_nicer.pdf).
 
 @subsection{Word}
 
-And this is a simple example in Word (note: image below not clickable, open the pdf below instead):
+This is a simple example in Word (note: image below not clickable, open the pdf below instead):
 
 @image{append_word_simple_cropped}
 
