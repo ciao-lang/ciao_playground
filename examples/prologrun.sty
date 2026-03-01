@@ -182,10 +182,15 @@
 % Ciao playground connection
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% The text that appears inside the buttons to run code
+% (so that it can be configured)
+\newcommand{\prologruncommandtext}{run}
+\newcommand\setprologruncommandtext[1]{\def\prologruncommandtext\{#1}
+
 % The runlink macro (prints a run button, escapes # % _ in URLs automatically)
 % Use:  \runlink{<URL>}
 \DeclareRobustCommand*{\runlink}{\hyper@normalise\runlink@}
-\def\runlink@#1{\hyper@linkurl{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}{#1}}
+\def\runlink@#1{\hyper@linkurl{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}{#1}}
 
 % The normlink macro (escapes # % _ in URLs)
 \DeclareRobustCommand*{\normlink}{\hyper@normalise\normlink@}
@@ -203,8 +208,8 @@
 \lstnewenvironment{prologrun}[1][language=Ciao]
 { \lstset{#1}\vspace*{1mm}
   \hfill \vspace*{-5mm}
-  % \href{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}{\myurl}
-  \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}
+  % \href{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}{\myurl}
+  \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}
   }
 {}
 
@@ -220,7 +225,7 @@
 % \lstnewenvironment{prologrunnew}[2][language=Ciao]
 % { \lstset{#1}\vspace*{2mm}
 %   \hfill \vspace*{-5mm}
-%   \href{\normlink{#2}}{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}
+%   \href{\normlink{#2}}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}
 %   }
 % {}
 
@@ -391,7 +396,7 @@
     \xdef\thenormalizedlink{\thenormalizedlink}%
     \lstset{language=Ciao}\vspace*{1mm}%
     \hfill \vspace*{-5mm}%
-    \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily run $\blacktriangleright$}}%
+    \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}%
     \lstinputlisting{\ciaoplaytmpfile}%
   }
 
