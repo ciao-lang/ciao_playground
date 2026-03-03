@@ -2,11 +2,41 @@
 %%%% runnable Prolog (Ciao version)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\ProvidesPackage{prologrun}
+\typeout{***********************************************************}
+\typeout{ prologrun.sty - Running Prolog code from LaTeX documents  }
+\typeout{ J.F. Morales and M. Hermenegildo                          }
+\typeout{ Version 0.4 - Mar 01 2026                                 }
+\typeout{***********************************************************}
 
-\DeclareOption{ciao}{}
+% Version 0.4 - Mar 01 2026 - MH - Text and styling of buttons
+%               now configurable. Added more comments.
+%               Added \runlinkbutton. Made extension sent 
+%               to playground configurable (.pl. .md) to also 
+%               be able to include ALD notebooks in source form. 
+% Version 0.3 - Feb 06 2026 - JM - Links now computed from source!
+% Version 0.2 - Apr 09 2023 - MH - Minor improvements
+% Version 0.1 - May 24 2022 - MH - First version 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% This LaTeX package can be used to typeset Prolog code with syntactic
+% coloring and optional links to run the code in the Ciao Prolog playground
+
+% The ciao environment can be used for listing Prolog code with syntactic coloring 
+% Usage:
+% \begin{ciao}
+%   ...Prolog code...
+% \end{ciao}
+
+% The prolog environment for listing Prolog code with syntactic coloring
+% Usage:
+% \begin{prolog}
+%   ...Prolog code...
+% \end{prolog}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
+\ProvidesPackage{prologrun}
+\DeclareOption{ciao}{}
+
 % Sets the default option to "ciao".
 % \ExecuteOptions{ciao}
 
@@ -14,7 +44,8 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% Prolog code coloring (Ciao version)
+%% A) Listing Prolog code with syntactic highlighting 
+%%    (Ciao version but useful for Prolog in general)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \usepackage[usenames,dvipsnames]{xcolor}
@@ -165,55 +196,84 @@
 % Set default
 \lstset{language=Ciao}
 
-% For begin{ciao} end{ciao} (original)
+% The ciao environment for listing Prolog code with syntactic coloring
+% Usage:
+% \begin{ciao}
+%   ...Prolog code...
+% \end{ciao}
 \lstnewenvironment{ciao}[1][language=Ciao]
 {\lstset{#1}}
 {}
 
-% For begin{prolog} end{prolog} (same as above)
+% The prolog environment for listing Prolog code with syntactic coloring
+% Usage:
+% \begin{prolog}
+%   ...Prolog code...
+% \end{prolog}
 \lstnewenvironment{prolog}[1][language=Ciao]
 {\lstset{#1}}
 {}
 
+% The \ciaoinline / \prologinline commands can be used for typesetting
+% Prolog code inline with syntactic coloring
+% Usage: \ciaoinline{<Code>} or \prologinline{<Code>}
 \newcommand{\ciaoinline}[1]{\fcolorbox{ciaoframe}{white}{\lstinline[mathescape]!#1!}}
 \newcommand{\prologinline}[1]{\ciaoinline{#1}}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Ciao playground connection
+% B) Ciao playground connection
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% The text that appears inside the buttons to run code
-% (so that it can be configured)
-\newcommand{\prologruncommandtext}{run}
-\newcommand\setprologruncommandtext[1]{\def\prologruncommandtext\{#1}
+% Configure the text that appears inside the buttons to run code
+% Usage:  \setrunlinkbuttontext{<NewText>}
+\newcommand{\runlinkbuttontext}{run}
+\newcommand\setrunlinkbuttontext[1]{\def\runlinkbuttontext{#1}}
 
-% The runlink macro (prints a run button, escapes # % _ in URLs automatically)
-% Use:  \runlink{<URL>}
+% Configure the text that appears inside the buttons to run code
+% Usage:  \setrunlinkbuttontext{<NewText>}
+\newcommand{\runlinkbuttonbody}{\textcolor{ciaochecked}{\sffamily \fbox{\runlinkbuttontext~$\blacktriangleright$}}}
+\newcommand\setrunlinkbuttonbody[1]{\def\runlinkbuttonbody{#1}}
+
+% The runlink macro takes a URL ad prints a run button, escaping # % _ in URLs
+% Usage:  \runlink{<URL>}
 \DeclareRobustCommand*{\runlink}{\hyper@normalise\runlink@}
-\def\runlink@#1{\hyper@linkurl{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}{#1}}
+\def\runlink@#1{\hyper@linkurl{\runlinkbuttonbody}{#1}}
 
-% The normlink macro (escapes # % _ in URLs)
+% The (internal) normlink macro just normalizes a link (escapes # % _ in URLs)
 \DeclareRobustCommand*{\normlink}{\hyper@normalise\normlink@}
 \def\normlink@#1{#1}
 
-% The codelink macro (escapes # % _ in URLs and stores them in \thenormalizedlink)
+% The codelink macro takes a URL, normalizes it (escapes # % _ in
+% URLs) and stores it in \thenormalizedlink
 % Used to declare a link before a code area
-% Use:  \codelink{<URL>}
+% Usage:  \codelink{<URL>}
 \newcommand{\thenormalizedlink}{}
 \DeclareRobustCommand*{\codelink}{\hyper@normalise\codelink@}
 % \def\codelink@#1{\providecommand{\thenormalizedlink}{#1}}
 % \def\codelink@#1{\newcommand{\thenormalizedlink}{#1}}
 \def\codelink@#1{\renewcommand{\thenormalizedlink}{#1}}
 
+% The runlinkbutton macro prints a run button that goes to
+% \thenormalizedlink (which can be previously set by codelink or
+% generated by gencodelink).
+% Usage:  \runlinkbutton{}
+\def\runlinkbutton{\hyper@linkurl{\runlinkbuttonbody}{\thenormalizedlink}}
+
+% The prologrun environment typesets Prolog code and includes a link
+% to run it The link has to be set previously with codelink or
+% generated by gencodelink.
+% \begin{prologrun}
+%   ...Prolog code...
+% \end{prologrun}
 \lstnewenvironment{prologrun}[1][language=Ciao]
 { \lstset{#1}\vspace*{1mm}
   \hfill \vspace*{-5mm}
-  % \href{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}{\myurl}
-  \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}
+  % \href{\runlinkbuttonbody}{\myurl}
+  \href{\thenormalizedlink}{\runlinkbuttonbody}
   }
 {}
 
-% A nicer macro but URL needs to be escaped: # % _ 
+% (Unused) A potentially nicer macro but URL needs to be escaped: # % _ 
 \lstnewenvironment{prologrunalt}[2][language=Ciao]
 { \lstset{#1}\vspace*{2mm}
   \hfill \vspace*{-5mm}
@@ -225,7 +285,7 @@
 % \lstnewenvironment{prologrunnew}[2][language=Ciao]
 % { \lstset{#1}\vspace*{2mm}
 %   \hfill \vspace*{-5mm}
-%   \href{\normlink{#2}}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}
+%   \href{\normlink{#2}}{\runlinkbuttonbody}
 %   }
 % {}
 
@@ -250,15 +310,18 @@
  
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Ciao Playground link generation (verbatim)
+% C) Ciao Playground link generation from source
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \newcounter{ciaoplayground}
 \newcommand\ciaoplaysavename{}
 \newcommand\ciaoplaytmpfile{}
 \newcommand\ciaoplayext{.pl}
+
+% The extension to set the mode of the playground
+% (e.g., .pl for Prolog code, .md for ALD notebooks)
 \newcommand\setciaoplaygroundext[1]{\def\ciaoplayext{#1}}
-\newcommand\ciaoplaylstoptions{language=Prolog}
+\newcommand\prologrunlstoptions{language=Prolog}
 \newcommand\setciaoplaygroundlstoptions[1]{\def\ciaoplaylstoptions{#1}}
 
 \ExplSyntaxOn
@@ -355,7 +418,9 @@
   { \exp_args:Nee \__ciaoplay_write_saved_to_file:nn {#1} {#2} }
 \ExplSyntaxOff
 
-% Verbatim-only environment that builds a playground URL into \thenormalizedlink
+% The gencodelink environment computes a playground URL from the code
+% within it and leaves the link in \thenormalizedlink but does not
+% print the code
 % Usage:
 % \begin{gencodelink}
 %   ...Prolog code...
@@ -396,7 +461,7 @@
     \xdef\thenormalizedlink{\thenormalizedlink}%
     \lstset{language=Ciao}\vspace*{1mm}%
     \hfill \vspace*{-5mm}%
-    \href{\thenormalizedlink}{\textcolor{ciaochecked}{\sffamily \prologruncommandtext~$\blacktriangleright$}}%
+    \href{\thenormalizedlink}{\runlinkbuttonbody}%
     \lstinputlisting{\ciaoplaytmpfile}%
   }
 
