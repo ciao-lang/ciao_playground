@@ -1,13 +1,13 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%% runnable Prolog (Ciao version)
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\typeout{************************************************************}
+\typeout{ prologrun.sty                                              }
+\typeout{ Running Prolog code and ALD notebooks from LaTeX documents } 
+\typeout{ J.F. Morales and M. Hermenegildo                           }
+\typeout{ Version 0.5 - Mar 03 2026                                  }
+\typeout{************************************************************}
 
-\typeout{***********************************************************}
-\typeout{ prologrun.sty - Running Prolog code from LaTeX documents  }
-\typeout{ J.F. Morales and M. Hermenegildo                          }
-\typeout{ Version 0.4 - Mar 01 2026                                 }
-\typeout{***********************************************************}
-
+% Version 0.5 - Mar 03 2026 - MH - Added nolinks option to skip
+%               computation of URLs. 
 % Version 0.4 - Mar 01 2026 - MH - Text and styling of buttons
 %               now configurable. Added more comments.
 %               Added \runlinkbutton. Made extension sent 
@@ -20,6 +20,12 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % This LaTeX package can be used to typeset Prolog code with syntactic
 % coloring and optional links to run the code in the Ciao Prolog playground
+% Works also for links to ALD notebooks. 
+
+% A nolinks option is available (\usepackage[nolinks]{prologrun}) for
+% temporarily disabling the computation of URLs from code, which can
+% be slow. Can be used, e.g., while making changes elsewhere in the
+% document.
 
 % The ciao environment can be used for listing Prolog code with syntactic coloring 
 % Usage:
@@ -27,7 +33,7 @@
 %   ...Prolog code...
 % \end{ciao}
 
-% The prolog environment for listing Prolog code with syntactic coloring
+% The prolog environment can be used for listing Prolog code with syntactic coloring
 % Usage:
 % \begin{prolog}
 %   ...Prolog code...
@@ -35,20 +41,31 @@
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
 \ProvidesPackage{prologrun}
+                [Running Prolog code and ALD notebooks from LaTeX documents]
 \DeclareOption{ciao}{}
+
+% Boolean switch for no links generation option
+% TODO: implement caching instead? 
+\newif\ifprologrun@nolinks
+% So no links are generated for quick LaTeX runs (generating links can be slow)
+\DeclareOption{nolinks}{\prologrun@nolinkstrue}
+\ifprologrun@nolinks
+  \RequirePackage{comment} % only if needed
+\fi  
 
 % Sets the default option to "ciao".
 % \ExecuteOptions{ciao}
 
 \ProcessOptions \relax
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% A) Listing Prolog code with syntactic highlighting 
 %%    (Ciao version but useful for Prolog in general)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage[dvipsnames]{xcolor} % used usenames,dvipsnames seems obsolete
 \usepackage{listings}
 \usepackage{textcomp}
 % \usepackage{hyperref}
@@ -224,20 +241,38 @@
 % B) Ciao playground connection
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% Configure the text that appears inside the buttons to run code
-% Usage:  \setrunlinkbuttontext{<NewText>}
+% Configure the buttons to run code
+% Usage:  \setrunlinkbuttonbody{<NewText>}
+\newcommand{\runlinkbuttonbody}{\textcolor{ciaochecked}{\sffamily \fbox{\runlinkbuttontext~$\blacktriangleright$}}}
+\newcommand\setrunlinkbuttonbody[1]{\def\runlinkbuttonbody{#1}}
+
+% Configure only the text that appears inside the buttons to run code
+% Usage:  \setrunlinkbuttontext{...}
 \newcommand{\runlinkbuttontext}{run}
 \newcommand\setrunlinkbuttontext[1]{\def\runlinkbuttontext{#1}}
 
-% Configure the text that appears inside the buttons to run code
-% Usage:  \setrunlinkbuttontext{<NewText>}
-\newcommand{\runlinkbuttonbody}{\textcolor{ciaochecked}{\sffamily \fbox{\runlinkbuttontext~$\blacktriangleright$}}}
-\newcommand\setrunlinkbuttonbody[1]{\def\runlinkbuttonbody{#1}}
+% Configure the buttons to run code when the nolinks option is active
+% Usage:  \setrnolinkbuttonbody{...}
+\newcommand{\nolinkbuttonbody}{\textcolor{ciaofalse}{\sffamily \fbox{!!no link!!~$\blacktriangleright$}}}
+\newcommand\setnolinkbuttonbody[1]{\def\nolinkbuttonbody{#1}}
 
 % The runlink macro takes a URL ad prints a run button, escaping # % _ in URLs
 % Usage:  \runlink{<URL>}
 \DeclareRobustCommand*{\runlink}{\hyper@normalise\runlink@}
-\def\runlink@#1{\hyper@linkurl{\runlinkbuttonbody}{#1}}
+% \def\runlink@#1{\hyper@linkurl{\runlinkbuttonbody}{#1}}
+
+% Using \href because it detects and warns (we can use \hyper@linkurl if
+% we do not want the warnings)
+\def\runlink@#1{\href{#1}{%
+    % Test if argument is empty 
+    \if\relax\detokenize\expandafter{#1}\relax
+      % empty
+      \nolinkbuttonbody%
+    \else%
+      % not empty
+      \runlinkbuttonbody%
+    \fi%
+  }}
 
 % The (internal) normlink macro just normalizes a link (escapes # % _ in URLs)
 \DeclareRobustCommand*{\normlink}{\hyper@normalise\normlink@}
@@ -257,7 +292,24 @@
 % \thenormalizedlink (which can be previously set by codelink or
 % generated by gencodelink).
 % Usage:  \runlinkbutton{}
-\def\runlinkbutton{\hyper@linkurl{\runlinkbuttonbody}{\thenormalizedlink}}
+
+% \def\runlinkbutton{\hyper@linkurl{\runlinkbuttonbody}{\thenormalizedlink}}
+
+% Using \href because it detects and warns (we can use \hyper@linkurl if
+% we do not want the warnings)
+\def\runlinkbutton{\href%
+  {\thenormalizedlink}
+  {%
+    % Test if \thenormalizedlink is empty (for example, if nolinks option,
+    % gencodelink not called, etc.)
+    \if\relax\detokenize\expandafter{\thenormalizedlink}\relax
+      % empty
+      \nolinkbuttonbody
+    \else%
+      % not empty
+      \runlinkbuttonbody%
+    \fi%
+  }}
 
 % The prologrun environment typesets Prolog code and includes a link
 % to run it The link has to be set previously with codelink or
@@ -266,10 +318,18 @@
 %   ...Prolog code...
 % \end{prologrun}
 \lstnewenvironment{prologrun}[1][language=Ciao]
-{ \lstset{#1}\vspace*{1mm}
+{
+  \lstset{#1}%
+  \vspace*{1mm}
   \hfill \vspace*{-5mm}
-  % \href{\runlinkbuttonbody}{\myurl}
-  \href{\thenormalizedlink}{\runlinkbuttonbody}
+  % Test if \thenormalizedlink empty
+  \if\relax\detokenize\expandafter{\thenormalizedlink}\relax
+    % empty
+    \href{}{\nolinkbuttonbody}
+  \else
+    % not empty
+    \href{\thenormalizedlink}{\runlinkbuttonbody}
+  \fi
   }
 {}
 
@@ -426,7 +486,15 @@
 %   ...Prolog code...
 % \end{gencodelink}
 % \begin{prologrun} ... \end{prologrun}
-\newenvironment{gencodelink}
+
+% If nolinks option is active, do not compute links (expensive)
+\ifprologrun@nolinks
+  % Does not compute links (expensive)
+  \newenvironment{gencodelink}
+  {\comment}
+  {\endcomment}
+\else
+  \newenvironment{gencodelink}
   {%
     \VerbatimEnvironment%
     \stepcounter{ciaoplayground}%
@@ -439,7 +507,8 @@
     \codelink{\ciaoplaygroundlasturl}%
     \xdef\thenormalizedlink{\thenormalizedlink}%
   }
-
+\fi  
+  
 % Combined generator + runnable listing (no repeated code)
 % Usage:
 % \begin{prologrunlink}
@@ -456,15 +525,23 @@
   {%
     \end{SaveVerbatim}%
     \ciaoplaywritesavedtofile{\ciaoplaysavename}{\ciaoplaytmpfile}%
-    \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
-    \codelink{\ciaoplaygroundlasturl}%
-    \xdef\thenormalizedlink{\thenormalizedlink}%
-    \lstset{language=Ciao}\vspace*{1mm}%
-    \hfill \vspace*{-5mm}%
-    \href{\thenormalizedlink}{\runlinkbuttonbody}%
+    % If nolinks option is active, do not compute links (expensive)
+    \ifprologrun@nolinks
+      \lstset{language=Ciao}\vspace*{1mm}%
+      \hfill \vspace*{-5mm}%
+      \href{}{\nolinkbuttonbody}%
+    \else
+      \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+      \codelink{\ciaoplaygroundlasturl}%
+      \xdef\thenormalizedlink{\thenormalizedlink}%
+      \lstset{language=Ciao}\vspace*{1mm}%
+      \hfill \vspace*{-5mm}%
+      \href{\thenormalizedlink}{\runlinkbuttonbody}%
+    \fi 
     \lstinputlisting{\ciaoplaytmpfile}%
   }
 
+  
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% End Prolog code coloring and playground connection
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
