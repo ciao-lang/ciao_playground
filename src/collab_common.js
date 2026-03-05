@@ -14,7 +14,14 @@ export function request_collab(room, get_winner_text, on_sync) {
   // const provider = new WebrtcProvider(room, ydoc, {
   //   signaling: ['ws://localhost:4444']
   // });
-  const provider = new WebsocketProvider('ws://localhost:1234', room, ydoc);
+
+  const is_local = (window.location.hostname === "localhost" ||
+                    window.location.hostname === "127.0.0.1");
+  const wsUrl = is_local
+        ? "ws://localhost:1234"
+        : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/y-websocket`;
+
+  const provider = new WebsocketProvider(ws_url, room, ydoc);
   provider.on('status', event => {
     console.log(`[collab] clientID ${ydoc.clientID}, status ${event.status}`);
   });
