@@ -17,7 +17,7 @@ export function request_collab(room, get_winner_text, on_sync) {
 
   const is_local = (window.location.hostname === "localhost" ||
                     window.location.hostname === "127.0.0.1");
-  const wsUrl = is_local
+  const ws_url = is_local
         ? "ws://localhost:1234"
         : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/y-websocket`;
 
