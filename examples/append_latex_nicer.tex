@@ -4,6 +4,7 @@
 \usepackage{graphicx}
 
 \usepackage[ciao]{prologrun}
+% \usepackage[ciao,nolinks]{prologrun}
 
 % This is needed only for the LaTeX source examples
 \lstset{%
@@ -29,7 +30,7 @@
 
 \begin{document}
 
-\centerline{\LARGE \textbf{Using the \texttt{prologrun.sty} package}}
+\centerline{\LARGE \textbf{Using the \texttt{prologrun} package}}
 
 \medskip
 
@@ -43,15 +44,31 @@ optionally with \textbf{links for loading and running} the code in the
 \section{Simple listings (i.e., without links to run the code)}
 
 \begin{itemize}
-\item[a)] Listing some lines of Prolog code such as this:
+\item[a)] Listing some Prolog code such as this:
   \begin{prolog}
     app([],X,X).
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
   \end{prolog}
-  can be done using the \texttt{prolog} environment like this:  
+  can be done using the \texttt{prolog} environment as follows:  
   \begin{lstlisting}
     \begin{prolog}
+      app([],X,X).
+      app([X|Y],Z,[X|W]) :-
+            app(Y,Z,W).
+    \end{prolog}
+  \end{lstlisting}
+  In this environment and those in the rest in the \texttt{prologrun}
+  package you can use the standard options of the standard LaTeX
+  \texttt{lstlisting} package. For example, adding line numbers:
+  \begin{prolog}[numbers=left]
+    app([],X,X).
+    app([X|Y],Z,[X|W]) :-
+          app(Y,Z,W).
+  \end{prolog}
+  can be done using the \texttt{[numbers=left]} option as follows:  
+  \begin{lstlisting}
+    \begin{prolog}[numbers=left]
       app([],X,X).
       app([X|Y],Z,[X|W]) :-
             app(Y,Z,W).
@@ -74,14 +91,15 @@ use the \texttt{prologrunlink} code area. This produces the code
 listing and also \emph{automatically} includes a ``run'' link to the
 playground such as this:
 
-\begin{prologrunlink}
+\clearpage
+\begin{prologrunlink}[numbers=left,basicstyle=\ttfamily\large]
   app([],X,X).
   app([X|Y],Z,[X|W]) :-
         app(Y,Z,W).
 \end{prologrunlink}
 This can be easily produced with this LaTeX code: 
 \begin{lstlisting}
-  \begin{prologrunlink}
+  \begin{prologrunlink}[numbers=left,basicstyle=\ttfamily\large]
     app([],X,X).
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
@@ -338,3 +356,8 @@ Press \runlink{\thenormalizedlink} to run the code above.
 
 \end{document}
 
+
+%%% Local Variables:
+%%% mode: LaTeX
+%%% TeX-master: t
+%%% End:
