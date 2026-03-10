@@ -36,6 +36,12 @@
 % 
 % Can be used for listing code with syntactic coloring (no run link).
 
+% Note: this and the rest of the formatting environments below can
+% take lstlistings options such as, e.g.: 
+% \begin{prolog}[basicstyle=\ttfamily\small,numbers=left]
+%   ...Prolog code...
+% \end{prolog}
+
 % \begin{prologrunlink}
 % %   ...Prolog or ALD code...
 % \end{prologrunlink}
@@ -427,6 +433,10 @@
 \newcommand\ciaoplayext{.pl}
 \newcommand\setciaoplaygroundext[1]{\def\ciaoplayext{#1}}
 
+% The playground url
+\newcommand\ciaoplayurl{https://ciao-lang.org/playground}
+\newcommand\setciaoplaygroundurl[1]{\def\ciaoplayurl{#1}}
+
 \newcounter{ciaoplayground}
 \newcommand\ciaoplaysavename{}
 \newcommand\ciaoplaytmpfile{}
@@ -474,7 +484,7 @@
 
     \tl_set:Nx \l__ciaoplay_url_tl
       {
-        https://ciao-lang.org/playground/?code=
+        \ciaoplayurl?code=
         \tl_use:N \g__ciaoplay_encoded_tl
         \c_ampersand_str ext=\tl_to_str:n {#2}
       }
@@ -496,7 +506,7 @@
     \ior_close:N \l__ciaoplay_in_ior
     \tl_set:Nx \l__ciaoplay_url_tl
       {
-        https://ciao-lang.org/playground/?code=
+        \ciaoplayurl?code=
         \tl_use:N \g__ciaoplay_encoded_tl
         \c_ampersand_str ext=\tl_to_str:n {#2}
       }
@@ -556,9 +566,8 @@
   }
 \fi  
 
-%% Version that works and accepts options
-
-% Combined generator + runnable listing (no repeated code)
+% Combined generator + runnable listing (no repeated code). Takes
+% lstlistings options.
 % Usage:
 % \begin{prologrunlink}
 %   ...Prolog code...
