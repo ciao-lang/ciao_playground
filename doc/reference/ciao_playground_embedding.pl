@@ -51,7 +51,7 @@ that can be edited, queried, etc.
 @end{note}
 
 
-ALD notebooks are very useful for developing @bf{tutorials, exercises,
+ALD notebooks are very useful for developing @bf{tutorials, exercises, 
 slides, manuals, etc.} and in general any kind of document with
 runnable Prolog examples. The source for these documents is in (LPdoc)
 markdown and they can be easily shared, as shown in the example
@@ -72,10 +72,10 @@ in @apl{LPdoc} generated program documentation.}
 
 
 
-@section{Adding links to runnable examples and notebooks to arbitrary documents} 
+@section{Inserting in arbitrary documents links to runnable examples and notebooks} 
 
 Links to the playground that auto-upload examples or notebooks can be easily
-included in any document (slides, manuals, books, web sites, tutorials,
+included in any document (slides, manuals, emails, books, web sites, tutorials,
 articles, spreadsheets, class exercises, etc.) provided the tool used for editing allows
 including links to URLs. This includes Google Docs, Jupyter notebooks,
 Word, Powerpoint, LaTeX, Pages, Keynote, HTML, Org mode, web site
@@ -145,22 +145,6 @@ E.g., for GitHub, @tt{https://ciao-lang.org/playground/#<GITHUBURL>}, such as in
 
 We show below some examples of this embedding for different source formats.
 
-@subsection{LaTeX}
-
-This is a simple example in LaTeX:
-
-@includecode{append_latex_simple.tex}
-
-This is [the pdf output generated](/playground/examples/append_latex_simple.pdf).
-
-These are a few more examples in LaTeX. In this case we use the
-[prologrun.sty](/playground/examples/prologrun.sty) style
-file provided in the playground [@tt{examples}](/playground/examples) directory:
-
-@includecode{append_latex_nicer.tex}
-
-This is [the pdf output generated](/playground/examples/append_latex_nicer.pdf).
-
 @subsection{Word}
 
 This is a simple example in Word (note: image below not clickable, open the pdf below instead):
@@ -168,6 +152,171 @@ This is a simple example in Word (note: image below not clickable, open the pdf 
 @image{append_word_simple_cropped}
 
 This is the [word file](/playground/examples/append_word_simple.docx), here [exported to pdf](/playground/examples/append_word_simple_cropped.pdf).
+
+@subsection{LaTeX}
+
+It is easy to embed in any LaTeX document links that will load code
+and notebooks into the playground, by simply using the standard LaTeX
+hyperlink commands (@tt{\\\\href}, @tt{\\\\url}, etc.), pasting into
+them the links obtained from the playground.
+
+@begin{itemize}
+
+@item This is a [simple example](/playground/examples/append_latex_simple.tex), 
+
+@comment{@includecode{append_latex_simple.tex}}
+
+@item and this is [the pdf output](/playground/examples/append_latex_simple.pdf) generated from it.
+
+@end{itemize}
+
+@bf{The} @tt{prologrun} @bf{package:}
+
+In addition, a useful style file,
+[prologrun.sty](/playground/examples/prologrun.sty), is provided in
+the playground [@tt{examples}](/playground/examples) directory.  These
+ares [some illustrative
+examples](/playground/examples/prologrun_tutorial.pdf) of its use,
+which have been generated from this [LaTeX source
+file](/playground/examples/prologrun_turotial.tex). The @tt{prologrun}
+package provides the following commands:
+
+@begin{itemize}
+
+@item 
+@begin{verbatim}
+\\begin{prolog}
+  ...Prolog code...
+\\end{prolog}
+@end{verbatim}
+or 
+@begin{verbatim}
+\\begin{ciao}
+  ...Prolog code...
+\\end{ciao}
+@end{verbatim}
+
+Can be used for listing code with syntactic coloring (no run link).
+@end{itemize}
+
+Note: this and the rest of the formatting environments below can
+take lstlistings options such as, e.g.: 
+@begin{verbatim}
+\\begin{prolog}[basicstyle=\\ttfamily\\small,numbers=left]
+  ...Prolog code...
+\\end{prolog}
+@end{verbatim}
+
+@begin{itemize}
+
+@item
+@begin{verbatim}
+\\ciaoinline{<Code>} or \\prologinline{<Code>}
+@end{verbatim}
+
+Can be used for typesetting Prolog code inline with syntactic
+coloring.
+
+@item
+@begin{verbatim}
+\\begin{prologrunlink}
+%   ...Prolog or ALD notebook code...
+\\end{prologrunlink}
+@end{verbatim}
+
+Typesets the code and includes a button to run it in the playground. 
+It generates the link automatically from the code 
+(and also sets @tt{\\\\thenormalizedlink}, see below).
+
+@item
+@begin{verbatim}
+\\setciaoplaygroundext{.md}
+@end{verbatim}
+
+Sets the mode the playground will be opened in
+(e.g., .pl for Prolog code, .md for ALD notebooks).
+Should be set correctly before any link-generating command.
+
+@item
+
+@begin{verbatim}
+\\begin{gencodelink}
+%   ...Prolog or ALD notebook code...
+\\end{gencodelink}
+@end{verbatim}
+
+Computes a playground URL from the code within it, leaving it in
+@tt{\\\\thenormalizedlink}, but without printing the code. 
+
+@item
+@begin{verbatim}
+\\usepackage[nolinks]{prologrun}
+@end{verbatim}
+
+The nolinks option temporarily disables the computation of URLs from
+code, which can sometimes be slow. This can be useful, e.g., for
+rapid turnaround when making changes elsewhere in the document.
+
+@item
+@begin{verbatim}
+\\codelink{<URL>}
+@end{verbatim}
+
+Used to declare a link (normally obtained from the playground with the
+Share button) and load it into @tt{\\\\thenormalizedlink}.  It also
+nomalizes the URL escaping @tt{#}, @tt{%}, @tt{_}, etc.  Used to
+declare a link before a @tt{prologrun} code area.
+
+@item
+@begin{verbatim}
+\\begin{prologrun}
+%   ...Prolog or ALD notebook code...
+\\end{prologrun}
+@end{verbatim}
+
+Typesets the code and includes a link to run it taken from
+@tt{\\\\thenormalizedlink}. I.e., the link has to be set previously with
+codelink or generated by gencodelink.
+
+@item
+@begin{verbatim}
+\\runlink{<URL>}
+@end{verbatim}
+
+Takes a URL and prints a run button that takes to it. The argument can
+also be @tt{\\\\thenormalizedlink}.
+
+@item
+@begin{verbatim}
+\\runlinkbutton
+@end{verbatim}
+
+Prints a run button that takes to @tt{\\\\thenormalizedlink} (which
+can be previously set by codelink or generated by gencodelink).
+
+@item
+@begin{verbatim}
+\\setrunlinkbuttontext{<NewText>}
+@end{verbatim}
+
+Configure the text that appears inside the buttons to run code.
+
+@item
+@begin{verbatim}
+\\setrunlinkbuttonbody{<NewLayout>}
+@end{verbatim}
+
+Configure the code used to generate the buttons to run code.
+
+@item
+@begin{verbatim}
+\\setrnolinkbuttonbody{<NewLayout>}
+@end{verbatim}
+
+Configure the code used to generate the buttons to run code when the
+nolinks option is active
+
+@end{itemize}
 
 @subsection{Org}
 
