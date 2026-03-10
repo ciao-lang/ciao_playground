@@ -174,12 +174,21 @@ them the links obtained from the playground.
 
 In addition, a useful style file,
 [prologrun.sty](/playground/examples/prologrun.sty), is provided in
-the playground [@tt{examples}](/playground/examples) directory.  These
-ares [some illustrative
-examples](/playground/examples/prologrun_tutorial.pdf) of its use,
-which have been generated from this [LaTeX source
-file](/playground/examples/prologrun_turotial.tex). The @tt{prologrun}
-package provides the following commands:
+the playground [@tt{examples}](/playground/examples) directory.
+
+@begin{itemize}
+
+@item This is a
+      [tutorial](/playground/examples/prologrun_tutorial.pdf) with
+      some illustrative examples of its use,
+
+@item which have been generated from this [LaTeX source
+      file](/playground/examples/prologrun_tutorial.tex).
+
+@end{itemize}
+
+
+The @tt{prologrun} package provides the following commands:
 
 @begin{itemize}
 
@@ -264,7 +273,7 @@ rapid turnaround when making changes elsewhere in the document.
 
 Used to declare a link (normally obtained from the playground with the
 Share button) and load it into @tt{\\\\thenormalizedlink}.  It also
-nomalizes the URL escaping @tt{#}, @tt{%}, @tt{_}, etc.  Used to
+normalizes the URL escaping @tt{#}, @tt{%}, @tt{_}, etc.  Used to
 declare a link before a @tt{prologrun} code area.
 
 @item
