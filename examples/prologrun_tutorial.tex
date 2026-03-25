@@ -4,7 +4,6 @@
 \usepackage{graphicx}
 
 \usepackage[ciao]{prologrun}
-% \usepackage[ciao,nolinks]{prologrun}
 
 % This is needed only for the LaTeX source examples
 \lstset{%
@@ -149,11 +148,6 @@ Some useful additional points:
   the whole button can be changed with the
   \verb+\setrunlinkbuttontext+ and \verb+\setrunlinkbuttonbody+
   commands, e.g., \verb+\setrunlinkbuttontext{run in playground}+.
-
-\item If computing the links takes too long, the \verb+[nolinks]+
-  package option can be used to temporarily turn this off.  Links are
-  marked \nolinkbuttonbody{} as warning.
-
 \end{itemize}
 
 
@@ -216,7 +210,7 @@ ways:
 \begin{itemize}
 \item [a)] They can be used anywhere a URL can be inserted in LaTeX, such
   as in \verb+\href+ and similar commands, e.g.:
-  
+
   \begin{itemize}
   \item This
     \href{https://ciao-lang.org/playground/?code=app(%5B%5D%2CX%2CX).%0Aapp(%5BX%7CY%5D%2CZ%2C%5BX%7CW%5D)%20%3A-%0A%20%20%20%20%20app(Y%2CZ%2CW).%0A}

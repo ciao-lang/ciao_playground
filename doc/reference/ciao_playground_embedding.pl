@@ -291,15 +291,6 @@ open as ALD notebooks, regardless of @tt{\\\\setciaoplaygroundext}).
 
 @item
 @begin{verbatim}
-\\usepackage[nolinks]{prologrun}
-@end{verbatim}
-
-The nolinks option temporarily disables the computation of URLs from
-code, which can sometimes be slow. This can be useful, e.g., for
-rapid turnaround when making changes elsewhere in the document.
-
-@item
-@begin{verbatim}
 \\codelink{<URL>}
 @end{verbatim}
 
@@ -358,14 +349,6 @@ Configure the text that appears inside the buttons to run code.
 @end{verbatim}
 
 Configure the code used to generate the buttons to run code.
-
-@item
-@begin{verbatim}
-\\setnolinkbuttonbody{<NewLayout>}
-@end{verbatim}
-
-Configure the code used to generate the buttons to run code when the
-nolinks option is active
 
 @end{itemize}
 
