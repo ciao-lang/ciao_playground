@@ -1,11 +1,16 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \typeout{************************************************************}
-\typeout{ prologrun.sty                                              }
-\typeout{ Running Prolog code and ALD notebooks from LaTeX documents } 
+\typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
+\typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 1.1 - Mar 25 2026                                  }
+\typeout{ Version 1.3 - Mar 25 2026                                  }
 \typeout{************************************************************}
 
+% Version 1.3 - Mar 25 2026 - MH - prologrunlink now deletes its
+%               temporary .tmp file after use
+% Version 1.2 - Mar 25 2026 - MH - Much faster encoder (complexity
+%               change). nolinks option eliminated from code and
+%               manuals (not needed now).
 % Version 1.1 - Mar 25 2026 - MH - File-based URL commands now append
 %               &file=<percent-encoded filename> to the generated URL
 % Version 1.0 - Mar 25 2026 - MH - Added \ciaoinput, \prologinput,
@@ -105,12 +110,6 @@
 % lstinputlisting. Leaves the link in \thenormalizedlink without
 % printing the code.
 
-% \usepackage[nolinks]{prologrun}
-%
-% The nolinks option temporarily disables the computation of URLs from
-% code, which can sometimes be slow. This can be useful, e.g., for
-% rapid turnaround when making changes elsewhere in the document.
-
 % \codelink{<URL>}
 % 
 % Used to declare a link (normally obtained from the playground with
@@ -144,24 +143,10 @@
 %
 % Configure the code used to generate the buttons to run code.
 
-% \setnolinkbuttonbody{<NewLayout>}
-% 
-% Configure the code used to generate the buttons to run code when the
-% nolinks option is active
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
 \ProvidesPackage{prologrun}
                 [Running Prolog code and ALD notebooks from LaTeX documents]
 \DeclareOption{ciao}{}
-
-% Boolean switch for no links generation option
-% TODO: implement caching instead? 
-\newif\ifprologrun@nolinks
-% So no links are generated for quick LaTeX runs (generating links can be slow)
-\DeclareOption{nolinks}{\prologrun@nolinkstrue}
-\ifprologrun@nolinks
-  \RequirePackage{comment} % only if needed
-\fi  
 
 % Sets the default option to "ciao".
 % \ExecuteOptions{ciao}
@@ -366,12 +351,6 @@
 \newcommand{\runlinkbuttontext}{run}
 \newcommand\setrunlinkbuttontext[1]{\def\runlinkbuttontext{#1}}
 
-% Configure the code used to generate the buttons to run code when the
-% nolinks option is active
-% Usage:  \setnolinkbuttonbody{...}
-\newcommand{\nolinkbuttonbody}{\textcolor{ciaofalse}{\sffamily \fbox{!!no link!!~$\blacktriangleright$}}}
-\newcommand\setnolinkbuttonbody[1]{\def\nolinkbuttonbody{#1}}
-
 % The runlink macro takes a URL and prints a run button, escaping # %
 % _ in URLs
 % Usage:  \runlink{<URL>}
@@ -417,7 +396,7 @@
 \def\runlinkbutton{\href%
   {\thenormalizedlink}
   {%
-    % Test if \thenormalizedlink is empty (for example, if nolinks option,
+    % Test if \thenormalizedlink is empty (for example, if 
     % gencodelink not called, etc.)
     \if\relax\detokenize\expandafter{\thenormalizedlink}\relax
       % empty
@@ -506,6 +485,7 @@
 \tl_new:N \g__ciaoplay_encoded_file_tl
 \tl_new:N \l__ciaoplay_url_tl
 \tl_new:N \g__ciaoplay_last_url_tl
+\tl_new:N \l__ciaoplay_line_acc_tl
 \str_new:N \l__ciaoplay_line_str
 \ior_new:N \l__ciaoplay_in_ior
 \iow_new:N \l__ciaoplay_out_iow
@@ -517,49 +497,77 @@
       { \tl_upper_case:n { \int_to_hex:n {#1} } }
   }
 
-% Percent-encode a string and append the result to \g__ciaoplay_encoded_tl
+% Precomputed encoding table: \g__ciaoplay_enc_<N>_tl holds the percent-encoded
+% form of byte N (0-255).  Unreserved URL characters store the character itself
+% (catcode 12); everything else stores %XX.  Built once at package load time so
+% the per-character encoding path is a single hash-table lookup with no regex.
+\int_step_inline:nnn {0} {255}
+  {
+    \bool_if:nTF
+      {
+        ( \int_compare_p:n { #1 >= 48 } && \int_compare_p:n { #1 <= 57  } ) ||
+        ( \int_compare_p:n { #1 >= 65 } && \int_compare_p:n { #1 <= 90  } ) ||
+        ( \int_compare_p:n { #1 >= 97 } && \int_compare_p:n { #1 <= 122 } ) ||
+        \int_compare_p:n { #1 = 45  } ||   % -
+        \int_compare_p:n { #1 = 46  } ||   % .
+        \int_compare_p:n { #1 = 95  } ||   % _
+        \int_compare_p:n { #1 = 126 } ||   % ~
+        \int_compare_p:n { #1 = 40  } ||   % (
+        \int_compare_p:n { #1 = 41  }       % )
+      }
+      { \tl_gset:cx { g__ciaoplay_enc_ #1 _tl } { \char_generate:nn {#1} {12} } }
+      { \tl_gset:cx { g__ciaoplay_enc_ #1 _tl }
+          { \c_percent_str \__ciaoplay_hex_two:n {#1} } }
+  }
+
+% Percent-encode a string and append the result to \g__ciaoplay_encoded_tl.
+% Uses the precomputed table: \use:c builds the csname via TeX's \number
+% primitive (no braced argument, so no {/} contamination inside \csname).
+% A local accumulator avoids O(n^2) global token-list growth.
 \cs_new_protected:Npn \__ciaoplay_encode_string:n #1
   {
     \str_set:Nx \l__ciaoplay_line_str { \tl_to_str:n {#1} }
+    \tl_clear:N \l__ciaoplay_line_acc_tl
     \str_map_inline:Nn \l__ciaoplay_line_str
       {
-        \regex_match:nnTF { \A [A-Za-z0-9\-\._~\(\)] \Z } {##1}
-          { \tl_gput_right:Nn \g__ciaoplay_encoded_tl {##1} }
-          {
-            \tl_gput_right:Nx \g__ciaoplay_encoded_tl
-              { \c_percent_str \__ciaoplay_hex_two:n {`##1} }
-          }
+        \tl_put_right:Nx \l__ciaoplay_line_acc_tl
+          { \use:c { g__ciaoplay_enc_\number`##1_tl } }
       }
+    \tl_gput_right:NV \g__ciaoplay_encoded_tl \l__ciaoplay_line_acc_tl
   }
 
-% Percent-encode a filename and store the result in \g__ciaoplay_encoded_file_tl
+% Percent-encode a filename and SET \g__ciaoplay_encoded_file_tl to the result.
 \cs_new_protected:Npn \__ciaoplay_encode_filename:n #1
   {
-    \tl_gclear:N \g__ciaoplay_encoded_file_tl
     \str_set:Nx \l__ciaoplay_line_str { \tl_to_str:n {#1} }
+    \tl_clear:N \l__ciaoplay_line_acc_tl
     \str_map_inline:Nn \l__ciaoplay_line_str
       {
-        \regex_match:nnTF { \A [A-Za-z0-9\-\._~\(\)] \Z } {##1}
-          { \tl_gput_right:Nn \g__ciaoplay_encoded_file_tl {##1} }
-          {
-            \tl_gput_right:Nx \g__ciaoplay_encoded_file_tl
-              { \c_percent_str \__ciaoplay_hex_two:n {`##1} }
-          }
+        \tl_put_right:Nx \l__ciaoplay_line_acc_tl
+          { \use:c { g__ciaoplay_enc_\number`##1_tl } }
       }
+    \tl_gset_eq:NN \g__ciaoplay_encoded_file_tl \l__ciaoplay_line_acc_tl
   }
 
+% Build a playground URL from a fancyvrb SaveVerbatim buffer (#1 = buffer
+% name, #2 = playground extension e.g. .pl).  Hooks into fancyvrb's internal
+% FV@ProcessLine callback inside a group so the override is local: each line
+% is percent-encoded and a %0A newline appended, then the URL is assembled.
 \cs_new_protected:Npn \__ciaoplay_build_url_from_saved:nn #1#2
   {
     \tl_gclear:N \g__ciaoplay_encoded_tl
     \group_begin:
+      % Override fancyvrb's line processor to encode each verbatim line
       \cs_set_protected:cpn {FV@ProcessLine} ##1
         {
+          % \detokenize ensures all special chars become safe str tokens
           \exp_args:Ne \__ciaoplay_encode_string:n { \detokenize{##1} }
           \tl_gput_right:Nn \g__ciaoplay_encoded_tl {\c_percent_str 0A}
         }
+      % Replay the saved verbatim buffer through the overridden callback
       \exp_args:Nx \use:c {FV@SV@#1}
     \group_end:
-
+    % Assemble the final URL
     \tl_set:Nx \l__ciaoplay_url_tl
       {
         \ciaoplayurl?code=
@@ -569,6 +577,12 @@
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
 
+% Build a playground URL by reading directly from a file (#1 = file path,
+% #2 = playground extension).  Uses \ior_str_map_inline:Nn so lines are read
+% as verbatim strings (all catcode 12) — preserving leading spaces that
+% \ior_map_inline:Nn would drop under \ExplSyntaxOn's catcode-9 spaces.
+% Trailing whitespace on each line is stripped before encoding.
+% Also encodes the bare filename and appends it as &file=<name>.
 \cs_new_protected:Npn \__ciaoplay_build_url_from_file:nn #1#2
   {
     \tl_gclear:N \g__ciaoplay_encoded_tl
@@ -576,12 +590,14 @@
     \ior_str_map_inline:Nn \l__ciaoplay_in_ior
       {
         \tl_set:Nn \l_tmpa_tl {##1}
-        \regex_replace_once:nnN { \s+\Z } {} \l_tmpa_tl
+        \regex_replace_once:nnN { \s+\Z } {} \l_tmpa_tl % strip trailing ws
         \exp_args:NV \__ciaoplay_encode_string:n \l_tmpa_tl
         \tl_gput_right:Nn \g__ciaoplay_encoded_tl {\c_percent_str 0A}
       }
     \ior_close:N \l__ciaoplay_in_ior
+    % Encode the filename separately for the &file= parameter
     \__ciaoplay_encode_filename:n {#1}
+    % Assemble the final URL
     \tl_set:Nx \l__ciaoplay_url_tl
       {
         \ciaoplayurl?code=
@@ -592,20 +608,28 @@
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
 
+% Write a fancyvrb SaveVerbatim buffer (#1) out to a real file (#2) so that
+% \lstinputlisting can consume it (used by prologrunlink).
 \cs_new_protected:Npn \__ciaoplay_write_saved_to_file:nn #1#2
   {
     \iow_open:Nn \l__ciaoplay_out_iow {#2}
     \group_begin:
+      % Override fancyvrb's line processor to write each line verbatim
       \cs_set_protected:cpn {FV@ProcessLine} ##1
         { \iow_now:Nx \l__ciaoplay_out_iow { \tl_to_str:n {##1} } }
+      % Replay the saved buffer through the overridden callback
       \exp_args:Nx \use:c {FV@SV@#1}
     \group_end:
     \iow_close:N \l__ciaoplay_out_iow
   }
 
+% Public expandable accessor: expands to the URL produced by the most
+% recent \ciaoplaybuildurl or \ciaoplaybuildurlfromfile call.
 \NewExpandableDocumentCommand{\ciaoplaygroundlasturl}{}{
   \tl_use:N \g__ciaoplay_last_url_tl
 }
+% Public wrappers: fully expand both arguments before dispatching so that
+% macro-valued names and extensions are resolved at call time.
 \cs_new_protected:Npn \ciaoplaybuildurl #1#2
   { \exp_args:Nee \__ciaoplay_build_url_from_saved:nn {#1} {#2} }
 \cs_new_protected:Npn \ciaoplaybuildurlfromfile #1#2
@@ -613,6 +637,11 @@
 \cs_new_protected:Npn \ciaoplaywritesavedtofile #1#2
   { \exp_args:Nee \__ciaoplay_write_saved_to_file:nn {#1} {#2} }
 \ExplSyntaxOff
+% Delete a file via the shell (requires -shell-escape / --enable-write18).
+% On Unix/Mac: rm -f removes the file.
+% On Windows: \write18 is either disabled (silent no-op) or rm is not found
+% (shell prints a harmless message but LaTeX never errors on \write18 exit codes).
+\newcommand\ciaoplaydeletefile[1]{\immediate\write18{rm -f "#1"}}
 
 % The gencodelink environment computes a playground URL from the code
 % within it and leaves the link in \thenormalizedlink but does not
@@ -623,27 +652,19 @@
 % \end{gencodelink}
 % \begin{prologrun} ... \end{prologrun}
 
-% If nolinks option is active, do not compute links (expensive)
-\ifprologrun@nolinks
-  % Does not compute links (expensive)
-  \newenvironment{gencodelink}
-  {\comment}
-  {\endcomment}
-\else
-  \newenvironment{gencodelink}
-  {%
-    \VerbatimEnvironment%
-    \stepcounter{ciaoplayground}%
-    \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
-    \begin{SaveVerbatim}{\ciaoplaysavename}%
+\newenvironment{gencodelink}
+{%
+  \VerbatimEnvironment%
+  \stepcounter{ciaoplayground}%
+  \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
+\begin{SaveVerbatim}{\ciaoplaysavename}%
   }
   {%
-    \end{SaveVerbatim}%
-    \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
-    \codelink{\ciaoplaygroundlasturl}%
-    \xdef\thenormalizedlink{\thenormalizedlink}%
-  }
-\fi  
+\end{SaveVerbatim}%
+  \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+  \codelink{\ciaoplaygroundlasturl}%
+  \xdef\thenormalizedlink{\thenormalizedlink}%
+}
 
 % The \geninputcodelink command computes a playground URL from the
 % code in a file and leaves the link in \thenormalizedlink but does
@@ -653,18 +674,13 @@
 % \geninputcodelink[<lst-opts>]{<file>}
 % \begin{prologrun} ... \end{prologrun}
 
-\ifprologrun@nolinks
-  % Does not compute links (expensive)
-  \NewDocumentCommand{\geninputcodelink}{ O{} m }{}
-\else
-  \NewDocumentCommand{\geninputcodelink}{ O{} m }
-    {%
-      \filename@parse{#2}%
-      \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
-      \codelink{\ciaoplaygroundlasturl}%
-      \xdef\thenormalizedlink{\thenormalizedlink}%
-    }
-\fi
+\NewDocumentCommand{\geninputcodelink}{ O{} m }
+{%
+  \filename@parse{#2}%
+  \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
+  \codelink{\ciaoplaygroundlasturl}%
+  \xdef\thenormalizedlink{\thenormalizedlink}%
+}
 
 % Combined generator + runnable listing (no repeated code). Takes
 % lstlistings options.
@@ -690,14 +706,9 @@
   \vspace*{1mm}%
   \hfill\vspace*{-5mm}%
   % 
-  % If nolinks option is active, do not compute links (expensive)
-  \ifprologrun@nolinks
-    \href{}{\nolinkbuttonbody}%
-  \else
-    \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
-    \codelink{\ciaoplaygroundlasturl}%
-    \href{\thenormalizedlink}{\runlinkbuttonbody}%
-  \fi
+  \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+  \codelink{\ciaoplaygroundlasturl}%
+  \href{\thenormalizedlink}{\runlinkbuttonbody}%
   %
   % Treat case of no options separately (avoid leaving a comma after Ciao)
   \ifx\prologrunlink@lstopts\@empty
@@ -707,6 +718,7 @@
     \expandafter\lstinputlisting\expandafter[\prologrunlink@lstopts]%
       {\ciaoplaytmpfile}%
   \fi
+  \ciaoplaydeletefile{\ciaoplaytmpfile}%
 }
 
 \def\prologrunlink@begin[#1]{%
@@ -728,14 +740,10 @@
 {%
   \vspace*{1mm}%
   \hfill\vspace*{-5mm}%
-  \ifprologrun@nolinks
-    \href{}{\nolinkbuttonbody}%
-  \else
-    \filename@parse{#2}%
-    \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
-    \codelink{\ciaoplaygroundlasturl}%
-    \href{\thenormalizedlink}{\runlinkbuttonbody}%
-  \fi
+  \filename@parse{#2}%
+  \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
+  \codelink{\ciaoplaygroundlasturl}%
+  \href{\thenormalizedlink}{\runlinkbuttonbody}%
   \def\prologinputrunlink@lstopts{#1}%
   \ifx\prologinputrunlink@lstopts\@empty
     \lstinputlisting[language=Ciao]{#2}%
