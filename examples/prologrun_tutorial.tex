@@ -10,8 +10,9 @@
 \lstset{%
   basicstyle=\small\ttfamily,
   language=[LaTeX]{TeX},
-  morekeywords={\prologinline,\prologrunlink,\prolog,
-  \gencodelink,\codelink,\prologrun,\href,\runlink},
+  morekeywords={\prologinline,\ciaoinline,\prologrunlink,\prolog,
+  \gencodelink,\geninputcodelink,\codelink,\prologrun,\href,\runlink,
+  \prologinput,\ciaoinput,\prologinputrunlink,\prologinputrun},
 }
 
 % This is just to cut long URLs
@@ -51,7 +52,8 @@ optionally with \textbf{links for loading and running} the code in the
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
   \end{prolog}
-  can be done using the \texttt{prolog} environment as follows:  
+  can be done using the \texttt{prolog} (or \texttt{ciao}) environment
+  as follows:
   \begin{lstlisting}
     \begin{prolog}
       app([],X,X).
@@ -59,8 +61,8 @@ optionally with \textbf{links for loading and running} the code in the
             app(Y,Z,W).
     \end{prolog}
   \end{lstlisting}
-  In this environment and those in the rest in the \texttt{prologrun}
-  package you can use the standard options of the standard LaTeX
+  In this environment and those in the rest on this \texttt{prologrun}
+  package you can use the standard options of the LaTeX
   \texttt{lstlisting} package. For example, adding line numbers:
   \begin{prolog}[numbers=left]
     app([],X,X).
@@ -77,15 +79,29 @@ optionally with \textbf{links for loading and running} the code in the
   \end{lstlisting}
 
 \medskip
-\item[b)] Listing Prolog code inline such as this:
+\item[b)] Listing Prolog code from a \textbf{file}, such as this:
+  \prologinput[basicstyle=\ttfamily\small]{append.pl}
+  can be done using the \texttt{\textbackslash prologinput} command
+  (or equivalently \texttt{\textbackslash ciaoinput}):
+  \begin{lstlisting}
+\prologinput{append.pl}
+  \end{lstlisting}
+  As with the \texttt{prolog} environment, \texttt{lstlisting} options
+  are supported, e.g., adding line numbers:
+  \prologinput[numbers=left]{append.pl}
+  \begin{lstlisting}
+\prologinput[numbers=left]{append.pl}
+  \end{lstlisting}
+
+\medskip
+\item[c)] Listing Prolog code inline such as this:
   ... \prologinline{plus(0,Y,Y)} ... \\
-  can be done with the \verb+\prologinline+ command 
+  can be done with the \verb+\prologinline+ and \verb+\ciaoinline+ commands:
 \begin{lstlisting}
 ... \prologinline{plus(0,Y,Y)} ...
 \end{lstlisting}
 \end{itemize}
 
-\clearpage
 \section{Listings with auto-generated links to run the code}
 
 The simplest way to produce a listing with links to run the code is to
@@ -108,7 +124,26 @@ This can be easily produced with this LaTeX code:
 \end{lstlisting}
 
 \bigskip
-Some useful options:
+The file-based counterpart, \texttt{\textbackslash prologinputrunlink},
+does the same but reads the code directly from a file.  The playground
+extension (\texttt{.pl}, \texttt{.md}, \ldots) is taken automatically
+from the file's own extension, so no separate
+\texttt{\textbackslash setciaoplaygroundext} call is needed:
+
+\prologinputrunlink{append.pl}
+This is produced by:
+\begin{lstlisting}
+\prologinputrunlink{append.pl}
+\end{lstlisting}
+\clearpage
+As with \texttt{prologrunlink}, \texttt{lstlisting} options are
+supported, e.g.:
+\begin{lstlisting}
+\prologinputrunlink[numbers=left]{append.pl}
+\end{lstlisting}
+
+\bigskip
+Some useful additional points:
 \begin{itemize}
 \item The text that appears inside the button (``run'' by default) or
   the whole button can be changed with the
@@ -147,8 +182,19 @@ previous \texttt{prologrunlink} environment:
   \end{lstlisting}
   The \texttt{gencodelink} environment generates the link in the same
   way as \verb+\prologrunlink+, but \emph{without showing the
-    code}. It stores the link it in a command called
-  \verb+\thenormalizedlink+, which can be used later.%
+    code}. It stores the link in a command called
+  \verb+\thenormalizedlink+, which can be used later.
+
+  There is also a file-based version, \verb+\geninputcodelink+, which
+  reads the code from a file instead of from the document body, and
+  automatically derives the playground extension from the file's own
+  extension:
+  \begin{lstlisting}
+\geninputcodelink{append.pl}
+  \end{lstlisting}
+  This is otherwise equivalent to \texttt{gencodelink}: it stores the
+  generated link in \verb+\thenormalizedlink+ without printing any
+  code.%
   % 
   % \footnote{The \texttt{gencodelink} environment gathers the code
   %   inside it, URL-encodes it (equivalent to JavaScript's
@@ -237,9 +283,8 @@ app([X|Y],Z,[X|W]) :-
   \noindent
   note that the code loaded in the playground when the ``run'' link is
   pressed contains a module declaration and a comment that does not
-  appear in the code listed above. This can be done using the
+  appear in the code listed above. This can be done for example using the
   \texttt{gencodelink} and \texttt{prologrun} environments as follows:
-\clearpage    
 \begin{lstlisting}
 \begin{gencodelink}
 :- module(_,_,[]). % This line is not visible in the PDF
@@ -310,7 +355,6 @@ Load (press **?**) and try for example:
 \setciaoplaygroundext{.pl}
   % 
 For example, this code:
-\clearpage
 \begin{lstlisting}
 \setciaoplaygroundext{.md}
 \begin{gencodelink}
@@ -361,8 +405,37 @@ app([X|Y],Z,[X|W]) :-
 Press \runlink{\thenormalizedlink} to run the code above.
 \end{lstlisting}
 
-\clearpage
-\item[g)] This final example loads a program with a proof into the playground:
+\medskip
+\item[g)] These patterns again work also with files. For example, below
+  \verb+\geninputcodelink+ generates the link from a file, and
+  \verb+\prologrun+ typesets an abridged version with the run button:
+
+\geninputcodelink{append.pl}
+\medskip
+\begin{prologrun}
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prologrun}
+  \noindent
+  This is produced by:
+  \begin{lstlisting}
+\geninputcodelink{append.pl}
+\begin{prologrun}
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prologrun}
+  \end{lstlisting}
+  As before, \texttt{lstlisting} options are supported for the listing,
+  e.g.:
+  \begin{lstlisting}
+\geninputcodelink{append.pl}
+\prologinputrun[numbers=left]{append.pl}
+  \end{lstlisting}
+
+\clearpage  
+\item[h)] This final example loads a program with a (portion of a) proof into the playground:
 
 \setciaoplaygroundurl{https://ciao-lang.org/playground/lptp.html}
 \begin{prologrunlink}[basicstyle=\ttfamily\small,numbers=left]
