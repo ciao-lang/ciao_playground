@@ -1,1 +1,0 @@
-../ciaowasm/build.sh
