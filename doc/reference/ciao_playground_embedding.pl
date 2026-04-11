@@ -206,17 +206,24 @@ or
 @end{verbatim}
 
 Can be used for listing code with syntactic coloring (no run link).
-@end{itemize}
 
 Note: this and the rest of the formatting environments below can
-take lstlistings options such as, e.g.:
+take @tt{lstlistings} options such as, e.g.:
 @begin{verbatim}
 \\begin{prolog}[basicstyle=\\ttfamily\\small,numbers=left]
   ...Prolog code...
 \\end{prolog}
 @end{verbatim}
 
-@begin{itemize}
+@item
+@begin{verbatim}
+\\usepackage[nociaoenv]{prologrun}
+@end{verbatim}
+
+If the @tt{nociaoenv} option is present the
+@tt{\\\\begin\\{ciao\\}}/@tt{\\\\end\\{ciao\\}} environment will not be
+defined. This is useful if defining a @tt{\\\\ciao} command to avoid
+the name clash.
 
 @item
 @begin{verbatim}
@@ -279,7 +286,7 @@ Computes a playground URL from the code within it, leaving it in
 
 @item
 @begin{verbatim}
-\\geninputcodelink[<lst-opts>]{<file>}
+\\geninputcodelink{<file>}
 @end{verbatim}
 
 File-based version of @tt{gencodelink}. Reads the code from
