@@ -3,9 +3,11 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 1.6 - Apr 11 2026                                  }
+\typeout{ Version 1.7 - May 05 2026                                  }
 \typeout{************************************************************}
 
+% Version 1.7 - May 05 2026 - MH - corrected error in UTF-8 support:
+%               Was not treating " correctly for \texttt
 % Version 1.6 - Apr 11 2026 - MH - corrected error in
 %                \geninputcodelink: does not use [<lst-opts>].
 %               Added [nociaoenv] option.
@@ -342,8 +344,9 @@
     {ẞ}{{\SS}}1  {ç}{{\c{c}}}1 {Ç}{{\c{C}}}1 {ø}{{\o}}1 {Ø}{{\O}}1
     {å}{{\aa}}1  {Å}{{\AA}}1  {ã}{{\~a}}1  {õ}{{\~o}}1  {Ã}{{\~A}}1
     {Õ}{{\~O}}1  {ñ}{{\~n}}1  {Ñ}{{\~N}}1  {¿}{{?`}}1  {¡}{{!`}}1
-    {„}{\quotedblbase}1 {"}{\textquotedblleft}1 {–}{$-$}1
-    {°}{{\textdegree}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1
+    {„}{\quotedblbase}1
+    % {"}{\textquotedblleft}1 % <- Messes up "
+    {–}{$-$}1 {°}{{\textdegree}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1
     {£}{{\pounds}}1  {©}{{\copyright}}1  {®}{{\textregistered}}1
     {«}{{\guillemotleft}}1  {»}{{\guillemotright}}1  {Ð}{{\DH}}1  {ð}{{\dh}}1
     {Ý}{{\'Y}}1  {ý}{{\'y}}1  {Þ}{{\TH}}1  {þ}{{\th}}1  {Ă}{{\u{A}}}1
