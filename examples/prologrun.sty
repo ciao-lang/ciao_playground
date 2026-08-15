@@ -3,9 +3,10 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 1.7 - May 05 2026                                  }
+\typeout{ Version 1.8 - Aug 15 2026                                  }
 \typeout{************************************************************}
 
+% Version 1.8 - Aug 15 2026 - MH - keep spaces better
 % Version 1.7 - May 05 2026 - MH - corrected error in UTF-8 support:
 %               Was not treating " correctly for \texttt
 % Version 1.6 - Apr 11 2026 - MH - corrected error in
@@ -235,6 +236,7 @@
   % 
   tabsize=4,
   breaklines=true,breakatwhitespace=true,
+  keepspaces=true,
   % 
   showlines=true,
   showspaces=false,
@@ -389,7 +391,7 @@
 % The \ciaoinline / \prologinline commands can be used for typesetting
 % Prolog code inline with syntactic coloring
 % Usage: \ciaoinline{<Code>} or \prologinline{<Code>}
-\newcommand{\ciaoinline}[1]{\fcolorbox{ciaoframe}{white}{\lstinline[mathescape]!#1!}}
+\newcommand{\ciaoinline}[1]{\fcolorbox{ciaoframe}{white}{\lstinline[mathescape,language=Ciao]!#1!}}
 \newcommand{\prologinline}[1]{\ciaoinline{#1}}
 
 % File-based versions of ciao/prolog environments (like lstinputlisting).
