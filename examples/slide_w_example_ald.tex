@@ -1,0 +1,177 @@
+\documentclass{beamer}
+
+\usepackage{prologrun}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
+\begin{frame}[fragile]
+  \frametitle{A Simple Logic Program}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+\item A simple set of facts and rules (i.e., a logic program):
+
+
+\begin{prolog}[basicstyle=\tiny\ttfamily]
+father_of(john,peter).        grandfather_of(L,M) :- father_of(L,N),
+father_of(john,mary).                                father_of(N,M).
+father_of(peter,michael).     grandfather_of(X,Y) :- father_of(X,Z),
+                                                     mother_of(Z,Y).
+mother_of(mary, david).
+\end{prolog}
+
+\item Some queries and answers:
+\begin{prolog}[basicstyle=\tiny\ttfamily]
+?- father_of(john, peter).    ?- grandfather_of(X, michael).  
+yes                           X = john                        
+                                                              
+?- father_of(john, david).    ?- grandfather_of(X, Y).        
+no                            X = john, Y = michael ;         
+                              X = john, Y = david             
+?- father_of(john, X).                                        
+X = peter ;                   ?- grandfather_of(X, X).        
+X = mary                      no                              
+\end{prolog}
+%%%%%%%%%%%%%%% Online version %%%%%%%%%%%%%%%%
+\begin{gencodelink}
+:- module(_,_,[sr/bfall]).
+
+% The classic family database:
+
+father_of(john, peter).
+father_of(john, mary).
+father_of(peter, michael). 
+
+mother_of(mary, david).
+mother_of(jill, john).
+
+grandfather_of(L,M) :-
+    father_of(L,N),
+    father_of(N,M).
+grandfather_of(X,Y) :-
+    father_of(X,Z),
+    mother_of(Z,Y).  
+
+% Some queries:
+%
+% ?- father_of(john,peter).
+% ?- father_of(john,david).
+% ?- father_of(john,X).
+% ?- grandfather_of(X,michael).
+% ?- grandfather_of(X,Y).
+% ?- grandfather_of(X,X).
+
+\end{gencodelink}
+
+%%%%%%%%%%%%%%% Link %%%%%%%%%%%%%%%%
+\hfill Click here to run this program: \runlinkbutton
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    
+\item Try to write the rules for \prologinline{grandmother\_of(X,Y)}. 
+
+\item Also for \prologinline{parent/2}, \prologinline{ancestor/2},
+  \prologinline{related/2} (have a common ancestor). 
+
+% %%%%%%%%%%%%%%% ALD Exercise %%%%%%%%%%%%%%%%
+\setciaoplaygroundext{.md}
+\begin{gencodelink}
+\title Exercise:
+
+Given the basic family database in the slide, write here the rules for
+@tt{ancestor/2} (hint: use @tt{parent/2}):
+
+```ciao {runnable}
+:- module(_, _, [assertions,sr/afall]).
+
+:- test ancestor(john, michael) + not_fails.
+:- test ancestor(john, elisabeth) + fails.
+:- test ancestor(john, david) + not_fails.
+:- test ancestor(X, elisabeth) + fails.
+:- test ancestor(X, michael) + not_fails.
+
+%! \begin{hint}
+father_of(john, peter).
+father_of(john, mary).
+father_of(peter, michael). 
+
+mother_of(mary, david).
+mother_of(jill, john).
+
+grandfather_of(L,M) :-
+    father_of(L,N),
+    father_of(N,M).
+grandfather_of(X,Y) :-
+    father_of(X,Z),
+    mother_of(Z,Y).  
+
+parent(X,Y) :- ...
+    
+ancestor(X,Y) :- ...
+%! \end{hint}
+
+%! \begin{solution}
+father_of(john, peter).
+father_of(john, mary).
+father_of(peter, michael). 
+
+mother_of(mary, david).
+mother_of(jill, john).
+
+grandfather_of(L,M) :-
+    father_of(L,N),
+    father_of(N,M).
+grandfather_of(X,Y) :-
+    father_of(X,Z),
+    mother_of(Z,Y).  
+
+parent(X,Y) :- father_of(X,Y).
+parent(X,Y) :- mother_of(X,Y).
+
+ancestor(X,Y) :- parent(X,Y).
+ancestor(X,Y) :- parent(X,Z), ancestor(Z,Y).
+%! \end{solution}
+```
+
+- Click on the thinking face to load your solution and run some tests.
+- You can also click on the arrow and load the program into the
+  playground for further exploration.
+- Show solution will replace you solution with the correct one.
+
+Some queries to try: 
+
+```ciao {runnable}
+?- ancestor(john,michael).
+```
+```ciao {runnable}
+?- ancestor(john,elisabeth).
+```
+```ciao {runnable}
+?- ancestor(john,X).
+```
+```ciao {runnable}
+?- ancestor(X,elisabeth).
+```
+```ciao {runnable}
+?- ancestor(X,michael).
+```
+```ciao {runnable}
+?- ancestor(X,Y).
+```
+
+\end{gencodelink}
+\setciaoplaygroundext{.pl}
+
+%%%%%%%%%%%%%%% Link %%%%%%%%%%%%%%%%
+\hfill Click here to do this exercise: \runlinkbutton
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{itemize}
+\end{frame}
+\end{document}
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: t
+%%% End:
