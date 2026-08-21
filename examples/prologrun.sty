@@ -3,9 +3,35 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 1.8 - Aug 15 2026                                  }
+\typeout{ Version 2.1 - Aug 21 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.1 - Aug 21 2026 - MH - Added ext=<ext> option similarly to
+%               ciaoplaygroundext=<ext>, for brevity and matching the 
+%               the name of the field it sets in the generated URL.
+%               The long form is still accepted, as an alias.
+% Version 2.0 - Aug 21 2026 - MH - runlink is now an option, which
+%               is more uniform:   \begin{prolog}[runlink] ... 
+%               does the same as the prologrunlink command. Same with 
+%               \prologinputrunlink.  Works for prolog, ciao,
+%               \prologinput and \ciaoinput, and combines with the other
+%               options. runlink=false also accepted. prologrunlink/
+%               gencodelink environments and \prolog*runlink commands 
+%               remain, for backwards compatibility.  
+% Version 1.9 - Aug 20 2026 - MH - Added \prologrunsavefilenames{on|off}
+%               switch (default on).  When on, the URL carries the source
+%               file name (path relative to where LaTeX runs) in a
+%               filename=<name> field.  The old, unconditional &file=
+%               parameter is renamed to &filename= and is now controlled
+%               by this switch.  File-based commands use their own file
+%               argument; for the prologrunlink/gencodelink environments
+%               the name is given either with \prologrunfilename{<name>}
+%               or as a filename=<name> option in [...].
+%               The ext= field now also follows the extension of a supplied
+%               file name (so a .md name opens as an ALD notebook), and can
+%               be set per command/environment with an ext=<ext> option
+%               in [...], which leaves the global value established by
+%               \setciaoplaygroundext untouched.
 % Version 1.8 - Aug 15 2026 - MH - keep spaces better
 % Version 1.7 - May 05 2026 - MH - corrected error in UTF-8 support:
 %               Was not treating " correctly for \texttt
@@ -76,10 +102,22 @@
 %   ...Prolog code...
 % \end{prolog}
 
+% \begin{prolog}[runlink]
+%   ...Prolog code...
+% \end{prolog}
+%
+% Adding the runlink option typesets the code AND includes a button to run
+% it in the playground, i.e., it does the same as the prologrunlink
+% environment further below.  It combines with the other options, e.g.
+% \begin{ciao}[runlink,numbers=left,filename=append.pl]
+% runlink=false is also accepted, and is the same as leaving it out.
+
 % \prologinput[<lst-opts>]{<file>}  or  \ciaoinput[<lst-opts>]{<file>}
 %
 % File-based versions of the prolog/ciao environments (like lstinputlisting).
-% Typeset code from a file with syntactic coloring (no run link).
+% Typeset code from a file with syntactic coloring (no run link), or with a
+% run link if given the runlink option, i.e., \prologinput[runlink]{<file>}
+% does the same as \prologinputrunlink{<file>}.
 
 % \ciaoinline{<Code>} or \prologinline{<Code>}
 %
@@ -105,25 +143,63 @@
 % Typesets the code and includes a button to run it in the playground.
 % It generates the link automatically from the code
 % (and also sets \thenormalizedlink, see below).
+% This is the same as \begin{prolog}[runlink] above, which is now the
+% preferred way of writing it; this environment is kept unchanged for
+% backwards compatibility.
 
 % \prologinputrunlink[<lst-opts>]{<file>}
 %
 % Same as prologrunlink but reads the code from a file (like lstinputlisting).
 % Typesets the code and includes a button to run it in the playground.
 % The playground extension is taken from the file's own extension.
+% Same as \prologinput[runlink]{<file>}, kept for backwards compatibility.
 
 % \setciaoplaygroundext{.md}
-% 
+%
 % Sets the mode the playground will be opened in
 % (e.g., .pl for Prolog code, .md for ALD notebooks).
 % Should be set correctly before any link-generating command.
+% This is only the fallback: when the source file name is known (either
+% because the command takes a file, or because one was supplied, see
+% \prologrunfilename below) its own extension is used instead, so a .md
+% file opens as an ALD notebook with no \setciaoplaygroundext call needed.
+% The extension can also be set for one command/environment only, by
+% giving an ext=<ext> option among its [...] options, e.g.
+%   \begin{prolog}[runlink,ext=.md]
+% which is useful when no file name is available.  That option overrides
+% both of the above, and leaves the global value set with
+% \setciaoplaygroundext untouched, i.e., still in force afterwards.
+% Both .md and md are accepted.  ciaoplaygroundext=<ext> is also accepted,
+% as a long-form alias of ext=<ext>.
 
-% \begin{gencodelink}
+% \prologrunsavefilenames{off}  (or {on}, the default)
+%
+% Turns off (or on) recording of the source file name in generated URLs.
+% While on, every generated URL gains a filename=<name> field carrying the
+% name of the file the code came from, with the path as given, i.e.
+% relative to the directory where LaTeX is run.
+% The commands that already take a file (\prologinputrunlink,
+% \geninputcodelink) use their own file argument.  The environments that
+% do not (prologrunlink, gencodelink) take the name from either
+% \prologrunfilename{<name>} or a filename=<name> option in [...].
+
+% \prologrunfilename{<name>}
+%
+% Supplies the source file name for the next prologrunlink or gencodelink
+% environment, which have no file argument of their own.  It applies only
+% to that next environment.  Giving filename=<name> among that
+% environment's [...] options does the same thing, and takes precedence:
+%   \begin{prologrunlink}[basicstyle=\ttfamily\small,filename=hello.pl]
+% Has no effect while \prologrunsavefilenames{off} is in force.
+
+% \begin{gencodelink}          or  \begin{gencodelink}[filename=<name>]
 % %   ...Prolog or ALD notebook code...
 % \end{gencodelink}
 %
 % Computes a playground URL from the code within it, leaving it in
 % \thenormalizedlink, but without printing the code.
+% filename=<name> is the only option understood here (the code is not
+% typeset, so lstlistings options would have nothing to act on).
 
 % \geninputcodelink{<file>}
 %
@@ -396,7 +472,9 @@
 
 % File-based versions of ciao/prolog environments (like lstinputlisting).
 % Usage: \ciaoinput[<lst-opts>]{<file>}  or  \prologinput[<lst-opts>]{<file>}
-\NewDocumentCommand{\ciaoinput}{ O{} m }
+% This is the plain listing case; \ciaoinput itself is defined further below,
+% and dispatches here or to \prologinputrunlink depending on the options.
+\NewDocumentCommand{\ciaoplayinput@plain}{ O{} m }
 {%
   \def\ciaoinput@lstopts{#1}%
   \ifx\ciaoinput@lstopts\@empty
@@ -561,6 +639,26 @@
 \ior_new:N \l__ciaoplay_in_ior
 \iow_new:N \l__ciaoplay_out_iow
 
+% Filename-saving switch (see \prologrunsavefilenames).  When false no
+% filename= field is emitted at all.  Default: on.
+\bool_new:N \g__ciaoplay_savefilenames_bool
+\bool_gset_true:N \g__ciaoplay_savefilenames_bool
+% Pending source-file name for the next URL built from a verbatim buffer.
+% Set by \prologrunfilename or by a filename=<name> option in [...], and
+% cleared again once consumed so it cannot leak into a later environment.
+\tl_new:N \g__ciaoplay_filename_tl
+% Pending playground extension given as an ext=<ext> option in
+% [...].  Like the above it applies to one command/environment only: it is
+% cleared once consumed and never touches the global \ciaoplayext, so what
+% \setciaoplaygroundext established stays in force afterwards.
+\tl_new:N \g__ciaoplay_optext_tl
+% The extension actually used for the URL just built (see resolution below).
+\tl_new:N \l__ciaoplay_ext_tl
+% Whether the option list just scanned asked for a run link, i.e. carried a
+% bare `runlink' key (or runlink=true).  This is what makes
+% \begin{prolog}[runlink] behave as \begin{prologrunlink}.
+\bool_new:N \g__ciaoplay_runlink_bool
+
 \cs_new:Npn \__ciaoplay_hex_two:n #1
   {
     \int_compare:nNnTF {#1} < {16}
@@ -620,6 +718,109 @@
     \tl_gset_eq:NN \g__ciaoplay_encoded_file_tl \l__ciaoplay_line_acc_tl
   }
 
+% Scan an lstlistings-style option list (#1) for the two options this package
+% understands, filename=<name> and ext=<ext>, recording them in
+% \g__ciaoplay_filename_tl / \g__ciaoplay_optext_tl.  \keyval_parse:nnn walks
+% the list without expanding values, so other options (basicstyle=\ttfamily
+% \large, literate={..}{..}1, ...) are simply ignored and never executed here.
+% An explicit filename= option overrides a preceding \prologrunfilename.
+% Keys given without a value: only `runlink' is of interest here.
+\cs_new_protected:Npn \__ciaoplay_kv_novalue:n #1
+  {
+    \str_if_eq:nnT {#1} { runlink }
+      { \bool_gset_true:N \g__ciaoplay_runlink_bool }
+  }
+\cs_new_protected:Npn \__ciaoplay_kv_value:nn #1#2
+  {
+    % runlink=true / runlink=false, for symmetry with the bare form
+    \str_if_eq:nnT {#1} { runlink }
+      {
+        \str_if_eq:nnTF {#2} { false }
+          { \bool_gset_false:N \g__ciaoplay_runlink_bool }
+          { \bool_gset_true:N \g__ciaoplay_runlink_bool }
+      }
+    \str_if_eq:nnT {#1} { filename }
+      { \tl_gset:Nn \g__ciaoplay_filename_tl {#2} }
+    % ext= is the short name; ciaoplaygroundext= is kept as an alias, both
+    % because it mirrors \setciaoplaygroundext and as an escape hatch should
+    % the (rather generic) ext ever be claimed by lstlistings itself.
+    \bool_lazy_or:nnT
+      { \str_if_eq_p:nn {#1} { ext } }
+      { \str_if_eq_p:nn {#1} { ciaoplaygroundext } }
+      {
+        % Accept both .md and md, storing exactly one leading dot, so that
+        % the option reads the same as \setciaoplaygroundext{.md}.
+        \tl_if_head_eq_charcode:nNTF {#2} .
+          { \tl_gset:Nn \g__ciaoplay_optext_tl {#2} }
+          { \tl_gset:Nn \g__ciaoplay_optext_tl { .#2 } }
+      }
+  }
+\cs_new_protected:Npn \__ciaoplay_scan_opts:n #1
+  {
+    % runlink is a property of this option list alone, so start from false;
+    % the filename/ext ones may also come from \prologrunfilename etc. and
+    % are therefore left alone here (they are cleared once consumed instead).
+    \bool_gset_false:N \g__ciaoplay_runlink_bool
+    \keyval_parse:nnn
+      { \__ciaoplay_kv_novalue:n } { \__ciaoplay_kv_value:nn } {#1}
+  }
+
+% Resolve the extension to put in the URL's ext= field.  Precedence:
+%   1) an ext=<ext> option, if one was given;
+%   2) otherwise the extension of the recorded source file name, if it has
+%      one -- so a .md file opens as an ALD notebook without further ado;
+%   3) otherwise the fallback #1 passed by the caller (the global
+%      \ciaoplayext for the environments, the file's own extension for the
+%      file-based commands).
+% The result is left in \l__ciaoplay_ext_tl.  \filename@parse is LaTeX's own
+% path splitter, so directories in the name are handled correctly (a name
+% like v1.2/plain has no extension, the dot belongs to the directory).  Note
+% that it signals "no extension" by letting \filename@ext be \relax rather
+% than empty, so that case has to be tested for separately.
+\cs_new_protected:Npn \__ciaoplay_resolve_ext:n #1
+  {
+    \tl_if_empty:NTF \g__ciaoplay_optext_tl
+      {
+        \tl_set:Nn \l__ciaoplay_ext_tl {#1}
+        \tl_if_empty:NF \g__ciaoplay_filename_tl
+          {
+            \exp_args:NV \filename@parse \g__ciaoplay_filename_tl
+            \token_if_eq_meaning:NNF \filename@ext \relax
+              {
+                \tl_if_empty:NF \filename@ext
+                  { \tl_set:Nx \l__ciaoplay_ext_tl { .\filename@ext } }
+              }
+          }
+      }
+      { \tl_set_eq:NN \l__ciaoplay_ext_tl \g__ciaoplay_optext_tl }
+  }
+
+% Discard the per-command options once the URL has been built, so that
+% neither of them can leak into a later command or environment.
+\cs_new_protected:Npn \__ciaoplay_clear_opts:
+  {
+    \tl_gclear:N \g__ciaoplay_filename_tl
+    \tl_gclear:N \g__ciaoplay_optext_tl
+  }
+
+% Append &filename=<percent-encoded name> to \l__ciaoplay_url_tl, but only
+% when filename saving is enabled and a non-empty name (#1) is available.
+\cs_new_protected:Npn \__ciaoplay_append_filename:n #1
+  {
+    \bool_if:NT \g__ciaoplay_savefilenames_bool
+      {
+        \tl_if_blank:nF {#1}
+          {
+            \__ciaoplay_encode_filename:n {#1}
+            \tl_put_right:Nx \l__ciaoplay_url_tl
+              {
+                \c_ampersand_str filename=
+                \tl_use:N \g__ciaoplay_encoded_file_tl
+              }
+          }
+      }
+  }
+
 % Build a playground URL from a fancyvrb SaveVerbatim buffer (#1 = buffer
 % name, #2 = playground extension e.g. .pl).  Hooks into fancyvrb's internal
 % FV@ProcessLine callback inside a group so the override is local: each line
@@ -638,13 +839,21 @@
       % Replay the saved verbatim buffer through the overridden callback
       \exp_args:Nx \use:c {FV@SV@#1}
     \group_end:
+    % #2 (the global \ciaoplayext) is only the fallback here: a
+    % ext= option, or the extension of a supplied file name,
+    % takes precedence over it.
+    \__ciaoplay_resolve_ext:n {#2}
     % Assemble the final URL
     \tl_set:Nx \l__ciaoplay_url_tl
       {
         \ciaoplayurl?code=
         \tl_use:N \g__ciaoplay_encoded_tl
-        \c_ampersand_str ext=\tl_to_str:n {#2}
+        \c_ampersand_str ext=\tl_to_str:N \l__ciaoplay_ext_tl
       }
+    % There is no file to take a name from here, so use the one supplied by
+    % \prologrunfilename or a filename= option, then clear it for the next use.
+    \exp_args:NV \__ciaoplay_append_filename:n \g__ciaoplay_filename_tl
+    \__ciaoplay_clear_opts:
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
 
@@ -653,7 +862,7 @@
 % as verbatim strings (all catcode 12) — preserving leading spaces that
 % \ior_map_inline:Nn would drop under \ExplSyntaxOn's catcode-9 spaces.
 % Trailing whitespace on each line is stripped before encoding.
-% Also encodes the bare filename and appends it as &file=<name>.
+% When filename saving is on, the file name is appended as &filename=<name>.
 \cs_new_protected:Npn \__ciaoplay_build_url_from_file:nn #1#2
   {
     \tl_gclear:N \g__ciaoplay_encoded_tl
@@ -666,16 +875,23 @@
         \tl_gput_right:Nn \g__ciaoplay_encoded_tl {\c_percent_str 0A}
       }
     \ior_close:N \l__ciaoplay_in_ior
-    % Encode the filename separately for the &file= parameter
-    \__ciaoplay_encode_filename:n {#1}
+    % #2 is the file's own extension, which is the right answer unless a
+    % ext= option, or a filename= option naming a file with a
+    % different extension, says otherwise.
+    \__ciaoplay_resolve_ext:n {#2}
     % Assemble the final URL
     \tl_set:Nx \l__ciaoplay_url_tl
       {
         \ciaoplayurl?code=
         \tl_use:N \g__ciaoplay_encoded_tl
-        \c_ampersand_str ext=\tl_to_str:n {#2}
-        \c_ampersand_str file=\tl_use:N \g__ciaoplay_encoded_file_tl
+        \c_ampersand_str ext=\tl_to_str:N \l__ciaoplay_ext_tl
       }
+    % The file argument #1 is already relative to where LaTeX runs, so it is
+    % the name to record; an explicit filename= option still takes precedence.
+    \tl_if_empty:NTF \g__ciaoplay_filename_tl
+      { \__ciaoplay_append_filename:n {#1} }
+      { \exp_args:NV \__ciaoplay_append_filename:n \g__ciaoplay_filename_tl }
+    \__ciaoplay_clear_opts:
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
 
@@ -712,7 +928,50 @@
   { \exp_args:Nee \__ciaoplay_build_url_from_file:nn {#1} {#2} }
 \cs_new_protected:Npn \ciaoplaywritesavedtofile #1#2
   { \exp_args:Nee \__ciaoplay_write_saved_to_file:nn {#1} {#2} }
+
+% \prologrunsavefilenames{on} / {off} -- turn recording of source file names
+% in generated URLs on or off (default: off).  When on, every generated URL
+% gains a filename=<name> field holding the source file name, with the path
+% as given, i.e. relative to the directory where LaTeX is run.
+\NewDocumentCommand{\prologrunsavefilenames}{ m }
+  {
+    \str_case:nnF {#1}
+      {
+        { on }  { \bool_gset_true:N  \g__ciaoplay_savefilenames_bool }
+        { off } { \bool_gset_false:N \g__ciaoplay_savefilenames_bool }
+      }
+      { \PackageError{prologrun}
+          { Unknown~argument~'#1'~for~\string\prologrunsavefilenames }
+          { Use~\string\prologrunsavefilenames{on}~or~{off}. } }
+  }
+
+% \prologrunfilename{<name>} -- supply the source file name for the next
+% prologrunlink/gencodelink environment (which have no file of their own).
+% Consumed and cleared by the next URL built, so it never leaks onwards.
+% Equivalent to giving filename=<name> in that environment's [...] options.
+\NewDocumentCommand{\prologrunfilename}{ m }
+  { \tl_gset:Nn \g__ciaoplay_filename_tl {#1} }
+
+% Public wrapper around the option scanner, for the environments to pick a
+% filename=<name> entry out of their lstlistings option list.
+\NewDocumentCommand{\ciaoplayscanopts}{ m }
+  { \__ciaoplay_scan_opts:n {#1} }
+% Branch on whether the last \ciaoplayscanopts saw a runlink option.
+% Usage: \ciaoplayifrunlink{<then>}{<else>}
+\NewDocumentCommand{\ciaoplayifrunlink}{ m m }
+  { \bool_if:NTF \g__ciaoplay_runlink_bool {#1} {#2} }
 \ExplSyntaxOff
+
+% Declare the options this package adds as real listings keys so that
+% lstlistings itself does not choke on them when the option list is later
+% handed to \lstset/\lstinputlisting.  Their values are picked up separately
+% (before the URL is built) by \ciaoplayscanopts, so here the keys only need
+% to be accepted and ignored.  runlink also gets a default value, so that it
+% can be given bare, without an `=', as in \begin{prolog}[runlink].
+\lst@Key{filename}{}{}
+\lst@Key{ext}{}{}
+\lst@Key{ciaoplaygroundext}{}{}   % long-form alias of ext, see the scanner
+\lst@Key{runlink}{}[t]{}
 % Delete a file via the shell (requires -shell-escape / --enable-write18).
 % On Unix/Mac: rm -f removes the file.
 % On Windows: \write18 is either disabled (silent no-op) or rm is not found
@@ -723,13 +982,31 @@
 % within it and leaves the link in \thenormalizedlink but does not
 % print the code
 % Usage:
-% \begin{gencodelink}
+% \begin{gencodelink}            or  \begin{gencodelink}[filename=<name>]
 %   ...Prolog code...
 % \end{gencodelink}
 % \begin{prologrun} ... \end{prologrun}
+% The only option understood here is filename=<name> (the code is not
+% typeset, so lstlistings options would have nothing to act on).
 
-\newenvironment{gencodelink}
-{%
+\newenvironment{gencodelink}{%
+  % Same [optional args] probe as prologrunlink: make end-of-line active
+  % while looking ahead for [...] so the check is end-of-line safe.
+  \catcode`\^^M=\active
+  \@ifnextchar[%
+    {\catcode`\^^M=5 \gencodelink@begin}%
+    {\catcode`\^^M=5 \gencodelink@begin[]}%
+}{%
+\end{SaveVerbatim}%
+  \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
+  \codelink{\ciaoplaygroundlasturl}%
+  \xdef\thenormalizedlink{\thenormalizedlink}%
+}
+
+\def\gencodelink@begin[#1]{%
+  % Pick up a filename=<name> option, if any, before the URL is built at
+  % \end{gencodelink}. Overrides a preceding \prologrunfilename.
+  \ciaoplayscanopts{#1}%
   \VerbatimEnvironment%
   \stepcounter{ciaoplayground}%
   \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
@@ -739,12 +1016,6 @@
     \count@=127\relax
     \loop\advance\count@ by 1\catcode\count@=12\relax
     \ifnum\count@<255\repeat}]{\ciaoplaysavename}%
-  }
-  {%
-\end{SaveVerbatim}%
-  \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
-  \codelink{\ciaoplaygroundlasturl}%
-  \xdef\thenormalizedlink{\thenormalizedlink}%
 }
 
 % The \geninputcodelink command computes a playground URL from the
@@ -757,6 +1028,9 @@
 
 \NewDocumentCommand{\geninputcodelink}{ O{} m }
 {%
+  % A filename=<name> option overrides the recorded name, for the case where
+  % the file to read differs from the name that should appear in the URL.
+  \ciaoplayscanopts{#1}%
   \filename@parse{#2}%
   \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
   \codelink{\ciaoplaygroundlasturl}%
@@ -781,12 +1055,18 @@
     {\catcode`\^^M=5 \prologrunlink@begin}%
     {\catcode`\^^M=5 \prologrunlink@begin[]}%
 }{%
+  \prologrunlink@end
+}
+
+% The end code, factored out so that the prolog/ciao environments can reuse
+% it when they are given the runlink option (see \ciaoplaymakerunlink).
+\def\prologrunlink@end{%
   \end{SaveVerbatim}%
   \ciaoplaywritesavedtofile{\ciaoplaysavename}{\ciaoplaytmpfile}%
-  % 
+  %
   \vspace*{1mm}%
   \hfill\vspace*{-5mm}%
-  % 
+  %
   \ciaoplaybuildurl{\ciaoplaysavename}{\ciaoplayext}%
   \codelink{\ciaoplaygroundlasturl}%
   \href{\thenormalizedlink}{\runlinkbuttonbody}%
@@ -804,6 +1084,9 @@
 
 \def\prologrunlink@begin[#1]{%
   \def\prologrunlink@lstopts{#1}%
+  % Pick up a filename=<name> option, if any, before the URL is built at
+  % \end{prologrunlink}. Overrides a preceding \prologrunfilename.
+  \ciaoplayscanopts{#1}%
   \VerbatimEnvironment
   \stepcounter{ciaoplayground}%
   \edef\ciaoplaysavename{ciaoplay@\theciaoplayground}%
@@ -837,6 +1120,8 @@
 {%
   \vspace*{1mm}%
   \hfill\vspace*{-5mm}%
+  % A filename=<name> option overrides the recorded name (see \geninputcodelink)
+  \ciaoplayscanopts{#1}%
   \filename@parse{#2}%
   \ciaoplaybuildurlfromfile{#2}{.\filename@ext}%
   \codelink{\ciaoplaygroundlasturl}%
@@ -848,6 +1133,78 @@
     \lstset{language=Ciao}%
     \expandafter\lstinputlisting\expandafter[\prologinputrunlink@lstopts]{#2}%
   \fi
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% runlink as an option of the plain listing environments and commands
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% With options now available throughout, the run link is more naturally an
+% option of the plain listing environments than a separate environment:
+%   \begin{prolog}[runlink] ... \end{prolog}
+% does the same as \begin{prologrunlink} ... \end{prologrunlink}, and may be
+% combined with the usual options and with those of this package, e.g.
+%   \begin{ciao}[runlink,numbers=left,filename=append.pl]
+% The prologrunlink/gencodelink environments and the \prolog*runlink commands
+% remain available and unchanged, for backwards compatibility.
+%
+% The two paths are quite different -- a plain listing is typeset directly by
+% lstlistings, whereas a run link needs the code captured verbatim first (see
+% prologrunlink) -- so the choice has to be made before the body is read.
+% \ciaoplaymakerunlink therefore replaces the environment created by
+% \lstnewenvironment with one that first looks at the options and then hands
+% over to whichever of the two applies. The original is kept under
+% \ciaoplay@plain@<name> and is still what does the work in the plain case,
+% so ordinary listings behave exactly as they did (in particular they do not
+% go through a temporary file).
+
+\def\ciaoplay@dispatchend{}
+
+\newcommand\ciaoplaymakerunlink[1]{%
+  \expandafter\let\csname ciaoplay@plain@#1\expandafter\endcsname\csname #1\endcsname
+  \renewenvironment{#1}{\ciaoplay@dispatch{#1}}{\ciaoplay@dispatchend}%
+}
+
+% Look for [<opts>], keeping end-of-line safe while doing so (as in
+% prologrunlink: the body starts on the next line, so ^^M must not be
+% swallowed while peeking).
+\def\ciaoplay@dispatch#1{%
+  \def\ciaoplay@envname{#1}%
+  \catcode`\^^M=\active
+  \@ifnextchar[%
+    {\catcode`\^^M=5 \ciaoplay@dispatch@}%
+    {\catcode`\^^M=5 \ciaoplay@dispatch@[]}%
+}
+
+\def\ciaoplay@dispatch@[#1]{%
+  \ciaoplayscanopts{#1}%
+  \ciaoplayifrunlink
+    {% Run link wanted: reuse the prologrunlink machinery as it stands.
+     % \VerbatimEnvironment inside prologrunlink@begin makes the verbatim
+     % scanner stop at \end{<this environment>}, so no renaming is needed.
+     \global\let\ciaoplay@dispatchend\prologrunlink@end
+     \prologrunlink@begin[#1]}%
+    {% Plain listing: hand over to the saved lstlistings environment, which
+     % installs its own \end<name> code, so nothing is left for us to do.
+     \global\let\ciaoplay@dispatchend\relax
+     \csname ciaoplay@plain@\ciaoplay@envname\endcsname[language=Ciao,#1]}%
+}
+
+\ciaoplaymakerunlink{prolog}
+\ifprologrun@nociaoenv
+\else
+  \ciaoplaymakerunlink{ciao}
+\fi
+
+% Same for the file-based commands: \prologinput[runlink]{f} is
+% \prologinputrunlink{f}, and likewise for \ciaoinput.  (\prologinput is
+% defined in terms of \ciaoinput, so it follows automatically.)
+\NewDocumentCommand{\ciaoinput}{ O{} m }
+{%
+  \ciaoplayscanopts{#1}%
+  \ciaoplayifrunlink
+    {\prologinputrunlink[#1]{#2}}%
+    {\ciaoplayinput@plain[#1]{#2}}%
 }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

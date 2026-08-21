@@ -6,7 +6,7 @@
 
 :- doc(module,"
 
-@includecode{factorial_peano_iso}
+@includecode{factorial_peano_iso_source}
 
 ").
 

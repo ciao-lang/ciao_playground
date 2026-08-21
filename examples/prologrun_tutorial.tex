@@ -2,16 +2,20 @@
 
 \usepackage{cmbright}
 \usepackage{graphicx}
+\usepackage{lstautogobble} % Eliminate spaces before \end{lstlisting}, etc.
 
 \usepackage[ciao]{prologrun}
 
 % This is needed only for the LaTeX source examples
 \lstset{%
   basicstyle=\small\ttfamily,
+  keepspaces=true,
+  autogobble=true,
   language=[LaTeX]{TeX},
   morekeywords={\prologinline,\ciaoinline,\prologrunlink,\prolog,
   \gencodelink,\geninputcodelink,\codelink,\prologrun,\href,\runlink,
-  \prologinput,\ciaoinput,\prologinputrunlink,\prologinputrun},
+  \prologinput,\ciaoinput,\prologinputrunlink,\prologinputrun,
+  \prologrunsavefilenames,\prologrunfilename},
 }
 
 % This is just to cut long URLs
@@ -46,13 +50,16 @@ optionally with \textbf{links for loading and running} the code in the
 
 \begin{itemize}
 \item[a)] Listing some Prolog code such as this:
+  %
   \begin{prolog}
     app([],X,X).
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
   \end{prolog}
+  %        
   can be done using the \texttt{prolog} (or \texttt{ciao}) environment
   as follows:
+  %        
   \begin{lstlisting}
     \begin{prolog}
       app([],X,X).
@@ -60,15 +67,19 @@ optionally with \textbf{links for loading and running} the code in the
             app(Y,Z,W).
     \end{prolog}
   \end{lstlisting}
+  %        
   In this environment and those in the rest on this \texttt{prologrun}
   package you can use the standard options of the LaTeX
   \texttt{lstlisting} package. For example, adding line numbers:
+  %        
   \begin{prolog}[numbers=left]
     app([],X,X).
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
   \end{prolog}
+  %        
   can be done using the \texttt{[numbers=left]} option as follows:  
+  %        
   \begin{lstlisting}
     \begin{prolog}[numbers=left]
       app([],X,X).
@@ -76,85 +87,127 @@ optionally with \textbf{links for loading and running} the code in the
             app(Y,Z,W).
     \end{prolog}
   \end{lstlisting}
+  %        
 
 \medskip
 \item[b)] Listing Prolog code from a \textbf{file}, such as this:
+  %
   \prologinput[basicstyle=\ttfamily\small]{append.pl}
+  %
   can be done using the \texttt{\textbackslash prologinput} command
   (or equivalently \texttt{\textbackslash ciaoinput}):
+  %        
   \begin{lstlisting}
-\prologinput{append.pl}
+    \prologinput{append.pl}
   \end{lstlisting}
+  %        
   As with the \texttt{prolog} environment, \texttt{lstlisting} options
-  are supported, e.g., adding line numbers:
-  \prologinput[numbers=left]{append.pl}
+  are supported, e.g.:
+  %, adding line numbers:
+  %        
+  % \prologinput[numbers=left]{append.pl}
+  %        
   \begin{lstlisting}
-\prologinput[numbers=left]{append.pl}
+    \prologinput[numbers=left]{append.pl}
   \end{lstlisting}
+  %        
 
 \medskip
 \item[c)] Listing Prolog code inline such as this:
   ... \prologinline{plus(0,Y,Y)} ... \\
   can be done with the \verb+\prologinline+ and \verb+\ciaoinline+ commands:
+  %        
 \begin{lstlisting}
 ... \prologinline{plus(0,Y,Y)} ...
 \end{lstlisting}
+  %        
 \end{itemize}
 
 \section{Listings with auto-generated links to run the code}
 
 The simplest way to produce a listing with links to run the code is to
-use the \texttt{prologrunlink} code area. This produces the code
-listing and also \emph{automatically} includes a ``run'' link to the
-playground such as this:
+add the \texttt{runlink} option to any of the listing environments and
+commands of the previous section. This produces the code listing and
+also \emph{automatically} includes a ``run'' link to the playground
+such as this:
 
-\begin{prologrunlink}[basicstyle=\ttfamily\large]
+\begin{prolog}[runlink,basicstyle=\ttfamily\large]
   app([],X,X).
   app([X|Y],Z,[X|W]) :-
         app(Y,Z,W).
-\end{prologrunlink}
-This can be easily produced with this LaTeX code: 
+\end{prolog}
+%
+This can be easily produced with this LaTeX code:
+%
 \begin{lstlisting}
-  \begin{prologrunlink}[basicstyle=\ttfamily\large]
+  \begin{prolog}[runlink,basicstyle=\ttfamily\large]
     app([],X,X).
     app([X|Y],Z,[X|W]) :-
           app(Y,Z,W).
-  \end{prologrunlink}
+  \end{prolog}
 \end{lstlisting}
+%
+As can be seen, \texttt{runlink} is just one more option, and combines
+with the others as usual.  It works in the same way with the
+\texttt{ciao} environment.
 
 \bigskip
-The file-based counterpart, \texttt{\textbackslash prologinputrunlink},
-does the same but reads the code directly from a file.  The playground
-extension (\texttt{.pl}, \texttt{.md}, \ldots) is taken automatically
-from the file's own extension, so no separate
+The file-based commands take it too, so
+\texttt{\textbackslash prologinput} (or
+\texttt{\textbackslash ciaoinput}) reads the code directly from a
+file and adds the run link.  The playground extension (\texttt{.pl},
+\texttt{.md}, \ldots) is taken automatically from the file's own
+extension, so no separate
 \texttt{\textbackslash setciaoplaygroundext} call is needed:
 
-\prologinputrunlink{append.pl}
+\prologinput[runlink]{append.pl}
 This is produced by:
+%
 \begin{lstlisting}
-\prologinputrunlink{append.pl}
+  \prologinput[runlink]{append.pl}
 \end{lstlisting}
+%
 \clearpage
-As with \texttt{prologrunlink}, \texttt{lstlisting} options are
-supported, e.g.:
+And, again, the other \texttt{lstlisting} options can be added, e.g.:
+%
 \begin{lstlisting}
-\prologinputrunlink[numbers=left]{append.pl}
+  \prologinput[runlink,numbers=left]{append.pl}
 \end{lstlisting}
+%
 
 \bigskip
-Some useful additional points:
-\begin{itemize}
-\item The text that appears inside the button (``run'' by default) or
-  the whole button can be changed with the
-  \verb+\setrunlinkbuttontext+ and \verb+\setrunlinkbuttonbody+
-  commands, e.g., \verb+\setrunlinkbuttontext{run in playground}+.
-\end{itemize}
+\noindent
+\textbf{Changing the button:} changing the text that appears
+in the button (``run'' by default) or changing the whole button
+can be done with \verb+\setrunlinkbuttontext+ and
+\verb+\setrunlinkbuttonbody+, e.g.,
+\verb+\setrunlinkbuttontext{run in playground}+.
 
 
-\section{Generating the code link separately}
+\bigskip
+\noindent
+\textbf{Note (earlier versions).} Before these options existed there
+were separate environments and commands for this, and they are still
+available and unchanged, so older documents keep working:
+\texttt{prologrunlink} is the same as \texttt{prolog} with
+\texttt{runlink}, and \texttt{\textbackslash prologinputrunlink} the
+same as \texttt{\textbackslash prologinput} with \texttt{runlink}:
+%
+\begin{lstlisting}
+  \begin{prologrunlink}[basicstyle=\ttfamily\large]
+    % = \begin{prolog}[runlink,...]
+    ...
+  \end{prologrunlink}
+  \prologinputrunlink{append.pl}
+  % = \prologinput[runlink]{...}
+\end{lstlisting}
+%
+
+\section{Generating the code link separately}\label{sec:sep}
 
 There are two ways of generating a code link separately from the
-previous \texttt{prologrunlink} environment:
+listing, i.e., without using the \texttt{runlink} option of the
+previous section:
 
 \begin{itemize}
 \item [a)] You can obtain a code link manually from the playground by
@@ -168,12 +221,14 @@ previous \texttt{prologrunlink} environment:
 \item[b)] You can also generate the code link within the LaTeX
   document itself using the \texttt{gencodelink} environment as
   follows:
+  % 
   \begin{lstlisting}
     \begin{gencodelink}
       app([],X,X).  
       app([X|Y],Z,[X|W]) :- app(Y,Z,W). 
     \end{gencodelink}
   \end{lstlisting}
+  % 
   The \texttt{gencodelink} environment generates the link in the same
   way as \verb+\prologrunlink+, but \emph{without showing the
     code}. It stores the link in a command called
@@ -183,9 +238,11 @@ previous \texttt{prologrunlink} environment:
   reads the code from a file instead of from the document body, and
   automatically derives the playground extension from the file's own
   extension:
+  % 
   \begin{lstlisting}
-\geninputcodelink{append.pl}
+    \geninputcodelink{append.pl}
   \end{lstlisting}
+  % 
   This is otherwise equivalent to \texttt{gencodelink}: it stores the
   generated link in \verb+\thenormalizedlink+ without printing any
   code.%
@@ -215,18 +272,20 @@ ways:
   \item This
     \href{https://ciao-lang.org/playground/?code=app(%5B%5D%2CX%2CX).%0Aapp(%5BX%7CY%5D%2CZ%2C%5BX%7CW%5D)%20%3A-%0A%20%20%20%20%20app(Y%2CZ%2CW).%0A}
       {simple link} is generated by: 
-    \begin{lstlisting}
-\href{https://ciao-lang.org/playground/?code=...}
-     {simple link}
-    \end{lstlisting}
+      % 
+      \begin{lstlisting}
+        \href{https://ciao-lang.org/playground/?code=...}
+        {simple link}
+      \end{lstlisting}
+      % 
     where the first argument of the \verb+\href+ command is obtained from
     the playground and pasted into the LaTeX document.
     %
   \item
-    \href{https://ciao-lang.org/playground/?code=%5Ctitle%20A%20simple%20Active%20Logic%20Document%0A%0AThis%20is%20a%20sample%20**active%20logic%20document**%3A%20a%20**notebook**%0Acontaining%20_embedded%20runnable%20Prolog%20code%20examples_%2C%20that%0Acan%20be%20edited%2C%20queried%2C%20shared%20etc.%20and%20_runs%20locally%20in%0Athe%20browser%2C%20with%20no%20need%20for%20a%20server_.%0A%0AYou%20can%20use%3A%0A%0A-%20**Markdown**%20(LPdoc%20flavor)%0A-%20or%20%40bf%7BLPdoc%20commands%7D.%20%0A%0AMost%20importantly%2C%20you%20can%20include%20**runnable%20examples**%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3A-%20module(_%2C_).%0A%0Aapp(%5B%5D%2CX%2CX).%0Aapp(%5BX%7CL1%5D%2CL2%2C%5BX%7CL3%5D)%20%3A-%0A%20%20%20%20%20app(L1%2CL2%2CL3).%0A%60%60%60%0A%0AYou%20can%20edit%20the%20example%20code%20and%20click%20on%20the%20%60%3F%60%20sign%0Ato%20load%20it.%20Then%20you%20can%20then%20**query**%20the%20examples%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%20%20%3F-%20app(%5B1%2C2%5D%2C%5B3%2C4%5D%2CL).%0A%60%60%60%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%20%20%3F-%20app(A%2CB%2C%5B1%2C2%2C3%2C4%5D).%0A%60%60%60%0A%0ASome%20things%20to%20try%20**in%20the%20document**%3A%0A%0A%20%20-%20Edit%20the%20example%20above.%0A%20%20-%20(Re)load%20it%20by%20clicking%20on%20the%20%60%3F%60.%0A%20%20-%20Run%20queries%20in%20the%20query%20box.%20%0A%20%20-%20Open%20the%20example%20in%20the%20playground%20with%20the%20arrow.%0A%20%20-%20If%20in%20presentation%20(fullscreen)%20mode%2C%20go%2Freturn%20to%20the%0A%20%20%20%20editor%20by%20clicking%20on%20the%20pencil%20icon%20in%20the%20top%20right.%0A%0ASome%20things%20to%20try%20in%20the%20**editor%2Fplayground**%3A%0A%0A%20%20-%20Edit%20the%20markdown%20source%20and%20click%20on%20the%20%60Generate%20and%20%0A%20%20%20%20preview%20documentation%60%20button.%20%0A%20%20-%20Click%20on%20the%20%60Toggle%20presentation%20mode'%20button%20to%20toggle%0A%20%20%20%20presentation%20mode%20and%20see%20just%20the%20document.%20You%20can%20go%0A%20%20%20%20back%20to%20the%20editor%20clicking%20on%20the%20pencil%20in%20the%20top%20right.%20%0A%20%20-%20Use%20the%20%60Share!%60%20button%20to%20generate%20a%20URL%20that%20contains%0A%20%20%20%20the%20document%20and%20which%20you%20can%20paste%20in%20other%20documents%2C%0A%20%20%20%20send%20by%20email%2C%20publish%2C%20etc.%0A%20%20-%20%60Save%60%20the%20document%20source%20to%20your%20computer%20and%20%60Open%60%0A%20%20%20%20it%20at%20any%20other%20time.%0A%20%20-%20Click%20on%20the%20%60Toggle%20on-the-fly%60%20button%20to%20see%20the%0A%20%20%20%20document%20change%20as%20the%20markdown%20is%20changed.%0A%0ASee%20also%0A%5B**this%20chapter**%5D(%2Fciao%2Fbuild%2Fdoc%2Fciao_playground.html%2Fciao_playground_embedding.html)%0Aof%20the%20manual%20and%20check%20out%20the%0A%5B**markdown%20syntax**%5D(%2Fciao%2Fbuild%2Fdoc%2Flpdoc.html%2FMarkdown.html)%0Aand%20the%0A%5B**commands%20for%20including%20editable%20and%20runnable%20examples**%5D(%2Fciao%2Fbuild%2Fdoc%2Flpdoc.html%2FRunnables.html)!%0A&ext=.md}
-      {This} is another example of a link generated within the
-      playground, in this case for an ALD (Active Logic Document)
-      notebook (see later).
+    \href{https://ciao-lang.org/playground/?code=%5Ctitle%20A%20simple%20Active%20Logic%20Document%0A%0AThis%20is%20a%20sample%20**active%20logic%20document**%3A%20a%20**notebook**%0Acontaining%20_embedded%20runnable%20Prolog%20code%20examples_%2C%20that%0Acan%20be%20edited%2C%20queried%2C%20shared%20etc.%20and%20_runs%20locally%20in%0Athe%20browser%2C%20with%20no%20need%20for%20a%20server_.%0A%0AYou%20can%20use%3A%0A%0A-%20**Markdown**%20(LPdoc%20flavor)%0A-%20or%20%40bf%7BLPdoc%20commands%7D.%20%0A%0AMost%20importantly%2C%20you%20can%20include%20**runnable%20examples**%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3A-%20module(_%2C_).%0A%0Aapp(%5B%5D%2CX%2CX).%0Aapp(%5BX%7CL1%5D%2CL2%2C%5BX%7CL3%5D)%20%3A-%0A%20%20%20%20%20app(L1%2CL2%2CL3).%0A%60%60%60%0A%0AYou%20can%20edit%20the%20example%20code%20and%20click%20on%20the%20%60%3F%60%20sign%0Ato%20load%20it.%20Then%20you%20can%20then%20**query**%20the%20examples%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%20%20%3F-%20app(%5B1%2C2%5D%2C%5B3%2C4%5D%2CL).%0A%60%60%60%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%20%20%3F-%20app(A%2CB%2C%5B1%2C2%2C3%2C4%5D).%0A%60%60%60%0A%0ASome%20things%20to%20try%20**in%20the%20document**%3A%0A%0A%20%20-%20Edit%20the%20example%20above.%0A%20%20-%20(Re)load%20it%20by%20clicking%20on%20the%20%60%3F%60.%0A%20%20-%20Run%20queries%20in%20the%20query%20box.%20%0A%20%20-%20Open%20the%20example%20in%20the%20playground%20with%20the%20arrow.%0A%20%20-%20If%20in%20presentation%20(fullscreen)%20mode%2C%20go%2Freturn%20to%20the%0A%20%20%20%20editor%20by%20clicking%20on%20the%20pencil%20icon%20in%20the%20top%20right.%0A%0ASome%20things%20to%20try%20in%20the%20**editor%2Fplayground**%3A%0A%0A%20%20-%20Edit%20the%20markdown%20source%20and%20click%20on%20the%20%60Generate%20and%20%0A%20%20%20%20preview%20documentation%60%20button.%20%0A%20%20-%20Click%20on%20the%20%60Toggle%20presentation%20mode'%20button%20to%20toggle%0A%20%20%20%20presentation%20mode%20and%20see%20just%20the%20document.%20You%20can%20go%0A%20%20%20%20back%20to%20the%20editor%20clicking%20on%20the%20pencil%20in%20the%20top%20right.%20%0A%20%20-%20Use%20the%20%60Share!%60%20button%20to%20generate%20a%20URL%20that%20contains%0A%20%20%20%20the%20document%20and%20which%20you%20can%20paste%20in%20other%20documents%2C%0A%20%20%20%20send%20by%20email%2C%20publish%2C%20etc.%0A%20%20-%20%60Save%60%20the%20document%20source%20to%20your%20computer%20and%20%60Open%60%0A%20%20%20%20it%20at%20any%20other%20time.%0A%20%20-%20Click%20on%20the%20%60Toggle%20on-the-fly%60%20button%20to%20see%20the%0A%20%20%20%20document%20change%20as%20the%20markdown%20is%20changed.%0A%0ASee%20also%0A%5B**this%20chapter**%5D(%2Fciao%2Fbuild%2Fdoc%2Fciao_playground.html%2Fciao_playground_embedding.html)%0Aof%20the%20manual%20and%20check%20out%20the%0A%5B**markdown%20syntax**%5D(%2Fciao%2Fbuild%2Fdoc%2Flpdoc.html%2FMarkdown.html)%0Aand%20the%0A%5B**commands%20for%20including%20editable%20and%20runnable%20examples**%5D(%2Fciao%2Fbuild%2Fdoc%2Flpdoc.html%2FRunnables.html)!%0A&ext=.md}{This}
+      is another example of a link generated within the playground, in
+      this case for an ALD (Active Logic Document) notebook (see
+      later).
       
     \begin{gencodelink}
   app([],X,X).
@@ -235,16 +294,18 @@ ways:
 
   \item And this is an example of a \href{\thenormalizedlink}{simple
       link} which has been generated by:
+    % 
     \begin{lstlisting}
-\href{\thenormalizedlink}{simple link}
+      \href{\thenormalizedlink}{simple link}
     \end{lstlisting}
+    % 
     where the \verb+\thenormalizedlink+ command has been
     previously set by a \texttt{gencodelink} environment as above.
   \end{itemize}
 
 % \medskip
 \item[b)] There is also a \verb+\runlinkbutton+ command that produces
-  the ``run'' link that appears in the \texttt{prologrunlink}
+  the ``run'' button that appears in the \texttt{prologrunlink}
   environments. For example, this link: 
   % \runlink{https://ciao-lang.org/playground/?code=app(%5b%5d%2cx%2cx).%0aapp(%5bx%7cy%5d%2cz%2c%5bx%7cw%5d)%20%3a-%0a%20%20%20%20%20app(y%2cz%2cw).%0a}
   % \runlink{\thenormalizedlink} 
@@ -263,16 +324,18 @@ ways:
   useful in practice. In this example:
 
   \begin{gencodelink}
-:- module(_,_,[]). % This line is not visible in the PDF
+:- module(_,_,[]). % Line not visible in the PDF
 app([],X,X).
 app([X|Y],Z,[X|W]) :- app(Y,Z,W). 
   \end{gencodelink}
 
+  % 
   \begin{prologrun}
-app([],X,X).
-app([X|Y],Z,[X|W]) :-
-     app(Y,Z,W).
+    app([],X,X).
+    app([X|Y],Z,[X|W]) :-
+         app(Y,Z,W).
   \end{prologrun}
+  % 
 
   \noindent
   note that the code loaded in the playground when the ``run'' link is
@@ -281,7 +344,7 @@ app([X|Y],Z,[X|W]) :-
   \texttt{gencodelink} and \texttt{prologrun} environments as follows:
 \begin{lstlisting}
 \begin{gencodelink}
-:- module(_,_,[]). % This line is not visible in the PDF
+:- module(_,_,[]). % Line not visible in the PDF
 app([],X,X).
 app([X|Y],Z,[X|W]) :- app(Y,Z,W). 
 \end{gencodelink}
@@ -301,6 +364,7 @@ app([X|Y],Z,[X|W]) :-
 \medskip
 \item[d)] The same can be done with the links obtained from the
   playground as follows:
+% 
   \begin{lstlisting}
 % Pasting the link obtained from the playground:
 \codelink{https://ciao-lang.org/playground/...}
@@ -310,6 +374,7 @@ app([X|Y],Z,[X|W]) :-
      app(Y,Z,W).
 \end{prologrun}
   \end{lstlisting}
+% 
   We first use the \verb+\codelink+ command to ``declare'' the link
   (this processes the raw link and loads it into the
   \verb+\thenormalizedlink+), and then the \texttt{prologrun} code area
@@ -323,68 +388,8 @@ app([X|Y],Z,[X|W]) :-
      app(Y,Z,W).
 \end{prologrun}
 
-\medskip
-\item[d)] The following command can be used to specify that the code
-  to be encoded is an ALD notebook, by changing the ``extension'' in
-  the generated links: \verb+\setciaoplaygroundext{.md}+ This allows,
-  e.g., including notebook exercises in LaTeX slides or notes.
-  % 
-\setciaoplaygroundext{.md}
-\begin{gencodelink}
-\title A member look-alike
-
-```ciao_runnable
-:- module(_,_).
-
-is_in_list(X,[X|_]).
-is_in_list(X,[_|T]) :-
-      is_in_list(X,T).
-```
-Load (press **?**) and try for example:
-
-```ciao_runnable
-?- is_in_list(X,[1,2,3]).
-```
-\end{gencodelink}
-\setciaoplaygroundext{.pl}
-  % 
-For example, this code:
-\begin{lstlisting}
-\setciaoplaygroundext{.md}
-\begin{gencodelink}
-\title A member look-alike
-
-```ciao_runnable
-:- module(_,_).
-
-is_in_list(X,[X|_]).
-is_in_list(X,[_|T]) :-
-      is_in_list(X,T).
-```
-Load (press **?**) and try for example:
-
-```ciao_runnable
-?- is_in_list(X,[1,2,3]).
-```
-\end{gencodelink}
-\setciaoplaygroundext{.pl}
-\end{lstlisting}
-  encodes the notebook into \verb+\thenormalizedlink+, which we then
-  use \href{\thenormalizedlink}{here}. Of course, one can also edit
-  the notebook in the playground, get the link with
-  the \includegraphics[scale=.4,trim=0 12 0 0]{ShareLight.png} button
-  and use it simply with \verb+\href+.
-
-  There is also an example of a slide with embedded runnable code and
-  exercises, \texttt{slide\_w\_example\_ald.tex}, in the examples
-  directory.
-
-
-For example, this code:
-% \begin{lstlisting}
-
   \medskip
-\item[f)] It is also possible to use the \verb+\runlink+
+\item[e)] It is also possible to use the \verb+\runlink+
   command in conjunction with a standard \texttt{prolog} listing area,
   which allows manual placement of the run link, e.g., in this case
   we place it below the example:
@@ -396,7 +401,8 @@ app([X|Y],Z,[X|W]) :-
 \hfill
 Press \runlink{\thenormalizedlink} to run the code above.
 \ \\
-This is generated by: 
+This is generated by:
+\clearpage
 \begin{lstlisting}
 \begin{prolog}
 app([],X,X).
@@ -404,11 +410,12 @@ app([X|Y],Z,[X|W]) :-
      app(Y,Z,W).
 \end{prolog}
 \hfill
-Press \runlink{\thenormalizedlink} to run the code above.
+Press \runlink{\thenormalizedlink} to run the code
+above.
 \end{lstlisting}
 
 \medskip
-\item[g)] These patterns again work also with files. For example, below
+\item[f)] These patterns again work also with files. For example, below
   \verb+\geninputcodelink+ generates the link from a file, and
   \verb+\prologrun+ typesets an abridged version with the run button:
 
@@ -437,7 +444,7 @@ app([X|Y],Z,[X|W]) :-
   \end{lstlisting}
 
 \clearpage  
-\item[h)] This final example loads a program with a (portion of a) proof into the playground:
+\item[g)] This final example loads a program with a (portion of a) proof into the playground:
 
 \setciaoplaygroundurl{https://ciao-lang.org/playground/lptp.html}
 \begin{prologrunlink}[basicstyle=\ttfamily\small,numbers=left]
@@ -480,6 +487,215 @@ induction([all x: succeeds nat(?x) => gr(?x)],
 ).
 
 \end{prologrunlink}
+\end{itemize}
+
+\section{Including runnable notebooks and setting the playground mode (the \texttt{ext} field)}
+
+The links also carry an \texttt{ext} (``file extension'') field that
+tells the playground which mode to open in: \texttt{.pl} for Prolog
+code, \texttt{.md} for ALD notebooks.  This allows, e.g., including
+runnable exercises in notebook form in LaTeX slides or notes.  There
+is an example of a slide with embedded runnable code and exercises,
+\texttt{slide\_w\_example\_ald.tex}, in the examples directory.
+
+The \verb+\setciaoplaygroundext+ command can be used to set globally
+the code ``extension'' to be used in the generated links. E.g.,
+\verb+\setciaoplaygroundext{.md}+ specifies that we will be encoding
+ALD notebooks and they should be opened as such.
+% 
+\setciaoplaygroundext{.md}
+\begin{gencodelink}
+\title A member look-alike
+
+```ciao_runnable
+:- module(_,_).
+
+is_in_list(X,[X|_]).
+is_in_list(X,[_|T]) :-
+      is_in_list(X,T).
+```
+Load (press **?**) and try for example:
+
+```ciao_runnable
+?- is_in_list(X,[1,2,3]).
+```
+\end{gencodelink}
+\setciaoplaygroundext{.pl}
+% 
+For example, this code:
+% 
+\begin{lstlisting}
+\setciaoplaygroundext{.md}
+\begin{gencodelink}
+\title A member look-alike
+
+```ciao_runnable
+:- module(_,_).
+
+is_in_list(X,[X|_]).
+is_in_list(X,[_|T]) :-
+      is_in_list(X,T).
+```
+Load (press **?**) and try for example:
+
+```ciao_runnable
+?- is_in_list(X,[1,2,3]).
+```
+\end{gencodelink}
+\setciaoplaygroundext{.pl}
+\end{lstlisting}
+encodes this notebook into \verb+\thenormalizedlink+, which we then use
+\href{\thenormalizedlink}{here}. Of course, one can also edit the
+notebook in the playground, get the link with
+the \includegraphics[scale=.4,trim=0 12 0 0]{ShareLight.png} button
+and use it simply with \verb+\href+.
+
+The \verb+\setciaoplaygroundext+ is used as fallback but whenever the
+name of the source file is known, its own extension is used
+instead. Also, the extension can be set in the options of the
+environments. The rules are as follows:
+
+\begin{itemize}
+\item[a)] The commands that take a file do not need setting the
+  extension: an \texttt{.md} file opens as a notebook and a
+  \texttt{.pl} file as Prolog code.  The holds when the name is
+  supplied for an environment, since the extension is taken from it,
+  e.g.: 
+  \clearpage
+\begin{lstlisting}
+\begin{prolog}[filename=lesson.md,runlink]
+...notebook contents...
+\end{prolog}
+\end{lstlisting}
+  %
+  produces a link ending in
+  \verb+&ext=.md&filename=lesson.md+, with no \linebreak
+  \verb+\setciaoplaygroundext+ call needed.
+
+\medskip
+\item[b)] When no file name is available, the extension can be given
+  for one environment only, as an \texttt{ext} option
+  among the usual \texttt{lstlisting} options:
+
+\begin{lstlisting}
+\begin{prolog}[runlink,ext=.md]
+...notebook contents...
+\end{prolog}
+\end{lstlisting}
+  %
+  Both \texttt{.md} and \texttt{md} are accepted, and \texttt{ext} is
+  also the name of the field it sets in the generated link.  This
+  option overrides both the global setting and any file name, and is
+  also accepted by \verb+\prologinputrunlink+ and
+  \verb+\geninputcodelink+.  (\texttt{ciaoplaygroundext} is accepted
+  as a long-form alias of \texttt{ext}.)
+
+\medskip
+\item[c)] Unlike \verb+\setciaoplaygroundext+, the option applies to
+  that one environment only: the global value is left exactly as it
+  was.  So in:
+
+\begin{lstlisting}
+\setciaoplaygroundext{.md}
+\begin{prolog}[runlink,ext=.pl]  
+% this one is .pl ...
+\end{prolog}
+\begin{prolog}[runlink]                         
+% ... and .md again here
+\end{prolog}
+\end{lstlisting}
+  %
+the second environment is still \texttt{.md}, as set globally.
+If nothing is set, then \texttt{.pl} is the (initial) default. 
+\end{itemize}
+
+
+
+
+
+% \clearpage
+\section{Recording the source file name in the links}
+
+The generated links also carry the name of the file that the code came
+from, in an extra \texttt{filename=<name>} field, so that the
+playground can show the original file name instead of a generic one.
+The path is recorded exactly as given, i.e., relative to the directory
+where LaTeX is run.  This is on by default, and can be turned off (and
+back on) at any point with:
+
+\begin{lstlisting}
+  \prologrunsavefilenames{off}
+\end{lstlisting}
+and 
+\begin{lstlisting}
+  \prologrunsavefilenames{on}
+\end{lstlisting}
+
+\begin{itemize}
+\item[a)] The commands that already take a file need nothing extra:
+  they use their own file argument.  So this:
+
+\begin{lstlisting}
+\prologinputrunlink{append.pl}
+\end{lstlisting}
+  %
+  generates a link ending in \verb+&ext=.pl&filename=append.pl+.
+
+\medskip
+\item[b)] The \texttt{prolog}/\texttt{ciao} environments and \texttt{gencodelink}
+  environments have no file of their own, so the name has to be
+  supplied.  This can be done with \verb+\prologrunfilename+, which
+  applies to the next such environment only:
+
+\begin{lstlisting}
+\prologrunfilename{append.pl}
+\begin{prolog}[runlink]
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prolog}
+\end{lstlisting}
+
+\prologrunfilename{append.pl}
+\begin{prolog}[runlink]
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prolog}
+
+\medskip
+\item[c)] Alternatively, and often more conveniently, the name can be
+  given as a \texttt{filename} option among the usual
+  \texttt{lstlisting} options, which takes precedence over any
+  preceding \verb+\prologrunfilename+:
+
+\begin{lstlisting}
+\begin{prolog}[runlink,basicstyle=\ttfamily\small,
+                      filename=lists/append.pl]
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prolog}
+\end{lstlisting}
+
+\begin{prolog}[runlink,basicstyle=\ttfamily\small,
+                      filename=lists/append.pl]
+app([],X,X).
+app([X|Y],Z,[X|W]) :-
+     app(Y,Z,W).
+\end{prolog}
+  %
+  % Here the link ends in \verb+&filename=lists%2Fappend.pl+, i.e., the
+  % name is escaped as needed to be part of a URL.
+The same \texttt{filename} option is accepted by
+\verb+\prologinputrunlink+ and \verb+\geninputcodelink+, where it
+overrides the file argument; this is useful when the file being read
+is not the name that should appear in the link.
+
+\medskip
+\item[d)] If no name is given for a \texttt{runlink} listing or a
+  \texttt{gencodelink} environment, no \texttt{filename} field is
+  added to its link, and everything else works as before.
 \end{itemize}
 
 \end{document}

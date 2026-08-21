@@ -236,6 +236,28 @@ analogous to @tt{\\\\lstinputlisting}. Typeset code read from
 
 @item
 @begin{verbatim}
+\\begin{prolog}[runlink]
+  ...Prolog or ALD notebook code...
+\\end{prolog}
+@end{verbatim}
+
+Adding the @tt{runlink} option to any of the above typesets the code
+@em{and} includes a button to run it in the playground, generating the
+link automatically from the code (and also setting
+@tt{\\\\thenormalizedlink}, see below).  It works for the @tt{prolog}
+and @tt{ciao} environments and for @tt{\\\\prologinput} and
+@tt{\\\\ciaoinput}, and combines with all the other options, e.g.:
+
+@begin{verbatim}
+\\begin{ciao}[runlink,numbers=left,filename=append.pl]
+\\prologinput[runlink]{append.pl}
+@end{verbatim}
+
+@tt{runlink=false} is also accepted, and is the same as leaving the
+option out.  Listings without the option are unaffected in every way.
+
+@item
+@begin{verbatim}
 \\ciaoinline{<Code>} or \\prologinline{<Code>}
 @end{verbatim}
 
@@ -252,6 +274,9 @@ coloring.
 Typesets the code and includes a button to run it in the playground.
 It generates the link automatically from the code
 (and also sets @tt{\\\\thenormalizedlink}, see below).
+This is the same as @tt{\\\\begin\\{prolog\\}[runlink]} above, which is
+now the preferred way of writing it; this environment is kept
+unchanged for backwards compatibility.
 
 @item
 @begin{verbatim}
@@ -263,6 +288,8 @@ File-based version of @tt{prologrunlink}. Typesets the code read from
 is generated automatically from the file contents; the playground
 extension (@tt{.pl}, @tt{.md}, etc.) is taken from the file's own
 extension, so no @tt{\\\\setciaoplaygroundext} call is needed.
+Same as @tt{\\\\prologinput[runlink]\\{<file>\\}}, and likewise kept
+for backwards compatibility.
 
 @item
 @begin{verbatim}
@@ -273,6 +300,77 @@ Sets the mode the playground will be opened in
 (e.g., .pl for Prolog code, .md for ALD notebooks).
 Should be set correctly before any link-generating command.
 
+This is however only the fallback. Whenever the name of the source
+file is known, its own extension is used instead, so that @tt{.md}
+files open as ALD notebooks and @tt{.pl} files as Prolog code with no
+@tt{\\\\setciaoplaygroundext} call needed. The name is known either
+because the command takes a file (@tt{\\\\prologinputrunlink},
+@tt{\\\\geninputcodelink}) or because one was supplied for an
+environment (see @tt{\\\\prologrunfilename} below).
+
+@item
+@begin{verbatim}
+\\begin{prolog}[runlink,ext=.md]
+@end{verbatim}
+
+The extension can also be set for a single command or environment, by
+giving an @tt{ext=<ext>} option among its @tt{[<lst-opts>]} --
+@tt{ext} being also the name of the field it sets in the generated
+URL. This is mostly useful when no file name is available.  It
+overrides both of the above, and, unlike
+@tt{\\\\setciaoplaygroundext}, it applies to that one command or
+environment only: the global value stays exactly as it was and is
+still in force afterwards.  Both @tt{.md} and @tt{md} are accepted,
+and @tt{ciaoplaygroundext=<ext>} is accepted as a long-form alias.
+
+@item
+@begin{verbatim}
+\\prologrunsavefilenames{off}   or  \\prologrunsavefilenames{on}
+@end{verbatim}
+
+Turns off (or on) the recording of source file names in the generated
+URLs. It is @em{on} by default. While on, every generated URL carries
+an extra @tt{filename=<name>} field holding the name of the file the
+code came from, with the path exactly as given, i.e., relative to the
+directory where LaTeX is run. This lets the playground show the
+original file name instead of a generic one.
+
+The commands that already take a file (@tt{\\\\prologinputrunlink},
+@tt{\\\\geninputcodelink}) use their own file argument for this. The
+environments that do not (@tt{prologrunlink}, @tt{gencodelink}) take
+the name from @tt{\\\\prologrunfilename} or from a
+@tt{filename=<name>} option, as described next; if neither is given,
+no @tt{filename=} field is emitted for them.
+
+@item
+@begin{verbatim}
+\\prologrunfilename{<name>}
+@end{verbatim}
+
+Supplies the source file name for the next @tt{prologrunlink} or
+@tt{gencodelink} environment, which have no file argument of their
+own. It applies only to that next environment. Passing
+@tt{filename=<name>} among that environment's @tt{[<lst-opts>]} does
+the same thing and takes precedence over it, e.g.:
+
+@begin{verbatim}
+\\begin{prologrunlink}[basicstyle=\\ttfamily\\small,filename=hello.pl]
+%   ...Prolog or ALD notebook code...
+\\end{prologrunlink}
+@end{verbatim}
+
+The @tt{filename=<name>} option is also accepted by
+@tt{\\\\prologinputrunlink} and @tt{\\\\geninputcodelink}, where it
+overrides the file argument, for the case where the file being read
+differs from the name that should appear in the URL. All of this has
+no effect while @tt{\\\\prologrunsavefilenames\\{off\\}} is in force.
+
+Note that supplying the name also settles the mode the playground
+opens in, since the extension is taken from it: with
+@tt{\\\\prologrunfilename\\{notes.md\\}} the link opens as an ALD
+notebook.  If the name carries no extension at all the fallback
+described under @tt{\\\\setciaoplaygroundext} applies.
+
 @item
 
 @begin{verbatim}
@@ -282,7 +380,11 @@ Should be set correctly before any link-generating command.
 @end{verbatim}
 
 Computes a playground URL from the code within it, leaving it in
-@tt{\\\\thenormalizedlink}, but without printing the code.
+@tt{\\\\thenormalizedlink}, but without printing the code. It also
+accepts a @tt{filename=<name>} option, i.e.,
+@tt{\\\\begin\\{gencodelink\\}[filename=<name>]}; that is the only option
+understood here, since the code is not typeset and so there is nothing
+for the @tt{lstlistings} options to act on.
 
 @item
 @begin{verbatim}
