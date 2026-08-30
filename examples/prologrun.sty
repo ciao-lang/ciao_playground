@@ -3,9 +3,14 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 2.1 - Aug 21 2026                                  }
+\typeout{ Version 2.2 - Aug 30 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.2 - Aug 30 2026 - MH - ( and ) are now percent-encoded too,
+%               so that generated links survive being pasted into a
+%               Markdown link destination, [text](<url>), where a literal
+%               ) truncates them.  The pass-through set is now exactly
+%               RFC 3986's unreserved set (A-Za-z0-9-._~).
 % Version 2.1 - Aug 21 2026 - MH - Added ext=<ext> option similarly to
 %               ciaoplaygroundext=<ext>, for brevity and matching the 
 %               the name of the field it sets in the generated URL.
@@ -666,10 +671,19 @@
       { \tl_upper_case:n { \int_to_hex:n {#1} } }
   }
 
-% Precomputed encoding table: \g__ciaoplay_enc_<N>_tl holds the percent-encoded
-% form of byte N (0-255).  Unreserved URL characters store the character itself
-% (catcode 12); everything else stores %XX.  Built once at package load time so
-% the per-character encoding path is a single hash-table lookup with no regex.
+% Precomputed encoding table: \g__ciaoplay_enc_<N>_tl holds the
+% percent-encoded form of byte N (0-255).  Unreserved URL characters
+% store the character itself (catcode 12); everything else
+% stores %XX.  Built once at package load time so the per-character
+% encoding path is a single hash-table lookup with no regex. 
+% 
+% The pass-through set is exactly the "unreserved" set of RFC 3986,
+% i.e.: A-Z a-z 0-9 - . _ ~.  In particular ( and ) are encoded, even
+% though they are legal in a query and JavaScript's encodeURIComponent
+% leaves them alone.  We do this because of markdown: an unescaped )
+% can end <url> in [text](<url>). Encoding ( and ) makes the URL
+% slightly longer but always safe to paste.
+  
 \int_step_inline:nnn {0} {255}
   {
     \bool_if:nTF
@@ -680,9 +694,7 @@
         \int_compare_p:n { #1 = 45  } ||   % -
         \int_compare_p:n { #1 = 46  } ||   % .
         \int_compare_p:n { #1 = 95  } ||   % _
-        \int_compare_p:n { #1 = 126 } ||   % ~
-        \int_compare_p:n { #1 = 40  } ||   % (
-        \int_compare_p:n { #1 = 41  }       % )
+        \int_compare_p:n { #1 = 126 }      % ~
       }
       { \tl_gset:cx { g__ciaoplay_enc_ #1 _tl } { \char_generate:nn {#1} {12} } }
       { \tl_gset:cx { g__ciaoplay_enc_ #1 _tl }
