@@ -625,7 +625,8 @@ class PGCell {
     const id = this.cell_data.get_session();
     if (id !== null) return; // TODO: save but with a different key?
     if (this.is_R) return; // Do not save if we are in a runnable
-    pers_set_code(this.pgCfg, {str:this.get_editor_value(),ext:this.cell_data.ext});
+    pers_set_code(this.pgCfg, {str:this.get_editor_value(), ext:this.cell_data.ext,
+                               filename:this.cell_data.attrs.filename});
   }
 
   /* ---------------------------------------------------------------------- */
@@ -705,6 +706,8 @@ class PGCell {
   /* Set editor value (text) and file extension */
   set_editor_value(code) {
     this.editor.set_value(code.str);
+    if (code.filename === undefined) delete this.cell_data.attrs.filename;
+    else this.cell_data.attrs.filename = code.filename;
     if (this.cell_data.ext !== code.ext) {
       this.cell_data.ext = code.ext;
       this.editor.set_kind(this.cell_data.file_def().kind);
@@ -740,7 +743,7 @@ class PGCell {
     if (this.is_R) {
       return this.cell_data.modname;
     } else {
-      return guess_mod_name(this.get_editor_value());
+      return guess_mod_name(this.get_editor_value(), this.cell_data.attrs.filename);
     }
   }
   curr_mod_name_ext() { // name and extension
@@ -787,7 +790,8 @@ class PGCell {
     file_el.addEventListener('change', (e) => { handle_file_upload(e, file_el, this); });
   }
   download_file() {
-    const name = this.curr_mod_name_ext(); // obtain name with extension
+    const given = this.cell_data.attrs.filename; // name the code came with, if any
+    const name = (given === undefined) ? this.curr_mod_name_ext() : file_basename(given);
     const file = new Blob([this.get_editor_value()], { type: 'text/plain' });
     const url = URL.createObjectURL(file);
     const a_el = document.createElement('a');
@@ -886,6 +890,19 @@ class PGCell {
 
 function get_file_extension(filename) { // '' if there is no extension
   return filename.match(/\.[0-9a-z]+$/i)?.[0] || ''; 
+}
+
+/** Last component of a file name or path */
+function file_basename(name) {
+  return name.slice(name.lastIndexOf('/')+1);
+}
+
+/** Module name given by a file name (null if it does not give a usable one) */
+function file_mod_name(name) {
+  const base = file_basename(name);
+  const ext = get_file_extension(base);
+  const stem = (ext === '') ? base : base.slice(0, -ext.length);
+  return /^[a-z][_a-zA-Z0-9]*$/.test(stem) ? stem : null;
 }
 
 function handle_file_upload(event, file_el, pg) {
@@ -1427,18 +1444,23 @@ function setup_advanced_buttons(menu, pg, menu_el) {
 /**
  * Guess the module name from the code (no extension, no path). It
  * checks if the module name is available in a module declaration
- * `:- module(name,...).`, otherwise uses `draft` as module name.
+ * `:- module(name,...).`, otherwise it takes it from the name of the
+ * file the code comes from, and uses `draft` if neither gives one.
  *
  * @param {string} code - String containing the Prolog code to scan.
+ * @param {string} [name] - Name of the file the code comes from.
  * @returns {string} - Name of the file
  */
-function guess_mod_name(code) {
+function guess_mod_name(code, name) {
   let matches = code.match(/:-\s*module\(([a-z][_a-zA-Z0-9]*)\s*,/); // (do not wait for '.')
   if (matches != null && matches.length == 2) {
     return matches[1];
-  } else {
-    return 'draft'; // default module name
   }
+  if (name !== undefined && name !== null) {
+    const mod = file_mod_name(name);
+    if (mod !== null) return mod;
+  }
+  return 'draft'; // default module name
 }
 
 // ---------------------------------------------------------------------------
@@ -1505,8 +1527,14 @@ function code_from_URL() {
   const params = new URLSearchParams(doc_url);
   let str = params.get("code");
   if (str === null) return null; // Code not in URL
-  let ext = norm_ext(params.get("ext"));
-  return new FullCellData({focus:str, ext:ext, origin:'URL'});
+  let name = params.get("filename") ?? params.get("file"); // ('file' before prologrun.sty 1.9)
+  let ext = params.get("ext");
+  if (ext === null && name !== null) { // (the mode follows the name of the file)
+    const e = get_file_extension(name);
+    if (e !== '') ext = e;
+  }
+  return new FullCellData({focus:str, ext:norm_ext(ext), origin:'URL',
+                           attrs:(name === null ? {} : {filename:name})});
 }
 
 /**
@@ -1555,14 +1583,16 @@ async function code_from_URL_link() {
     let p = hash.substring(github_hash.length);
     let str = await fetch_from_github(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return new FullCellData({focus:str, ext:ext, origin:'URL_link'});
+    return new FullCellData({focus:str, ext:ext, origin:'URL_link',
+                             attrs:{filename:file_basename(p)}});
   } else if (hash.startsWith(local_hash)) {
     // Load from a URI local to the playground server
     //   https://ciao-lang.org/playground/#/tmp/foo.md
     let p = hash.substring(local_hash.length);
     let str = await fetch_from_local(p);
     let ext = get_file_extension(hash); // (this should end with the extension)
-    return new FullCellData({focus:str, ext:ext, origin:'URL_link'});
+    return new FullCellData({focus:str, ext:ext, origin:'URL_link',
+                             attrs:{filename:file_basename(p)}});
   } else {
     return null;
   }
@@ -2578,8 +2608,10 @@ function pers_get_code(pgCfg) {
   try {
     let str = window.localStorage.getItem(k+".str");
     let ext = window.localStorage.getItem(k+".ext");
+    let name = window.localStorage.getItem(k+".filename");
     if (str === null) return null;
-    return new FullCellData({focus:str, ext:ext, origin:'storage'});
+    return new FullCellData({focus:str, ext:ext, origin:'storage',
+                             attrs:(name === null ? {} : {filename:name})});
   } catch (e) {
     // Swallow up any security exceptions...
     return null;
@@ -2599,6 +2631,8 @@ function pers_set_code(pgCfg, code) {
   try {
     window.localStorage.setItem(k+".str", code.str);
     window.localStorage.setItem(k+".ext", code.ext);
+    if (code.filename === undefined) window.localStorage.removeItem(k+".filename");
+    else window.localStorage.setItem(k+".filename", code.filename);
     return true;
   } catch (e) {
     // Swallow up any security exceptions...
@@ -2711,7 +2745,8 @@ const cell_data_def = [];
 
 class DefaultCellData {
   constructor(data) {
-    this.attrs = {}; // options given in the attributes of the block (see scan_attrs)
+    this.attrs = {}; // options that came with the code: block attributes (see
+                     // scan_attrs) or fields of the URL (filename=)
     Object.assign(this, data);
   }
   is_R() { // embedded cell? (otherwise standalone playground)
