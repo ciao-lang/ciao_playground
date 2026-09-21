@@ -9,5 +9,5 @@ app([],X,X).
 app([X|Y],Z,[X|W]) :- app(Y,Z,W).
 #+END_SRC
 
-Try now [[https://ciao-lang.org/playground/?code=app(%5B%5D%2CX%2CX).%0Aapp(%5BX%7CY%5D%2CZ%2C%5BX%7CW%5D)%20%3A-%0A%20%20%20%20%20app(Y%2CZ%2CW).%0A][running it!]]
+Try now [[https://ciao-lang.org/playground/?code=app%28%5B%5D%2CX%2CX%29.%0Aapp%28%5BX%7CY%5D%2CZ%2C%5BX%7CW%5D%29%20%3A-%0A%20%20%20%20%20app%28Y%2CZ%2CW%29.%0A][running it!]]
 

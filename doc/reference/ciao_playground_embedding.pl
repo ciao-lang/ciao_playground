@@ -100,7 +100,7 @@ Now, if one clicks on this link, the playground will be opened with
 the example program loaded.
 
 For example,
-@href{https://ciao-lang.org/playground/?code=%25%20Try%3A%20%20%3F-%20is_in_list(X%2C%5B1%2C2%2C3%5D).%0A%0Ais_in_list(X%2C%5BX%7C_%5D).%0Ais_in_list(X%2C%5B_%7CT%5D)%20%3A-%0A%20%20%20%20%20%20is_in_list(X%2CT).}{this link}
+@href{https://ciao-lang.org/playground/?code=%25%20Try%3A%20%20%3F-%20is_in_list%28X%2C%5B1%2C2%2C3%5D%29.%0A%0Ais_in_list%28X%2C%5BX%7C_%5D%29.%0Ais_in_list%28X%2C%5B_%7CT%5D%29%20%3A-%0A%20%20%20%20%20%20is_in_list%28X%2CT%29.}{this link}
 (@em{obtained as described above}) opens the playground and loads into its
 editor the following program:
 
@@ -112,7 +112,7 @@ is_in_list(X,[_|T]) :-
       is_in_list(X,T).
 @end{verbatim}
 
-And, @href{https://ciao-lang.org/playground/?code=%5Ctitle%20A%20member%20look-alike%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3A-%20module(_%2C_).%0A%0Ais_in_list(X%2C%5BX%7C_%5D).%0Ais_in_list(X%2C%5B_%7CT%5D)%20%3A-%0A%20%20%20%20%20%20is_in_list(X%2CT).%0A%60%60%60%0ALoad%20(press%20**%3F**)%20and%20try%20for%20example%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3F-%20is_in_list(X%2C%5B1%2C2%2C3%5D).%0A%60%60%60%0A&ext=.md}{this link} (@em{also obtained as described above}) opens
+And, @href{https://ciao-lang.org/playground/?code=%5Ctitle%20A%20member%20look-alike%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3A-%20module%28_%2C_%29.%0A%0Ais_in_list%28X%2C%5BX%7C_%5D%29.%0Ais_in_list%28X%2C%5B_%7CT%5D%29%20%3A-%0A%20%20%20%20%20%20is_in_list%28X%2CT%29.%0A%60%60%60%0ALoad%20%28press%20%2A%2A%3F%2A%2A%29%20and%20try%20for%20example%3A%0A%0A%60%60%60ciao%20%7Brunnable%7D%0A%3F-%20is_in_list%28X%2C%5B1%2C2%2C3%5D%29.%0A%60%60%60%0A&ext=.md}{this link} (@em{also obtained as described above}) opens
 the following notebook:
 
 @begin{verbatim}

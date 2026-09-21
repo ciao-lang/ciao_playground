@@ -1445,11 +1445,33 @@ function guess_mod_name(code) {
 // * Encode/decode code as URL, fetch from CDN
 
 /**
+ * Percent-encode a string for a URL query, leaving only the unreserved
+ * characters of RFC 3986 (`A-Za-z0-9-._~`). encodeURIComponent() leaves
+ * also `!'()*` as they are, and a literal `)` ends the destination of a
+ * markdown link. This is the encoding of prologrun.sty and of
+ * pg_code_url/4 in library(openpg).
+ */
+function uri_encode(str) {
+  return encodeURIComponent(str).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+/**
+ * Normalize a file extension coming from a URL (both `md` and `.md` are
+ * accepted, as in prologrun.sty); an unknown extension is read as code.
+ */
+function norm_ext(ext) {
+  if (ext === null) return '.pl'; // (not given)
+  if (ext !== '' && !ext.startsWith('.')) ext = '.'+ext;
+  if (file_ext_def[ext] === undefined) return '.pl';
+  return ext;
+}
+
+/**
  * New URL for opening the playground with some code
  */
 function playground_URL(code,ext) {
   let url = urlPREFIX+'/playground/index.html'; /* no vers */
-  return url + '?code=' + encodeURIComponent(code) + '&ext=' + ext;
+  return url + '?code=' + uri_encode(code) + '&ext=' + uri_encode(ext);
 }
 
 /**
@@ -1459,12 +1481,13 @@ function playground_URL(code,ext) {
  */
 // TODO: Encode also the window layout?
 function code_to_URL(value,ext) {
-  let url = document.URL;
-  if (url.includes('#') || url.includes('?code=')) {
-    // url = url.slice(0, url.indexOf('#'));
-    return url; // content hasn't changed
-  }
-  return url + '?code=' + encodeURIComponent(value) + '&ext=' + ext;
+  const url = new URL(document.URL);
+  if (url.hash !== '') return url.toString(); // (a link or code in the hash, share it as is)
+  const params = url.searchParams;
+  params.delete("code"); params.delete("ext"); // (both rebuilt below, from the editor)
+  url.search = params.toString();
+  return url.toString() + (url.search === '' ? '?' : '&') +
+         'code=' + uri_encode(value) + '&ext=' + uri_encode(ext);
 }
 
 /**
@@ -1482,8 +1505,7 @@ function code_from_URL() {
   const params = new URLSearchParams(doc_url);
   let str = params.get("code");
   if (str === null) return null; // Code not in URL
-  let ext = params.get("ext");
-  if (ext === null) ext = '.pl'; // default .pl
+  let ext = norm_ext(params.get("ext"));
   return new FullCellData({focus:str, ext:ext, origin:'URL'});
 }
 
@@ -1495,7 +1517,9 @@ function code_from_URL() {
 // TODO: Encode also the window layout?
 function session_to_URL(id) {
   const url = new URL(document.URL);
+  url.hash = ''; // (code or a link in the hash would be read first)
   const params = url.searchParams;
+  params.delete("code"); params.delete("ext"); // (idem)
   params.set("session", id); // replace value
   return url.toString();
 }
