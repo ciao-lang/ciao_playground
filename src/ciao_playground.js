@@ -2711,6 +2711,7 @@ const cell_data_def = [];
 
 class DefaultCellData {
   constructor(data) {
+    this.attrs = {}; // options given in the attributes of the block (see scan_attrs)
     Object.assign(this, data);
   }
   is_R() { // embedded cell? (otherwise standalone playground)
@@ -2996,27 +2997,46 @@ cell_data_def.push({ // query regexp
   c: DefaultCellData
 });
 
+/**
+ * Scan the attributes written after the language of a code block, as in
+ * `ciao {runnable filename=append.pl}`: words separated by blanks, where
+ * an option is written Key=Value (the first one wins). Follows
+ * attr_words/2 and attr_value/3 in lpdoc's autodoc_runnable.pl.
+ * @returns {{words: string[], opts: Object}} The words and the options.
+ */
+function scan_attrs(attr) {
+  const words = (attr ?? '').trim().split(/\s+/).filter((w) => w !== '');
+  const opts = {};
+  for (const w of words) {
+    const i = w.indexOf('=');
+    if (i > 0 && opts[w.slice(0,i)] === undefined) opts[w.slice(0,i)] = w.slice(i+1);
+  }
+  return {words: words, opts: opts};
+}
+
 function scan_dyncell(lang, attr, text) {
   // TODO: ugly regexp based solution, syntax is fixed
+  const attrs = scan_attrs(attr);
   for (let i = 0; i < cell_data_def.length; i++) {
     const s = cell_data_def[i];
     if (s.lang !== undefined && s.lang !== lang) { // TODO: allow regexp?
       continue; /* language required but not matched, continue */
     }
-    if (s.attr !== undefined && s.attr !== attr) { // TODO: allow regexp?
-      continue; /* attribute required but not matched, continue */
+    if (s.attr !== undefined && !attrs.words.includes(s.attr)) {
+      continue; /* attribute required but not given, continue */
     }
     if (s.e !== undefined) { /* try to match */
       let match = s.e.exec(text);
       if (match !== null) {
-        return new s.c(s.d(match));
+        return new s.c({...s.d(match), attrs: attrs.opts});
       }
     } else { /* no match needed, pass all text */
-      return new s.c(s.d(text));
+      return new s.c({...s.d(text), attrs: attrs.opts});
     }
   }
   // Assume all is the 'focus'
-  return new DefaultCellData({kind:'code', ext:'.pl', preamble:'', focus:text, postamble:''});
+  return new DefaultCellData({kind:'code', ext:'.pl', preamble:'', focus:text, postamble:'',
+                              attrs: attrs.opts});
 }
 
 // ===========================================================================
