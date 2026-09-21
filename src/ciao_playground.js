@@ -238,7 +238,7 @@ class PGCell {
     } else {
       const value = this.get_editor_value();
       const ext = this.cell_data.ext;
-      url = code_to_URL(value,ext);
+      url = code_to_URL(value, ext, this.cell_data.attrs.filename);
     }
     return url;
   }
@@ -862,9 +862,12 @@ class PGCell {
   /* ---------------------------------------------------------------------- */
 
   /** Redirect to playground (open playground in new tab from URL) */
-  load_in_playground() { /* pre: this.is_R */ // TODO: treat .md case (and do not complete code? introduces :- module)
-    let code = this.complete_code(true);
-    window.open(playground_URL(code, '.pl')); // open playground in new tab
+  load_in_playground() { /* pre: this.is_R */ // TODO: do not complete code? introduces :- module
+    const ext = this.cell_data.attr_ext() ?? this.cell_data.ext;
+    // A block that is not Prolog code (e.g., an active logic document) is
+    // loaded whole: the markers in it belong to the document, not to the block
+    let code = (ext === '.pl') ? this.complete_code(true) : this.cell_data.text;
+    window.open(playground_URL(code, ext, this.cell_data.attrs.filename)); // open playground in new tab
   }
 
   async show_text_highlight(d, kind) {
@@ -1489,11 +1492,22 @@ function norm_ext(ext) {
 }
 
 /**
+ * Query of a playground URL: the code, the mode, and the name of the file
+ * the code comes from, if it has one (as pg_code_url/4 in library(openpg)
+ * and prologrun.sty).
+ */
+function code_query(code, ext, name) {
+  let q = 'code=' + uri_encode(code) + '&ext=' + uri_encode(norm_ext(ext));
+  if (name !== undefined && name !== null) q += '&filename=' + uri_encode(name);
+  return q;
+}
+
+/**
  * New URL for opening the playground with some code
  */
-function playground_URL(code,ext) {
+function playground_URL(code,ext,name) {
   let url = urlPREFIX+'/playground/index.html'; /* no vers */
-  return url + '?code=' + uri_encode(code) + '&ext=' + uri_encode(ext);
+  return url + '?' + code_query(code, ext, name);
 }
 
 /**
@@ -1502,14 +1516,13 @@ function playground_URL(code,ext) {
  * and the extension. 
  */
 // TODO: Encode also the window layout?
-function code_to_URL(value,ext) {
+function code_to_URL(value,ext,name) {
   const url = new URL(document.URL);
   if (url.hash !== '') return url.toString(); // (a link or code in the hash, share it as is)
   const params = url.searchParams;
-  params.delete("code"); params.delete("ext"); // (both rebuilt below, from the editor)
+  for (const f of ["code", "ext", "filename", "file"]) params.delete(f); // (rebuilt below)
   url.search = params.toString();
-  return url.toString() + (url.search === '' ? '?' : '&') +
-         'code=' + uri_encode(value) + '&ext=' + uri_encode(ext);
+  return url.toString() + (url.search === '' ? '?' : '&') + code_query(value, ext, name);
 }
 
 /**
@@ -2756,6 +2769,17 @@ class DefaultCellData {
   is_doc() {
     return file_ext_is_doc(this.ext);
   }
+  /** Extension given by the attributes of the block: the one of its `ext=`,
+   *  or that of its file name; null if they give none. Follows
+   *  runnable_url_opts/2 in lpdoc's autodoc_runnable.pl. */
+  attr_ext() {
+    if (this.attrs.ext !== undefined) return norm_ext(this.attrs.ext);
+    if (this.attrs.filename !== undefined) {
+      const e = get_file_extension(this.attrs.filename);
+      if (e !== '') return norm_ext(e);
+    }
+    return null;
+  }
   file_def() {
     return file_ext_def[this.ext];
   }
@@ -3063,15 +3087,15 @@ function scan_dyncell(lang, attr, text) {
     if (s.e !== undefined) { /* try to match */
       let match = s.e.exec(text);
       if (match !== null) {
-        return new s.c({...s.d(match), attrs: attrs.opts});
+        return new s.c({...s.d(match), attrs: attrs.opts, text: text});
       }
     } else { /* no match needed, pass all text */
-      return new s.c({...s.d(text), attrs: attrs.opts});
+      return new s.c({...s.d(text), attrs: attrs.opts, text: text});
     }
   }
   // Assume all is the 'focus'
   return new DefaultCellData({kind:'code', ext:'.pl', preamble:'', focus:text, postamble:'',
-                              attrs: attrs.opts});
+                              attrs: attrs.opts, text: text});
 }
 
 // ===========================================================================
