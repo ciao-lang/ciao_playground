@@ -652,7 +652,7 @@ class PGCell {
   /** Post-process warning/error messages after load */ // TODO: generalize
   mark_errs(out, err) {
     let msgs = parse_error_msg(err); // obtain object with parsed errors
-    let file = this.curr_mod_path();
+    let file = this.curr_file_path();
     //
     if (this.is_R) {
       let has_errs = false;
@@ -678,7 +678,7 @@ class PGCell {
   /* Note: based on ciao-debugger.el:ciao-debug-display-line */
   mark_srcdbg_info(info) {
     if (this.editor === null) return; // (print_prompt may call it without an editor)
-    if (info !== null && info.src === this.curr_mod_path()) {
+    if (info !== null && info.src === this.curr_file_path()) {
       var cl;
       switch(info.port) {
       case '  Call: ': cl = 'ciao-face-debug-call'; break;
@@ -739,21 +739,35 @@ class PGCell {
     let sol = this.cell_data.solution;    
     return sol;
   }
-  curr_mod_name() { // just the name
-    if (this.is_R) {
-      return this.cell_data.modname;
-    } else {
-      return guess_mod_name(this.get_editor_value(), this.cell_data.attrs.filename);
+  
+  /** The stem (the name with no extension) of the file the code is
+   *  in: it will be the name it came with, if it is a usable one;
+   *  else the module name it declares; else `draft` */
+  curr_file_stem() {
+    if (this.is_R) return this.cell_data.modname; // (a cell has a module of its own)
+    const given = this.cell_data.attrs.filename;
+    if (given !== undefined) {
+      const stem = file_stem(given);
+      if (stem !== '') return stem;
     }
+    return decl_mod_name(this.get_editor_value()) ?? 'draft';
   }
-  curr_mod_name_ext() { // name and extension
-    return this.curr_mod_name()+this.cell_data.ext;
+  curr_file_name() { // name and extension (the one of the current mode)
+    return this.curr_file_stem()+this.cell_data.ext;
   }
-  curr_mod_base() { // full path without extension
-    return '/'+this.curr_mod_name();
+  curr_file_base() { // full path without extension
+    return '/'+this.curr_file_stem();
   }
-  curr_mod_path() { // full path with extension
-    return '/'+this.curr_mod_name_ext();
+  curr_file_path() { // full path with extension
+    return '/'+this.curr_file_name();
+  }
+  
+  /** The module that the code defines: either the one it declares, or else
+   *  the name (stem) of the file. It the two disagree, we leave it to
+   *  be reported by Ciao on load as usual. */
+  curr_mod_name() {
+    if (this.is_R) return this.cell_data.modname;
+    return decl_mod_name(this.get_editor_value()) ?? this.curr_file_stem();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -762,7 +776,7 @@ class PGCell {
   async upload_code_to_worker() {
     if (!this.cproc.check_not_running()) return;
     let code = this.complete_code(false);
-    let file = this.curr_mod_path();
+    let file = this.curr_file_path();
     await this.cproc.w.writeFile(file, code);
   }
 
@@ -790,8 +804,7 @@ class PGCell {
     file_el.addEventListener('change', (e) => { handle_file_upload(e, file_el, this); });
   }
   download_file() {
-    const given = this.cell_data.attrs.filename; // name the code came with, if any
-    const name = (given === undefined) ? this.curr_mod_name_ext() : file_basename(given);
+    const name = this.curr_file_name();
     const file = new Blob([this.get_editor_value()], { type: 'text/plain' });
     const url = URL.createObjectURL(file);
     const a_el = document.createElement('a');
@@ -900,12 +913,29 @@ function file_basename(name) {
   return name.slice(name.lastIndexOf('/')+1);
 }
 
-/** Module name given by a file name (null if it does not give a usable one) */
-function file_mod_name(name) {
+/** The name of a file without its path and its extension */
+function file_stem(name) {
   const base = file_basename(name);
   const ext = get_file_extension(base);
-  const stem = (ext === '') ? base : base.slice(0, -ext.length);
-  return /^[a-z][_a-zA-Z0-9]*$/.test(stem) ? stem : null;
+  return (ext === '') ? base : base.slice(0, -ext.length);
+}
+
+/**
+ * The name written as a quoted Prolog atom, `'...'`, for the queries that
+ * are built below by concatenation. Any name can be written this way: a
+ * quote becomes `''` and a backslash `\\`, following writeq/1.
+ */
+function quote_atom(name) {
+  return "'" + escape_quoted(name).replace(/'/g, "''") + "'";
+}
+
+/** Same for a Prolog string, `"..."`; a quote is doubled as well */
+function quote_string(str) {
+  return '"' + escape_quoted(str).replace(/"/g, '""') + '"';
+}
+
+function escape_quoted(str) { // (the backslash first, it is added by the rest)
+  return str.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
 }
 
 function handle_file_upload(event, file_el, pg) {
@@ -1077,12 +1107,12 @@ async function load_code(pg) {
       pg.show_toplevel(true);
       pg.update_inner_layout();
     }
-    const mod = pg.curr_mod_path();
+    const mod = pg.curr_file_path();
     if (globalThis.toplevelCfg.statistics) console.log(`{loading '${mod}'}`);
     if (globalThis.toplevelCfg.custom_load_query !== undefined) {
       q = globalThis.toplevelCfg.custom_load_query(mod);
     } else {
-      q = "use_module('" + mod + "')";
+      q = "use_module(" + quote_atom(mod) + ")";
     }
     await pg.toplevel.do_query(q, {msg:'Loading'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
     pg.set_auto_action('load');
@@ -1091,8 +1121,8 @@ async function load_code(pg) {
 
 /** Exfilter */
 async function run_exfilter(pg) {
-  const mod = pg.curr_mod_path();
-  const modbase = pg.curr_mod_base();
+  const mod = pg.curr_file_path();
+  const modbase = pg.curr_file_base();
   // Heuristic to determine if the filtering output comes from a ciaopp output file or from top-level messages
   const opts = pg.cell_data.opts.split(",");
   if (opts.includes("V") === true) {
@@ -1104,7 +1134,7 @@ async function run_exfilter(pg) {
   } else {
     var kind = file_ext_def['.pl'].kind;
   }
-  await pg.toplevel.do_query("filter_analyze(\"" + mod + "\",\"" + opts +"\")", {msg:'Analyzing'});
+  await pg.toplevel.do_query("filter_analyze(" + quote_string(mod) + "," + quote_string(opts) + ")", {msg:'Analyzing'});
   var str = await pg.cproc.w.readFile(modbase+'.txt');
   if (str !== null) {
     str = str.trim(); // TODO: this should be done by exfilter
@@ -1115,8 +1145,8 @@ async function run_exfilter(pg) {
 
 /** Exfilter exercise */
 async function run_exfilter_exercise(pg) {
-  const mod = pg.curr_mod_path();
-  const modbase = pg.curr_mod_base();
+  const mod = pg.curr_file_path();
+  const modbase = pg.curr_file_base();
   // Heuristic to determine if the filtering output comes from a ciaopp output file or from top-level messages
   const opts = pg.cell_data.opts.split(",");
   if (opts.includes("solution=errors") === true) {
@@ -1125,7 +1155,7 @@ async function run_exfilter_exercise(pg) {
     var kind = file_ext_def['.pl'].kind;
   }
   const sol = pg.solution_exercise();
-  await pg.toplevel.do_query("filter_analyze_exercise_mode(\"" + mod + "\",\"" + sol + "\",\""+ opts + "\")", {msg:'Analyzing answer'});
+  await pg.toplevel.do_query("filter_analyze_exercise_mode(" + quote_string(mod) + "," + quote_string(sol) + "," + quote_string(opts) + ")", {msg:'Analyzing answer'});
   var str = await pg.cproc.w.readFile(modbase+'.txt');
   if (str !== null) {
     str = str.trim(); // TODO: this should be done by exfilter
@@ -1170,13 +1200,13 @@ async function run_tests(pg) {
     pg.show_toplevel(true);
     pg.update_inner_layout();
   }
-  const mod = pg.curr_mod_path();
+  const mod = pg.curr_file_path();
   // await pg.upload_code_to_worker(); // TODO: do not load, just save to fs
   const pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
-  await pg.toplevel.do_query("use_module('" + mod + "')", {no_treat_outerr: true}); // TODO: this should not be needed, but sometimes (when there is some ':- test') code is not available anymore after run_tests_in_module/1, why? // (do a muted query so that code status is not affected, run_tests_in_modules does use module also
+  await pg.toplevel.do_query("use_module(" + quote_atom(mod) + ")", {no_treat_outerr: true}); // TODO: this should not be needed, but sometimes (when there is some ':- test') code is not available anymore after run_tests_in_module/1, why? // (do a muted query so that code status is not affected, run_tests_in_modules does use module also
   pg.cproc.muted = pmuted;
   // await pg.cproc.muted_query_dumpout("use_module(library(unittest))"); // (done by special_query.depends)
-  await pg.toplevel.do_query("run_tests_in_module('" + mod + "')", {msg:'Testing'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
+  await pg.toplevel.do_query("run_tests_in_module(" + quote_atom(mod) + ")", {msg:'Testing'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
   pg.set_auto_action('test');
 }
 
@@ -1186,36 +1216,36 @@ async function debug(pg) {
     pg.show_toplevel(true);
     pg.update_inner_layout();
   }
-  const mod = pg.curr_mod_path();
+  const mod = pg.curr_file_path();
   const modname = pg.curr_mod_name();
   // TODO: make debugger work in playground
   if (!pg.debugging) {
     await pg.toplevel.do_query("display_debugged", {});
-    await pg.toplevel.do_query("debug_module_source('" + modname + "')", {});
+    await pg.toplevel.do_query("debug_module_source(" + quote_atom(modname) + ")", {});
     await pg.toplevel.do_query("trace", {});
     pg.debugging = true; // change debugging status
   } else {
-    await pg.toplevel.do_query("nodebug_module('" + modname + "')", {});
+    await pg.toplevel.do_query("nodebug_module(" + quote_atom(modname) + ")", {});
     await pg.toplevel.do_query("nodebug", {});
     pg.debugging = false; // change debugging status
   }
-  await pg.toplevel.do_query("use_module('" + mod + "')", {});
+  await pg.toplevel.do_query("use_module(" + quote_atom(mod) + ")", {});
 }
 
 /** Generate documentation */
 /* (requires 'lpdoc' bundle) */
 async function gen_doc(pg) {
-  const filename = pg.curr_mod_name_ext();
+  const filename = pg.curr_file_name();
   // await pg.cproc.muted_query_dumpout("clean_mods(['"+modbase+"'])"); // (timestamps do not have the right resolution)
-  await pg.toplevel.do_query("doc_cmd('"+filename+"', [], clean(intermediate))", {}); // (clean mod above is not enough)
+  await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], clean(intermediate))", {}); // (clean mod above is not enough)
   if (pg.cell_data.is_doc()) { 
     // TODO: fix bug in LPdoc!
     // Deleting file.pl in case there is file.pl and file.md
-    let plfile = pg.curr_mod_name()+'.pl';
+    let plfile = pg.curr_file_stem()+'.pl';
     await pg.toplevel.do_query("use_module(library(system_extra))", {}); 
-    await pg.toplevel.do_query("del_file_nofail('"+plfile+"')", {}); // continuation of above
+    await pg.toplevel.do_query("del_file_nofail("+quote_atom(plfile)+")", {}); // continuation of above
   }
-  await pg.toplevel.do_query("doc_cmd('"+filename+"', [], gen(html))", {msg:'Generating documentation'});
+  await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], gen(html))", {msg:'Generating documentation'});
   pg.set_auto_action('doc');
 }
 
@@ -1227,15 +1257,15 @@ async function acheck(pg) {
     pg.show_toplevel(true);
     pg.update_inner_layout();
   }
-  const modbase = pg.curr_mod_base();
+  const modbase = pg.curr_file_base();
   if (pg.get_auto_action() !== 'acheck') await pg.toplevel.do_query("set_menu_flag(ana, output, off)", {});
-  await pg.toplevel.do_query("auto_check_assert('"+modbase+"')", {msg:'Checking assertions'});
+  await pg.toplevel.do_query("auto_check_assert("+quote_atom(modbase)+")", {msg:'Checking assertions'});
   pg.set_auto_action('acheck');
 }
 async function acheck_output(pg) { // (shows output, which can be slower)
-  const modbase = pg.curr_mod_base();
+  const modbase = pg.curr_file_base();
   if (pg.get_auto_action() !== 'acheck_output') await pg.toplevel.do_query("set_menu_flag(ana, output, on)", {});
-  await pg.toplevel.do_query("auto_check_assert('"+modbase+"')", {msg:'Checking assertions'});
+  await pg.toplevel.do_query("auto_check_assert("+quote_atom(modbase)+")", {msg:'Checking assertions'});
   await preview_co(pg);
   pg.set_auto_action('acheck_output');
 }
@@ -1288,14 +1318,14 @@ async function show_ciaopp_menu(pg, menu_el) {
 /** Optimize (spec) module */
 /* (requires 'ciaopp' bundle) */
 async function opt_mod(pg) {
-  const modbase = pg.curr_mod_base();
-  await pg.toplevel.do_query("auto_optimize('"+modbase+"')", {msg:'Specializing'});
+  const modbase = pg.curr_file_base();
+  await pg.toplevel.do_query("auto_optimize("+quote_atom(modbase)+")", {msg:'Specializing'});
   pg.set_auto_action('spec');
 }
 
 /** Preview the documentation generated for the current module */
 async function doc_preview(pg) {
-  const modbase = pg.curr_mod_base();
+  const modbase = pg.curr_file_base();
   var str = await pg.cproc.w.readFile(modbase+'.html/index.html');
   if (str !== null) {
     const d = extract_lpdoc_main_el(str);
@@ -1354,7 +1384,7 @@ async function show_lpdoc_html(pg, d) {
 /** Preview _co.pl contents for the current module */
 async function preview_co(pg) {
   // TODO: only if code_ext==='.pl'
-  const modbase = pg.curr_mod_base();
+  const modbase = pg.curr_file_base();
   var str = await pg.cproc.w.readFile(modbase+'_co.pl');
   if (str !== null) {
     let kind = file_ext_def['.pl'].kind;
@@ -1445,25 +1475,31 @@ function setup_advanced_buttons(menu, pg, menu_el) {
 // * Guess module name
 
 /**
- * Guess the module name from the code (no extension, no path). It
- * checks if the module name is available in a module declaration
- * `:- module(name,...).`, otherwise it takes it from the name of the
- * file the code comes from, and uses `draft` if neither gives one.
+ * The module name declared by the code, in `:- module(name,...)`. It can take
+ * any of the forms an atom takes: alphanumeric, graphic, one of the bracket
+ * and solo atoms (`[]`, `{}`, `!`, `;`), or quoted, where a quote is written
+ * `''` or `\\'`. It is null when the code declares none, and also for
+ * `:- module(_,...)`, meaning that the module is named after its file.
  *
  * @param {string} code - String containing the Prolog code to scan.
- * @param {string} [name] - Name of the file the code comes from.
- * @returns {string} - Name of the file
+ * @returns {?string} - Name of the module, null if it declares none.
  */
-function guess_mod_name(code, name) {
-  let matches = code.match(/:-\s*module\(([a-z][_a-zA-Z0-9]*)\s*,/); // (do not wait for '.')
-  if (matches != null && matches.length == 2) {
-    return matches[1];
-  }
-  if (name !== undefined && name !== null) {
-    const mod = file_mod_name(name);
-    if (mod !== null) return mod;
-  }
-  return 'draft'; // default module name
+function decl_mod_name(code) {
+  // (do not wait for '.')
+  const m = code.match(/:-\s*module\(\s*(?:([a-z][A-Za-z0-9_]*)|'((?:[^'\\]|''|\\.)*)'|(\[\]|\{\}|!|;)|([#$&*+\-.\/:<=>?@^~\\]+))(\s*),/);
+  if (m === null) return null;
+  if (m[1] !== undefined) return m[1];
+  if (m[2] !== undefined) return unquote_atom(m[2]);
+  if (m[3] !== undefined) return m[3];
+  if (m[4].startsWith('/*')) return null; // (a comment, not an atom)
+  if (m[4] === '.' && m[5] !== '') return null; // (a '.' before a layout char ends the term)
+  return m[4];
+}
+
+/** The text within the quotes of a quoted atom, with its escapes undone */
+function unquote_atom(text) {
+  const esc = {n:'\n', t:'\t', r:'\r', a:'\x07', b:'\b', f:'\f', v:'\v'};
+  return text.replace(/''/g, "'").replace(/\\(.)/g, (_, c) => esc[c] ?? c);
 }
 
 // ---------------------------------------------------------------------------
