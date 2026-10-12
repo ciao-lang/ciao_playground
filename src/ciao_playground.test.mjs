@@ -1,0 +1,249 @@
+/**
+ * @title Tests for ciao_playground.js
+ *
+ * Run them with `node ciao_playground.test.mjs` from this directory. They
+ * exercise the parts that do not need a browser: the encoding and reading of
+ * playground URLs, the names of files and modules, the writing of those names
+ * into queries, and the scanning of the attributes and the text of a code
+ * block.
+ *
+ * `ciao_playground.js` cannot be imported outside a browser, so each test
+ * takes the functions it needs out of the file itself, by name or by region,
+ * and runs them with the little of the browser they use stubbed. That means
+ * they test the code that ships, not a copy of it, but also that renaming one
+ * of those functions breaks them with "not found".
+ */
+
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import { file_ext_def, file_ext_is_doc } from './file_exts.js';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), 'ciao_playground.js');
+const src = readFileSync(SRC, 'utf8');
+
+/* Source of the function called `name` (by matching braces) */
+function fun(name) {
+  const i = src.indexOf('function ' + name + '(');
+  if (i < 0) throw new Error('not found: ' + name);
+  let d = 0, k = src.indexOf('{', i);
+  for (; k < src.length; k++) {
+    if (src[k] === '{') d++;
+    else if (src[k] === '}') { d--; if (d === 0) { k++; break; } }
+  }
+  return src.slice(i, k);
+}
+
+/* Evaluate `code` with `env` in scope and return what it exports */
+function load(code, env, exports) {
+  const f = new Function(...Object.keys(env), code + '\n return {' + exports.join(',') + '};');
+  return f(...Object.keys(env).map((k) => env[k]));
+}
+
+let n = 0, bad = 0;
+function eq(what, got, want) {
+  n++;
+  const g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g !== w) { bad++; console.log('FAIL ' + what + '\n  got  ' + g + '\n  want ' + w); }
+  else console.log('ok   ' + what);
+}
+function section(title) { console.log('\n--- ' + title + ' ---'); }
+
+// ===========================================================================
+// * URLs, names, and the queries they go into
+
+const url_names = ['uri_encode', 'norm_ext', 'get_file_extension', 'file_basename', 'file_stem',
+                   'escape_quoted', 'quote_atom', 'quote_string', 'unquote_atom', 'decl_mod_name',
+                   'code_query', 'playground_URL', 'code_to_URL', 'code_from_URL', 'session_to_URL'];
+const U = load(url_names.map(fun).join('\n\n'),
+               { file_ext_def,
+                 urlPREFIX: 'https://ciao-lang.org',
+                 FullCellData: class { constructor(d) { Object.assign(this, d); this.attrs = d.attrs ?? {}; } } },
+               url_names);
+
+function at(u) { // the stubbed current document URL
+  const p = new URL(u);
+  globalThis.document = { URL: u, location: { search: p.search, hash: p.hash } };
+}
+
+const CODE = "app([],Y,Y).\napp([X|Xs],Y,[X|Zs]) :- app(Xs,Y,Zs).\n% don't try: a*b!\n";
+const PG = 'https://ciao-lang.org/playground/';
+
+section('encoding the code into a URL (as prologrun.sty and pg_code_url/4)');
+eq('the unreserved set is left alone', U.uri_encode('aZ09-._~'), 'aZ09-._~');
+eq("!'()* are encoded", U.uri_encode("!'()*"), '%21%27%28%29%2A');
+eq('nothing else survives', /^[A-Za-z0-9\-._~%]*$/.test(U.uri_encode(CODE)) ? 'clean' : 'dirty', 'clean');
+eq('round trip through URLSearchParams',
+   new URLSearchParams('code=' + U.uri_encode(CODE)).get('code'), CODE);
+eq('a space is %20, not + as form encoding would', U.uri_encode('a b'), 'a%20b');
+eq('utf-8 safe', decodeURIComponent(U.uri_encode('á€😀')), 'á€😀');
+
+section('the URLs the playground generates');
+at(PG);
+for (const [what, url] of [['playground_URL', U.playground_URL(CODE, '.pl')],
+                           ['code_to_URL', U.code_to_URL(CODE, '.pl')]]) {
+  eq(what + ': no literal parens', /[()]/.test(url) ? 'parens' : 'none', 'none');
+  const p = new URLSearchParams(url.split('?')[1]);
+  eq(what + ': the code decodes back', p.get('code'), CODE);
+  eq(what + ': the mode decodes back', p.get('ext'), '.pl');
+}
+at(PG);
+eq('a plain URL gets ?code=', U.code_to_URL('p.', '.pl'), PG + '?code=p.&ext=.pl');
+at(PG + '?code=old.&ext=.md');
+eq('a stale code= is replaced, not appended', U.code_to_URL('new.', '.pl'), PG + '?code=new.&ext=.pl');
+at(PG + '?debug=1');
+eq('another parameter is kept, with & and not a second ?',
+   U.code_to_URL('p.', '.pl'), PG + '?debug=1&code=p.&ext=.pl');
+at(PG + '#https://github.com/ciao-lang/lpdoc/blob/master/examples/f.md');
+eq('a link in the hash is shared as it is',
+   U.code_to_URL('p.', '.md'), PG + '#https://github.com/ciao-lang/lpdoc/blob/master/examples/f.md');
+at(PG);
+eq('Share sends the name of the file',
+   U.code_to_URL('p.', '.pl', 'append.pl'), PG + '?code=p.&ext=.pl&filename=append.pl');
+eq('code with no name sends none', U.code_to_URL('p.', '.pl', undefined), PG + '?code=p.&ext=.pl');
+eq('the name is encoded like the code',
+   U.code_to_URL('p.', '.pl', "it's (mine).pl").split('&filename=')[1], 'it%27s%20%28mine%29.pl');
+at(PG + '?code=old.&ext=.md&filename=old.pl');
+eq('a stale filename= is replaced', U.code_to_URL('p.', '.pl', 'new.pl'), PG + '?code=p.&ext=.pl&filename=new.pl');
+at(PG + '?code=old.&file=old.pl');
+eq('a stale file= is dropped too', U.code_to_URL('p.', '.pl', undefined), PG + '?code=p.&ext=.pl');
+eq('a URL for a runnable block carries both',
+   U.playground_URL('p.', '.md', 'notes.md'),
+   'https://ciao-lang.org/playground/index.html?code=p.&ext=.md&filename=notes.md');
+eq('the mode is normalized on the way out', U.code_query('p.', 'md', undefined), 'code=p.&ext=.md');
+
+section('the URLs the playground reads');
+at(PG + '?code=p.&ext=md');   eq("ext=md is read as '.md'", U.code_from_URL().ext, '.md');
+at(PG + '?code=p.&ext=.md');  eq("ext=.md is read as '.md'", U.code_from_URL().ext, '.md');
+at(PG + '?code=p.');          eq("no ext defaults to '.pl'", U.code_from_URL().ext, '.pl');
+at(PG + '?code=p.&ext=.zip'); eq("an unknown ext falls back to '.pl'", U.code_from_URL().ext, '.pl');
+at(PG + '?ext=.pl');          eq('no code= is not a code URL', U.code_from_URL(), null);
+at(PG + '?code=p.&filename=append.pl');
+eq('filename= is read', U.code_from_URL().attrs.filename, 'append.pl');
+at(PG + '?code=p.&filename=notebook.md');
+eq('a .md file name opens in .md mode', U.code_from_URL().ext, '.md');
+at(PG + '?code=p.&filename=notebook.md&ext=.pl');
+eq('an explicit ext= wins over the file name', U.code_from_URL().ext, '.pl');
+at(PG + '?code=p.&filename=Makefile');
+eq('a name with no extension still opens as code', U.code_from_URL().ext, '.pl');
+at(PG + '?code=p.&file=append.pl');
+eq('the old file= spelling is accepted', U.code_from_URL().attrs.filename, 'append.pl');
+at(PG + '?code=p.&filename=new.pl&file=old.pl');
+eq('filename= wins over file=', U.code_from_URL().attrs.filename, 'new.pl');
+at(PG + '?code=p.');
+eq('no name given', JSON.stringify(U.code_from_URL().attrs), '{}');
+at(PG + '?' + U.code_query('app([],Y,Y).\n', '.md', 'my file (1).md'));
+eq('round trip: the code', U.code_from_URL().focus, 'app([],Y,Y).\n');
+eq('round trip: the name', U.code_from_URL().attrs.filename, 'my file (1).md');
+eq('round trip: the mode', U.code_from_URL().ext, '.md');
+
+section('session links');
+at(PG + '?code=old.&ext=.md');
+eq('a session link drops a stale code=', U.session_to_URL('abc'), PG + '?session=abc');
+at(PG + '#https://github.com/x/y/blob/m/f.md');
+eq('a session link drops the hash', U.session_to_URL('abc'), PG + '?session=abc');
+at(PG + '?session=old');
+eq('a session link replaces the session', U.session_to_URL('abc'), PG + '?session=abc');
+
+section('the module a piece of code declares');
+eq('a plain module declaration', U.decl_mod_name(':- module(foo, _, []).\np.'), 'foo');
+eq('without blanks', U.decl_mod_name(':-module(foo,_,[]).'), 'foo');
+eq('with blanks everywhere', U.decl_mod_name(':-  module( foo , _, []).'), 'foo');
+eq('an anonymous module declares no name', U.decl_mod_name(':- module(_, _, []).'), null);
+eq('no declaration at all', U.decl_mod_name('p(a).\n'), null);
+eq('use_module is not a module declaration',
+   U.decl_mod_name(':- use_module(library(lists)).\np.'), null);
+eq('a quoted name', U.decl_mod_name(":- module('My File', _, [])."), 'My File');
+eq('a doubled quote in a quoted name', U.decl_mod_name(":- module('it''s', _, [])."), "it's");
+eq('a backslash-escaped quote, the other spelling',
+   U.decl_mod_name(":- module('it\\'s', _, [])."), "it's");
+eq('a graphic atom is a module name too', U.decl_mod_name(':- module(+, _, []).'), '+');
+eq('a longer graphic atom', U.decl_mod_name(':- module(=.., _, []).'), '=..');
+eq('the bracket atoms', U.decl_mod_name(':- module([], _, []).'), '[]');
+eq('the solo atoms', U.decl_mod_name(':- module(;, _, []).'), ';');
+eq('a dot right before the comma is an atom', U.decl_mod_name(':- module(., _, []).'), '.');
+eq('a dot before a layout character ends the term instead',
+   U.decl_mod_name(':- module(. , _, []).'), null);
+eq('a graphic run that opens a comment is not an atom',
+   U.decl_mod_name(':- module(/*, _, []).'), null);
+
+section('the name of the file');
+eq('the stem of a path', U.file_stem('examples/lists/append.pl'), 'append');
+eq('the stem of a name that needs quotes', U.file_stem('My File.pl'), 'My File');
+eq('a name without extension', U.file_stem('Makefile'), 'Makefile');
+eq('a dotfile has no stem', U.file_stem('.gitignore'), '');
+eq('the last component of a path', U.file_basename('a/b/c.pl'), 'c.pl');
+
+section('writing a name into a query');
+eq('a plain name is quoted all the same', U.quote_atom('foo'), "'foo'");
+eq('a quote is doubled, as writeq does', U.quote_atom("it's"), "'it''s'");
+eq('a backslash is escaped', U.quote_atom('a\\b'), "'a\\\\b'");
+eq('a newline and a tab are escaped', U.quote_atom('a\nb\tc'), "'a\\nb\\tc'");
+eq('a path with blanks', U.quote_atom('/My File.pl'), "'/My File.pl'");
+eq('a double quote needs nothing in an atom', U.quote_atom('a"b'), "'a\"b'");
+eq('but it is doubled in a string', U.quote_string('a"b'), '"a""b"');
+eq('and a quote needs nothing in a string', U.quote_string("it's"), '"it\'s"');
+eq('both spellings of an escaped quote are undone',
+   U.unquote_atom("it''s and it\\'s"), "it's and it's");
+
+// ===========================================================================
+// * The attributes and the text of a code block
+//
+// (the whole region is taken, since the cell kinds are data, not functions)
+
+const from = src.indexOf('const cell_data_def = [];');
+const to = src.lastIndexOf('}', src.indexOf('// * Set up mathjax')) + 1;
+const C = load(['norm_ext', 'get_file_extension'].map(fun).join('\n') + '\n' + src.slice(from, to),
+               { file_ext_def, file_ext_is_doc,
+                 btn: () => null, load_code: null, load_exfilter: null, elem_cn: () => null },
+               ['scan_attrs', 'scan_dyncell']);
+
+const PROG = 'app([],Y,Y).\n';
+const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
+const FOCUS = 'pre.\n%! \\begin{focus}\nfoo.\n%! \\end{focus}\npost.\n';
+const cell = (attr, text) => C.scan_dyncell('ciao', attr, text ?? PROG);
+
+section('scanning the attributes of a block');
+eq('no attributes', C.scan_attrs(''), { words: [], opts: {} });
+eq('undefined attributes', C.scan_attrs(undefined), { words: [], opts: {} });
+eq('one word', C.scan_attrs('runnable'), { words: ['runnable'], opts: {} });
+eq('a word and two options', C.scan_attrs('runnable filename=append.pl ext=.md'),
+   { words: ['runnable', 'filename=append.pl', 'ext=.md'], opts: { filename: 'append.pl', ext: '.md' } });
+eq('extra blanks', C.scan_attrs('  runnable   ext=md  '), { words: ['runnable', 'ext=md'], opts: { ext: 'md' } });
+eq('the first of a repeated option wins, as attr_value/3 and URLSearchParams.get do',
+   C.scan_attrs('f=a f=b').opts, { f: 'a' });
+eq('a value may hold =', C.scan_attrs('q=a=b').opts, { q: 'a=b' });
+eq('a leading = is not an option', C.scan_attrs('=x').opts, {});
+eq('an empty value is kept', C.scan_attrs('filename=').opts, { filename: '' });
+eq('a path as a value', C.scan_attrs('filename=examples/append.pl').opts, { filename: 'examples/append.pl' });
+
+section('the cell a block becomes');
+eq('a plain runnable block', cell('runnable').kind, 'code');
+eq('with no options', cell('runnable').attrs, {});
+eq('filename= does not change its kind', cell('runnable filename=append.pl').kind, 'code');
+eq('filename= is kept', cell('runnable filename=append.pl').attrs, { filename: 'append.pl' });
+eq('ext= is kept', cell('runnable ext=.md').attrs, { ext: '.md' });
+eq('the options do not change the extension of the cell itself', cell('runnable ext=.md').ext, '.pl');
+eq('js {exec} is recognized by its attribute', C.scan_dyncell('js', 'exec', 'pg.foo();').kind, 'jseval');
+eq('and still is with another attribute next to it',
+   C.scan_dyncell('js', 'exec filename=x.js', 'pg.foo();').kind, 'jseval');
+eq('js without exec is not a jseval block', C.scan_dyncell('js', 'runnable', 'pg.foo();').kind, 'code');
+eq('exec in another language is not either', C.scan_dyncell('ciao', 'exec', PROG).kind, 'code');
+eq('an exercise is still recognized', cell('runnable', HINT).kind, 'exercise_runtests');
+eq('and keeps its options', cell('runnable filename=e.pl', HINT).attrs, { filename: 'e.pl' });
+eq('a query is still recognized', cell('runnable', '?- app(X,Y,[1,2]).').kind, 'query');
+eq('a focus block is still split', cell('runnable', FOCUS).focus, 'foo.');
+eq('a block keeps its own text', cell('runnable', PROG).text, PROG);
+eq('markers and all', cell('runnable', FOCUS).text, FOCUS);
+
+section('the mode of the link of a block');
+eq('no attributes give none', cell('runnable').attr_ext(), null);
+eq('ext= gives it', cell('runnable ext=.md').attr_ext(), '.md');
+eq('without the dot, as in prologrun.sty', cell('runnable ext=md').attr_ext(), '.md');
+eq('the file name gives it', cell('runnable filename=notes.md').attr_ext(), '.md');
+eq('ext= wins over the file name', cell('runnable filename=notes.md ext=.pl').attr_ext(), '.pl');
+eq('a name with no extension gives none', cell('runnable filename=Makefile').attr_ext(), null);
+eq('an unknown extension is read as code', cell('runnable filename=x.zip').attr_ext(), '.pl');
+
+console.log('\n' + (n - bad) + '/' + n + ' passed');
+process.exit(bad ? 1 : 0);
