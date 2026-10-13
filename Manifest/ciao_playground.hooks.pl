@@ -9,11 +9,11 @@
 '$builder_hook'(custom_run(fetch_externals, [])) :- !,
     third_party_custom_install(ciao_playground).
 
-% (already dependencies of ciaowasm)
-% m_bundle_foreign_dep(ciao_playground, cmd, 'node', 'Node (http://nodejs.org)').
-% m_bundle_foreign_dep(ciao_playground, cmd, 'npm', 'NPM (http://www.npmjs.com)').
-% % (bundler)
-% m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.github.io/)').
+% (also dependencies of ciaowasm, but needed here by prepare_build_bin)
+m_bundle_foreign_dep(ciao_playground, cmd, 'node', 'Node (http://nodejs.org)').
+m_bundle_foreign_dep(ciao_playground, cmd, 'npm', 'NPM (http://www.npmjs.com)').
+% (bundler)
+m_bundle_foreign_dep(ciao_playground, npm, 'esbuild', 'ESBuild (https://esbuild.github.io/)').
 
 % (split.js for resizable splits)
 m_bundle_foreign_dep(ciao_playground, npm, 'split.js', 'Split.js https://split.js.org/').
@@ -72,6 +72,7 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 % TODO: move to builder?
 
 '$builder_hook'(prepare_build_bin) :-
+    third_party_custom_ensure(ciao_playground),
     generate_grammar,
     build_ciao_playground_js.
 
