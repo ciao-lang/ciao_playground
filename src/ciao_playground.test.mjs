@@ -231,7 +231,18 @@ eq('js without exec is not a jseval block', C.scan_dyncell('js', 'runnable', 'pg
 eq('exec in another language is not either', C.scan_dyncell('ciao', 'exec', PROG).kind, 'code');
 eq('an exercise is still recognized', cell('runnable', HINT).kind, 'exercise_runtests');
 eq('and keeps its options', cell('runnable filename=e.pl', HINT).attrs, { filename: 'e.pl' });
-eq('a query is still recognized', cell('runnable', '?- app(X,Y,[1,2]).').kind, 'query');
+eq('a block that starts with ?- is a query', cell('runnable', '?- app(X,Y,[1,2]).').kind, 'query');
+eq('after blank lines as well, as lpdoc does', cell('runnable', '\n  ?- p(X).\n').kind, 'query');
+eq('blanks and tabs before it too', cell('runnable', ' \t?- p(X).\n').kind, 'query');
+eq('but only layout characters: a no-break space is not one',
+   cell('runnable', '\u00a0?- p(X).\n').kind, 'code');
+eq('nor is a byte order mark', cell('runnable', '\ufeff?- p(X).\n').kind, 'code');
+eq('a ?- in a comment does not make the block a query',
+   cell('runnable', 'p(a). % ?- p(X).\n').kind, 'code');
+eq('nor does one on a later line', cell('runnable', 'p(a).\n?- p(X).\n').kind, 'code');
+eq('and the code before it is not lost',
+   cell('runnable', '% Try: ?- app(X,Y,[1,2]).\napp([],Y,Y).\n').focus,
+   '% Try: ?- app(X,Y,[1,2]).\napp([],Y,Y).\n');
 eq('a focus block is still split', cell('runnable', FOCUS).focus, 'foo.');
 eq('a block keeps its own text', cell('runnable', PROG).text, PROG);
 eq('markers and all', cell('runnable', FOCUS).text, FOCUS);

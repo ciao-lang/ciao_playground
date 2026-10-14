@@ -3087,7 +3087,9 @@ cell_data_def.push({ // miniplayground regexp
 cell_data_def.push({ // query regexp
   // e: /(.*)^%![\s]*\\begin{query}[\s]*\?-[\s]*(.*)^%![\s]*\\end{query}[\s]*(.*)/sm,
   // d: (m) => ({preamble: m[1].trim(), query: m[2].trim(), postamble: m[3].trim()})
-  e: /[\s]*\?-[\s]*(.*)/sm,
+  // We recognize only queries at the *start* of the cell (to ignore e.g. "% Try: ?- ...")
+  // (before it, only Prolog's layout characters, as blank/1 does in lpdoc)
+  e: /^[ \t\r\n]*\?-[\s]*(.*)/s,
   d: (m) => ({kind: 'query', query: m[1].trim()}),
   c: DefaultCellData
 });
