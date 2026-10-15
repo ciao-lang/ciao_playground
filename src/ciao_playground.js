@@ -2882,7 +2882,7 @@ class DefaultCellData {
     } else if (this.kind == 'exercise_exfilter') { // menu for exfilter_exercise
       return {label:"Submit answer", action:run_exfilter_exercise};
     } else if (this.kind == 'exercise_runtests') { // menu for running tests
-      return {label:"Run tests", action:run_tests};
+      return {label:"Run tests and load", action:run_tests};
     } else if (this.kind == 'exercise_lptp') { // menu for running tests
       return {label:"Check proofs", action: run_lptp_cell };
     }
