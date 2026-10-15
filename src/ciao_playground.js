@@ -671,9 +671,10 @@ class PGCell {
       this.toplevel_el.className = has_errs ? '' : 'comint-echo-hidden';
       this.toplevel.update_dimensions();
     }
-    // Mark warnings and errors in the editor
-    // TODO: line numbers needs adjustments! shown code is not the compiled one
-    this.editor.set_markers(file, msgs);
+    // Mark warnings and errors in the editor, whose code starts further down
+    // in the loaded file
+    const offset = this.is_R ? this.cell_data.focus_line_offset() : 0;
+    this.editor.set_markers(file, shift_msg_lines(msgs, offset));
   }
 
   /** Mark source debug info (unmark if info === null or source is not visible) */
@@ -2007,6 +2008,22 @@ class PGMenu {
  * @returns {MsgObject} - Object containing all the info from the message.
  */
 // TODO: this parser is incomplete; it does not deal correctly with 'file'
+/**
+ * The messages of `parse_error_msg`, with their lines moved `offset` lines
+ * up. Those that end before the first line, i.e., in code that is not shown,
+ * are left out.
+ */
+function shift_msg_lines(msgs, offset) {
+  if (offset === 0) return msgs;
+  const shift = (es) => es.flatMap((e) => {
+    if (e.lines === undefined) return [e];
+    const [l0, l1] = e.lines.split('-').map((l) => parseInt(l) - offset);
+    if (l1 < 1) return [];
+    return [{...e, lines: Math.max(l0, 1) + '-' + l1}];
+  });
+  return {errors: shift(msgs.errors), warnings: shift(msgs.warnings)};
+}
+
 function parse_error_msg(msgs) {
   let warnings = [];
   let errors = [];
@@ -2966,12 +2983,17 @@ class DefaultCellData {
                  this.postamble + "\n");
       }
     } else {
-      // TODO: add directive to fix line numbers; this hack only works if preamble has one line
-      code = (this.preamble + " " +
+      // (the editor code on lines of its own: joined with a blank, a preamble
+      // ending in a comment swallowed its first line; see focus_line_offset)
+      code = ((this.preamble === '' ? '' : this.preamble + "\n") +
               code + "\n" +
               this.postamble + "\n");
     }
     return code;
+  }
+  /** Lines of the loaded file that come before the code in the editor */
+  focus_line_offset() {
+    return (this.preamble ?? '') === '' ? 0 : this.preamble.split('\n').length;
   }
 }
 class FullCellData extends DefaultCellData {

@@ -193,11 +193,11 @@ eq('both spellings of an escaped quote are undone',
 
 const from = src.indexOf('const cell_data_def = [];');
 const to = src.lastIndexOf('}', src.indexOf('// * Set up mathjax')) + 1;
-const C = load(['norm_ext', 'get_file_extension'].map(fun).join('\n') + '\n' + src.slice(from, to),
+const C = load(['norm_ext', 'get_file_extension', 'shift_msg_lines'].map(fun).join('\n') + '\n' + src.slice(from, to),
                { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
                  load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
                  run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
-               ['scan_attrs', 'scan_dyncell']);
+               ['scan_attrs', 'scan_dyncell', 'shift_msg_lines']);
 
 const PROG = 'app([],Y,Y).\n';
 const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
@@ -290,6 +290,32 @@ eq('an exercise with tests still shows the thinking face',
 eq('once run, both show the same marks',
    [cell('runnable', PROG).get_status_text('checked'), cell('runnable', PROG).get_status_text('failed')],
    ['&#10004;', '&#10008;']);
+
+
+section('the program a cell loads, and where its editor code starts in it');
+const PRE = ':- module(_,_,[assertions]).\n\n:- test p(S) => (S=a).\n\n% a comment that ends the preamble';
+const EXC = PRE + '\n%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
+const ex = cell('runnable', EXC);
+eq('the editor code is on a line of its own, not after a comment',
+   ex.complete_code('p(a).', false).split('\n').includes('p(a).'), true);
+eq('so it is not commented out', /% a comment that ends the preamble p\(a\)/.test(ex.complete_code('p(a).', false)), false);
+eq('it starts right after the preamble', ex.focus_line_offset(), 5);
+eq('which is where the loaded file has it',
+   ex.complete_code('p(a).', false).split('\n')[ex.focus_line_offset()], 'p(a).');
+eq('a cell with no preamble loads its code as it is, from line 1',
+   cell('runnable', PROG).complete_code(PROG.trim(), false).split('\n')[0], 'app([],Y,Y).');
+eq('and has no offset', cell('runnable', PROG).focus_line_offset(), 0);
+
+section('messages moved to the lines of the editor');
+const MS = { errors: [{lines: '6-7', msg: 'in the code'}, {lines: '2-2', msg: 'in the preamble'},
+                      {lines: '4-6', msg: 'across'}, {msg: 'no lines'}],
+             warnings: [{lines: '9-9', msg: 'later'}] };
+eq('no offset leaves them as they are', C.shift_msg_lines(MS, 0), MS);
+eq('with an offset, lines move up and those in the hidden preamble go',
+   C.shift_msg_lines(MS, 5).errors.map((e) => e.lines + ' ' + e.msg),
+   ['1-2 in the code', '1-1 across', 'undefined no lines']);
+eq('warnings too', C.shift_msg_lines(MS, 5).warnings.map((e) => e.lines), ['4-4']);
+eq('the messages themselves are not changed', MS.errors[0].lines, '6-7');
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);
