@@ -1,11 +1,35 @@
 # Changelog
 
-## [1.25.0] - 2025-6-10
+## [Unreleased]
 
 @begin{alert}
-The release of 1.25 is in progress. The highlights in this list are in
-a draft state.
+TODO: changes since 1.25.0 (to be released with Ciao 1.26.0).
 @end{alert}
+
+## [1.25.0] - 2025-6-21
+
+### Added
+
+ - Documents (`.md` ALDs) in the examples menu; examples menu with
+   categories and links to help; new examples (CiaoPP, fsyntax,
+   slides, `core/examples`, `core/library/sr`); a pointer to the 99
+   Prolog problems.
+ - A button that shows the current mode (`.pl` or `.md`) and toggles it;
+   the buttons shown depend on the mode; `.lpdoc` files can be uploaded.
+
+### Improved
+
+ - Buttons: a File button (open and save); debug, preview document,
+   presentation mode and on-the-fly mode as buttons (the on-the-fly
+   button turns red when on).
+ - Splash for new code and new documents; parsing of errors and
+   warnings; the manual covers ALDs and the new functionality.
+ - wasm32p64 is the default engine.
+
+### Fixed
+
+ - Only the first line of multi-line errors was shown.
+ - Escape sequences in strings and quoted atoms.
 
 ## [1.24.0] - 2024-10-13
 
