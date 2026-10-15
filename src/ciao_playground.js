@@ -651,7 +651,7 @@ class PGCell {
   }
 
   /** Post-process warning/error messages after load */ // TODO: generalize
-  mark_errs(out, err) {
+  mark_errs(out, err, exc) { // (exc: the query raised an exception)
     let msgs = parse_error_msg(err); // obtain object with parsed errors
     let file = this.curr_file_path();
     //
@@ -665,6 +665,7 @@ class PGCell {
           });
       });
       has_errs |= this.cell_data.custom_has_errs(out, err);
+      has_errs |= (exc === true); // (its message gives no line numbers, but the action failed)
       this.set_code_status(has_errs ? 'failed' : 'checked');
       // show toplevel only on errors // TODO: not for queries!
       this.toplevel_el.className = has_errs ? '' : 'comint-echo-hidden';
