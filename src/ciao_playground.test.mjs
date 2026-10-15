@@ -194,8 +194,9 @@ eq('both spellings of an escaped quote are undone',
 const from = src.indexOf('const cell_data_def = [];');
 const to = src.lastIndexOf('}', src.indexOf('// * Set up mathjax')) + 1;
 const C = load(['norm_ext', 'get_file_extension'].map(fun).join('\n') + '\n' + src.slice(from, to),
-               { file_ext_def, file_ext_is_doc,
-                 btn: () => null, load_code: null, load_exfilter: null, elem_cn: () => null },
+               { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
+                 load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
+                 run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
                ['scan_attrs', 'scan_dyncell']);
 
 const PROG = 'app([],Y,Y).\n';
@@ -255,6 +256,40 @@ eq('the file name gives it', cell('runnable filename=notes.md').attr_ext(), '.md
 eq('ext= wins over the file name', cell('runnable filename=notes.md ext=.pl').attr_ext(), '.pl');
 eq('a name with no extension gives none', cell('runnable filename=Makefile').attr_ext(), null);
 eq('an unknown extension is read as code', cell('runnable filename=x.zip').attr_ext(), '.pl');
+
+
+section('a cell with nothing to run only loads');
+const EX = (tests) => '%! \\begin{hint}\np(a).\n%! \\end{hint}\n' +
+                      '%! \\begin{solution}\np(a).\n%! \\end{solution}\n' + tests;
+eq('a plain code block has no tests', cell('runnable', PROG).has_tests(), false);
+eq('and therefore only loads', cell('runnable', PROG).loads_only(), true);
+eq(':- test is a test', cell('runnable', EX(':- test p(X) => (X = a).\n')).has_tests(), true);
+eq(':- texec too', cell('runnable', EX(':- texec p(X).\n')).has_tests(), true);
+eq('without blanks', cell('runnable', EX(':-test p(X).\n')).has_tests(), true);
+eq('one in a comment is not', cell('runnable', EX('% :- test p(X).\n')).has_tests(), false);
+eq('nor is another kind of assertion', cell('runnable', EX(':- pred p(X).\n')).has_tests(), false);
+eq('an exercise with tests does not just load',
+   cell('runnable', EX(':- test p(X) => (X = a).\n')).loads_only(), false);
+eq('and keeps the button that runs them',
+   cell('runnable', EX(':- test p(X) => (X = a).\n')).get_code_action().label, 'Run tests and load');
+eq('an exercise without tests only loads', cell('runnable', EX('')).loads_only(), true);
+eq('so its button loads', cell('runnable', EX('')).get_code_action().label, 'Load');
+eq('and runs load_code, not the tests', cell('runnable', EX('')).get_code_action().action, 'load_code');
+eq('a code block WITH tests has something to run',
+   cell('runnable', ':- test p(X) => (X = a).\np(a).\n').loads_only(), false);
+eq('so it gets the tests button',
+   cell('runnable', ':- test p(X) => (X = a).\np(a).\n').get_code_action().label, 'Run tests and load');
+eq('and the question mark, not the play mark',
+   cell('runnable', ':- test p(X) => (X = a).\np(a).\n').get_status_text('unknown'), '?');
+eq('a focus block with tests outside the focus counts too',
+   cell('runnable', ':- test p(X).\n%! \\begin{focus}\np(a).\n%! \\end{focus}\n').loads_only(), false);
+eq('a cell that only loads shows a play mark',
+   cell('runnable', PROG).get_status_text('unknown'), '&#9654;');
+eq('an exercise with tests still shows the thinking face',
+   cell('runnable', EX(':- test p(X).\n')).get_status_text('unknown'), '&#129300; ?');
+eq('once run, both show the same marks',
+   [cell('runnable', PROG).get_status_text('checked'), cell('runnable', PROG).get_status_text('failed')],
+   ['&#10004;', '&#10008;']);
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

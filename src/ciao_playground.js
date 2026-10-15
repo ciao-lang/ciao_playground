@@ -641,7 +641,8 @@ class PGCell {
       switch(st) {
       case 'failed': sty = 'lpdoc-runnable-status-failed'; break;
       case 'checked': sty = 'lpdoc-runnable-status-checked'; break;
-      default: sty = 'lpdoc-runnable-status-unknown';
+      default: sty = ( this.cell_data.loads_only() ? 'lpdoc-runnable-status-load'
+                                                   : 'lpdoc-runnable-status-unknown' );
       }
       e.className = 'lpdoc-runnable-statusmark';
       e.classList.add(sty);
@@ -2862,6 +2863,17 @@ class DefaultCellData {
   is_query() {
     return this.kind === 'query';
   }
+  /** The code of the cell has unit tests (`:- test` or `:- texec`) */
+  has_tests() {
+    const code = (this.preamble ?? '')+'\n'+(this.focus ?? '')+'\n'+(this.postamble ?? '');
+    return /^[ \t]*:-\s*(test|texec)\b/m.test(code);
+  }
+  /** The cell has nothing to run or check, only code to load: a code block
+   *  or an exercise whose code has no tests */
+  loads_only() {
+    if (this.kind === 'code' || this.kind === 'exercise_runtests') return !this.has_tests();
+    return false;
+  }
   has_code() { /* has code to show or edit (not queries, not special cells, etc.) */
     switch(this.kind) {
     case 'code': break;
@@ -2875,13 +2887,13 @@ class DefaultCellData {
     return true;
   }
   get_code_action() {
-    if (this.kind == 'code') { // menu for loading (focused) code
+    if (this.loads_only()) { // menu for loading (focused) code
       return {label:"Load", action:load_code};
     } else if (this.kind == 'exfilter') { // menu for exfilter
       return {label:"Show analysis", action:run_exfilter};
     } else if (this.kind == 'exercise_exfilter') { // menu for exfilter_exercise
       return {label:"Submit answer", action:run_exfilter_exercise};
-    } else if (this.kind == 'exercise_runtests') { // menu for running tests
+    } else if (this.kind == 'code' || this.kind == 'exercise_runtests') { // it has tests
       return {label:"Run tests and load", action:run_tests};
     } else if (this.kind == 'exercise_lptp') { // menu for running tests
       return {label:"Check proofs", action: run_lptp_cell };
@@ -2909,11 +2921,12 @@ class DefaultCellData {
   }
   get_status_text(st) {
     let txt = null;
-    if (this.kind == 'code') {
+    if (this.loads_only() || this.kind == 'code') {
       switch(st) {
       case 'failed': txt = '&#10008;'; break;
       case 'checked': txt = '&#10004;'; break;
-      default: txt = '?';
+      // (a play mark when there is nothing to check, a question when there is)
+      default: txt = this.loads_only() ? '&#9654;' : '?';
       }
     } else if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter' || this.kind == 'exercise_lptp') {
       switch(st) {
