@@ -1,0 +1,164 @@
+
+\title Examples of runnable cells
+
+Plain code: 
+
+```ciao_runnable
+:- module(_,_,[assertions]).
+
+p(a). 
+```
+```ciao_runnable
+?- 
+```
+
+Plain code with tests:
+
+```ciao_runnable
+:- module(_,_,[assertions]).
+
+:- test p(S) => (S=a).
+
+p(a). 
+```
+
+Plain code with tests, with focus:
+
+```ciao_runnable
+:- module(_,_,[assertions]).
+
+:- test p(S) => (S=a).
+
+%! \begin{focus}
+p(a). 
+%! \end{focus}
+```
+
+Exercise without tests: 
+
+```ciao_runnable
+:- module(_,_,[assertions]).
+
+% Define p/1 so that p(a) holds.
+
+%! \begin{hint}
+p(a). 
+%! \end{hint}
+
+%! \begin{solution}
+% One fact is enough:
+p(a).
+%! \end{solution}
+```
+
+Exercise with tests: 
+
+```ciao_runnable
+:- module(_,_,[assertions]).
+
+:- test p(S) => (S=a).
+
+% Define p/1 so that p(a) holds.
+
+%! \begin{hint}
+p(a). 
+%! \end{hint}
+
+%! \begin{solution}
+% One fact is enough:
+p(a).
+%! \end{solution}
+```
+
+Plain code with no module declaration (one is added when it is loaded): 
+
+```ciao_runnable
+p(a). 
+```
+
+No module declaration, with a package and tests:
+
+```ciao_runnable
+:- use_package(assertions).
+
+:- test p(S) => (S=a).
+
+p(a). 
+```
+
+Example with fixed module name:
+
+```ciao_runnable
+:- module(test,_).
+
+p(a). 
+```
+
+Runnable with filename=test.pl
+
+```ciao  {runnable filename=test.pl}
+:- module(test,_).
+
+p(a). 
+```
+
+Runnable with filename=foo.pl
+
+```ciao {runnable filename=foo.pl}
+:- module(test,_).
+
+p(a). 
+```
+
+# Two modules
+
+```ciao_runnable
+:- module(m1,_).
+
+p(a). 
+```
+```ciao_runnable
+:- module(m2,_).
+
+q(b). 
+```
+```ciao_runnable
+?- p(X),q(Y).
+```
+```ciao_runnable
+?- m1:p(X),m2:q(Y).
+```
+
+# With filename (kept in the playground link)
+
+```ciao {runnable filename=foo.pl}
+:- module(foo,_).
+
+q(b). 
+```
+
+# Concatenating
+
+Three cells showing consecutive pieces of the same file, `app.pl`: the
+first one declares the module, the others continue it.
+
+```ciao {runnable filename=app.pl}
+:- module(app, [app/3, len/2, rev/2]).
+
+app([], Y, Y).
+app([X|Xs], Y, [X|Zs]) :- app(Xs, Y, Zs).
+```
+
+```ciao {runnable filename=app.pl}
+len([], 0).
+len([_|T], N) :- len(T, N0), N is N0+1.
+```
+
+```ciao {runnable filename=app.pl}
+rev([], []).
+rev([X|Xs], R) :- rev(Xs, R0), app(R0, [X], R).
+```
+
+```ciao {runnable}
+?- app:app(X, Y, [1,2]), app:len([a,b,c], N), app:rev([1,2,3], R).
+```
