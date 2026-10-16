@@ -181,6 +181,11 @@ class PGCell {
     this.vis = new Vis(); // visibility state
   }
 
+  /** Show what the cell can show before its process is started */
+  async show() {
+    await this.cell_data.show(this);
+  }
+
   /** Start cell (if needed) */
   async start() {
     await this.cell_data.start(this);
@@ -345,6 +350,7 @@ class PGCell {
     }
     this.preview_doc = null; // nested doc/view (if needed)
     this.preview_raw = null; // (the lpdoc output it shows, before it was set up)
+    this.preview_cproc = null; // (the process of the runnable cells in it)
   }
 
   /** Setup internal layout */
@@ -1466,10 +1472,16 @@ async function show_lpdoc_html(pg, d) {
   if (prev_pos) preview_doc.restore_pos(prev_pos);
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
   if (changed !== null) follow_change(pg, prev_scroll, changed, changed_at);
-  let preview_pgset = new PGSet(); // TODO: reuse!?
+  // A new preview is like a new page: its cells get a new process, and
+  // that of the cells it replaces is stopped
+  if (pg.preview_cproc !== null) pg.preview_cproc.shutdown();
+  let preview_pgset = new PGSet();
+  pg.preview_cproc = preview_pgset.cproc;
   preview_pgset.attach_main_doc(preview_doc);
   preview_pgset.setup_runnable(preview);
+  preview_pgset.cproc.muted = true; // (no boot messages: they would move the cells)
   await preview_pgset.start();
+  preview_pgset.cproc.muted = false;
   if (preview_pgset.cproc.state === QueryState.READY) { // TODO: schedule run?
     await preview_pgset.reset_all_code();
   }
@@ -2982,6 +2994,11 @@ class PGSet {
 
   // Start all cells // TODO: dependencies? parallel? lazy?
   async start() {
+    // (first what all of them can show without the process, which may take
+    // a while to boot, so that the page does not change as they start)
+    for (const x of this.cells) {
+      await x.show();
+    }
     for (const x of this.cells) {
       await x.start();
     }
@@ -3127,6 +3144,14 @@ class DefaultCellData {
   }
   needs_reset() {
     return this.kind == 'code'; // TODO: why?
+  }
+  async show(pg) {
+    if (this.kind == 'query') { // (its query, so that it has its size)
+      await pg.enable_response({onequery: true, autoresize:true});
+      pg.toplevel.clear_output();
+      pg.toplevel.print_prompt();
+      pg.toplevel.display(this.query);
+    }
   }
   async start(pg) {
     if (this.kind === 'full') {
