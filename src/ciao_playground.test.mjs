@@ -41,7 +41,7 @@ function block(start_re, indent, what) {
 function fun(name) { return block(new RegExp('^function ' + re_quote(name) + '\\('), '', name); }
 
 /* Source of the class method called `name`, as an object method (`name(...) {...}`) */
-function method(name) { return block(new RegExp('^  ' + re_quote(name) + '\\([^)]*\\) \\{'), '  ', name); }
+function method(name) { return block(new RegExp('^  (async )?' + re_quote(name) + '\\([^)]*\\) \\{'), '  ', name); }
 
 /* Evaluate `code` with `env` in scope and return what it exports */
 function load(code, env, exports) {
@@ -420,7 +420,7 @@ section('a file made of several cells');
 const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl',
                 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg'].map(fun).join('\n') +
                '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
-                                        'cell_decl_mod', 'mark_errs', 'editor_lines_in_output'].map(method).join(',\n') + '};',
+                                        'cell_decl_mod', 'mark_errs', 'editor_lines_in_output', 'upload_code_to_worker'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const doc = { cells: [] };
 const mk = (name, program, opts = {}) => {
@@ -479,6 +479,16 @@ eq('a message on no piece fails the one that ran', [A.status, B.status, D.status
 B.mark_errs('', '', false);
 eq('with no errors anywhere all pieces pass', [A.status, B.status, D.status], ['checked', 'checked', 'checked']);
 eq('and the output stays hidden', B.toplevel_el.className, 'comint-echo-hidden');
+Q.toplevel_el.className = 'shown';
+eq('a query cell that runs a query marking errors is left alone',
+   attempt(() => { Q.mark_errs('', '', false); return Q.toplevel_el.className; }), 'shown');
+let written = null;
+Q.cproc = { check_not_running: () => true, w: { writeFile: async (f, c) => { written = [f, c]; } } };
+B.cproc = Q.cproc;
+await Q.upload_code_to_worker().catch((e) => { written = 'threw: ' + e.message; });
+eq('nor does it upload code of its own, having none', written, null);
+await B.upload_code_to_worker();
+eq('a piece uploads the program of its whole file', written, ['/app.pl', B.file_code()]);
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

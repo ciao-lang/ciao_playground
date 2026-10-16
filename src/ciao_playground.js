@@ -676,6 +676,7 @@ class PGCell {
       this.editor.set_markers(file, msgs);
       return;
     }
+    if (!this.cell_data.has_code()) return; // (a query cell: nothing to mark, and its output stays)
     // Each cell of a file gets the marks and the status of the
     // messages on the lines of its program segment, but this one also
     // gets those that are on no cell's lines, and the result of what
@@ -700,7 +701,7 @@ class PGCell {
       p.cell.editor.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
     }
     // show toplevel only on errors, also of the other cells of the file,
-    // whose messages are only printed here // TODO: not for queries!
+    // whose messages are only printed here
     this.toplevel_el.className = any_errs ? '' : 'comint-echo-hidden';
     this.toplevel.update_dimensions();
   }
@@ -862,6 +863,7 @@ class PGCell {
   /** Save current code into the worker file system (possibly "amending it") */
   async upload_code_to_worker() {
     if (!this.cproc.check_not_running()) return;
+    if (!this.cell_data.has_code()) return; // (e.g., a query cell: no code of its own)
     let code = this.file_code();
     let file = this.curr_file_path();
     await this.cproc.w.writeFile(file, code);
