@@ -193,11 +193,11 @@ eq('both spellings of an escaped quote are undone',
 
 const from = src.indexOf('const cell_data_def = [];');
 const to = src.lastIndexOf('}', src.indexOf('// * Set up mathjax')) + 1;
-const C = load(['norm_ext', 'get_file_extension', 'shift_msg_lines'].map(fun).join('\n') + '\n' + src.slice(from, to),
+const C = load(['norm_ext', 'get_file_extension', 'editor_lines', 'shift_msg_lines', 'editor_lines_in_text'].map(fun).join('\n') + '\n' + src.slice(from, to),
                { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
                  load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
                  run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
-               ['scan_attrs', 'scan_dyncell', 'shift_msg_lines']);
+               ['scan_attrs', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'editor_lines_in_text']);
 
 const PROG = 'app([],Y,Y).\n';
 const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
@@ -306,16 +306,54 @@ eq('a cell with no preamble loads its code as it is, from line 1',
    cell('runnable', PROG).complete_code(PROG.trim(), false).split('\n')[0], 'app([],Y,Y).');
 eq('and has no offset', cell('runnable', PROG).focus_line_offset(), 0);
 
-section('messages moved to the lines of the editor');
+section('lines of the loaded file as lines of the editor');
+// (an editor of 3 lines after 5 lines of preamble: file lines 6-8)
+eq('a line of the editor code', C.editor_lines(7, 7, 5, 3), [2, 2]);
+eq('one in the preamble is not shown', C.editor_lines(2, 3, 5, 3), null);
+eq('nor one in the postamble', C.editor_lines(9, 10, 5, 3), null);
+eq('a range across the start is cut to the editor', C.editor_lines(4, 7, 5, 3), [1, 2]);
+eq('and across the end', C.editor_lines(7, 12, 5, 3), [2, 3]);
+eq('with nothing hidden, lines stay as they are', C.editor_lines(4, 6, 0, Infinity), [4, 6]);
+
+section('messages marked on the lines of the editor');
 const MS = { errors: [{lines: '6-7', msg: 'in the code'}, {lines: '2-2', msg: 'in the preamble'},
-                      {lines: '4-6', msg: 'across'}, {msg: 'no lines'}],
-             warnings: [{lines: '9-9', msg: 'later'}] };
-eq('no offset leaves them as they are', C.shift_msg_lines(MS, 0), MS);
-eq('with an offset, lines move up and those in the hidden preamble go',
-   C.shift_msg_lines(MS, 5).errors.map((e) => e.lines + ' ' + e.msg),
+                      {lines: '4-6', msg: 'across'}, {lines: '12-12', msg: 'in the postamble'},
+                      {msg: 'no lines'}],
+             warnings: [{lines: '8-8', msg: 'last line'}] };
+eq('with nothing hidden they are as they were', C.shift_msg_lines(MS, 0, Infinity), MS);
+eq('otherwise they move up, and those in hidden code go',
+   C.shift_msg_lines(MS, 5, 3).errors.map((e) => e.lines + ' ' + e.msg),
    ['1-2 in the code', '1-1 across', 'undefined no lines']);
-eq('warnings too', C.shift_msg_lines(MS, 5).warnings.map((e) => e.lines), ['4-4']);
+eq('warnings too', C.shift_msg_lines(MS, 5, 3).warnings.map((e) => e.lines), ['3-3']);
 eq('the messages themselves are not changed', MS.errors[0].lines, '6-7');
+
+section('messages printed with the lines of the editor');
+const OUT = ['{Reading /code_5.pl',
+             'WARNING: (lns 7-7) [Y] - singleton variables in q/2',
+             'ERROR: (lns 2-2) something in the preamble',
+             'ERROR: (lns 9-9) something in the postamble',
+             '}',
+             '{Compiling /tmp/ciaotest/code_5_wrp_auto.pl',
+             'WARNING: (lns 7-7) about another file',
+             '}',
+             'WARNING: (lns 7-7) outside any group'].join('\n');
+const shown = C.editor_lines_in_text(OUT, '/code_5.pl', 5, 3).split('\n');
+eq('a message about the code of the cell gets its editor line', shown[1],
+   'WARNING: (lns 2-2) [Y] - singleton variables in q/2');
+eq('one in the preamble keeps its line and says it is hidden', shown[2],
+   'ERROR: (lns 2-2, hidden code) something in the preamble');
+eq('so does one in the postamble', shown[3], 'ERROR: (lns 9-9, hidden code) something in the postamble');
+eq('a message about another file is left as it is', shown[6], 'WARNING: (lns 7-7) about another file');
+eq('and so is one outside any group', shown[8], 'WARNING: (lns 7-7) outside any group');
+eq('the group lines themselves too', [shown[0], shown[4]], ['{Reading /code_5.pl', '}']);
+const NESTED = ['{Reading /code_5.pl', '{ERROR: a message', 'of two lines', '}',
+                'WARNING: (lns 7-7) after it', '}'].join('\n');
+eq('a message group inside the file group does not end it',
+   C.editor_lines_in_text(NESTED, '/code_5.pl', 5, 3).split('\n')[4], 'WARNING: (lns 2-2) after it');
+eq('a one-line message is not taken for a group',
+   C.editor_lines_in_text('{Reading /code_5.pl\n{ERROR: x}\nERROR: (lns 6-6) y\n}', '/code_5.pl', 5, 3).split('\n')[2],
+   'ERROR: (lns 1-1) y');
+eq('with nothing hidden the text is unchanged', C.editor_lines_in_text(OUT, '/code_5.pl', 0, Infinity), OUT);
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

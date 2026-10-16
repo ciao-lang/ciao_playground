@@ -650,6 +650,22 @@ class PGCell {
     }
   }
 
+  /**  Where the code of the editor is located in the loaded file:
+   *   `offset` lines after the beginning, `n` lines long */
+  editor_span() {
+    if (!this.is_R) return {offset: 0, n: Infinity};
+    return {offset: this.cell_data.focus_line_offset(),
+            n: this.get_editor_value().split('\n').length};
+  }
+
+  /** Toplevel output with the lines of the messages about this cell given
+   *  as lines of its editor */
+  editor_lines_in_output(str) {
+    if (!this.is_R) return str;
+    const span = this.editor_span();
+    return editor_lines_in_text(str, this.curr_file_path(), span.offset, span.n);
+  }
+
   /** Post-process warning/error messages after load */ // TODO: generalize
   mark_errs(out, err, exc) { // (exc: the query raised an exception)
     let msgs = parse_error_msg(err); // obtain object with parsed errors
@@ -673,8 +689,8 @@ class PGCell {
     }
     // Mark warnings and errors in the editor, whose code starts further down
     // in the loaded file
-    const offset = this.is_R ? this.cell_data.focus_line_offset() : 0;
-    this.editor.set_markers(file, shift_msg_lines(msgs, offset));
+    const span = this.editor_span();
+    this.editor.set_markers(file, shift_msg_lines(msgs, span.offset, span.n));
   }
 
   /** Mark source debug info (unmark if info === null or source is not visible) */
@@ -2009,19 +2025,51 @@ class PGMenu {
  */
 // TODO: this parser is incomplete; it does not deal correctly with 'file'
 /**
- * The messages of `parse_error_msg`, with their lines moved `offset` lines
- * up. Those that end before the first line, i.e., in code that is not shown,
- * are left out.
+ * Lines `l0`-`l1` of the loaded file translated to line numbers in
+ * the editor, which shows its `n` lines after the first `offset` (see
+ * `editor_span`); null if they are all in code that is not shown
+ * (i.e., before or after that range).
  */
-function shift_msg_lines(msgs, offset) {
-  if (offset === 0) return msgs;
+function editor_lines(l0, l1, offset, n) {
+  const e0 = l0 - offset, e1 = l1 - offset;
+  if (e1 < 1 || e0 > n) return null;
+  return [Math.max(e0, 1), Math.min(e1, n)];
+}
+
+/** The messages of `parse_error_msg` expressed with the line numbers
+ *  of the editor; if they point to code not shown they are left out */
+function shift_msg_lines(msgs, offset, n) {
   const shift = (es) => es.flatMap((e) => {
     if (e.lines === undefined) return [e];
-    const [l0, l1] = e.lines.split('-').map((l) => parseInt(l) - offset);
-    if (l1 < 1) return [];
-    return [{...e, lines: Math.max(l0, 1) + '-' + l1}];
+    const [l0, l1] = e.lines.split('-').map((l) => parseInt(l));
+    const ls = editor_lines(l0, l1, offset, n);
+    return (ls === null) ? [] : [{...e, lines: ls[0] + '-' + ls[1]}];
   });
   return {errors: shift(msgs.errors), warnings: shift(msgs.warnings)};
+}
+
+/**
+ * Toplevel output `str` with the lines of the messages about `file`
+ * translated to lines of the editor; those in code that is not shown
+ * keep their original lines and indicate this. Messages refer to the
+ * the file of the innermost `{Reading ...` (`{In ...`, etc.) group it
+ * is in.
+ */
+function editor_lines_in_text(str, file, offset, n) {
+  let groups = []; // file of each open {...} group, null if none
+  return str.split('\n').map((line) => {
+    if (line.startsWith('{') && !line.includes('}')) {
+      const g = line.match(/^\{(?:Reading|In|Compiling|Loading|Checking|Analyzing) (\S+)/);
+      groups.push(g === null ? null : g[1]);
+      return line;
+    }
+    if (line === '}') { groups.pop(); return line; }
+    if (groups.filter((f) => f !== null).pop() !== file) return line;
+    return line.replace(/\(lns (\d+)-(\d+)\)/, (m, l0, l1) => {
+      const ls = editor_lines(parseInt(l0), parseInt(l1), offset, n);
+      return (ls === null) ? '(lns '+l0+'-'+l1+', hidden code)' : '(lns '+ls[0]+'-'+ls[1]+')';
+    });
+  }).join('\n');
 }
 
 function parse_error_msg(msgs) {
@@ -2299,7 +2347,7 @@ class Comint {
   /* Output (derived) */
 
   print_out(str) {
-    this.display(str);
+    this.display(this.pg.editor_lines_in_output(str));
   }
   print_sol(str) {
     this.display('\n'+str);
