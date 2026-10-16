@@ -344,6 +344,7 @@ class PGCell {
       this.preview_el = elem_cn('div', 'preview-container');
     }
     this.preview_doc = null; // nested doc/view (if needed)
+    this.preview_raw = null; // (the lpdoc output it shows, before it was set up)
   }
 
   /** Setup internal layout */
@@ -1440,6 +1441,7 @@ async function show_lpdoc_html(pg, d) {
   pg.show_preview('tall'); // use tall preview
   var preview = pg.preview_el; // TODO: do not change style dynamically for this preview_el
   //preview.className = 'preview-container-lpdoc';
+  const prev_scroll = preview.scrollTop;
   preview.replaceChildren();
   preview.style.fontFamily = null;
   preview.style.overflowX = 'auto';
@@ -1449,6 +1451,10 @@ async function show_lpdoc_html(pg, d) {
   //
   if (d === null) return; // (wrong output!)
   //
+  // what changed since the output shown before, if any
+  const changed = (pg.preview_raw === null) ? null : changed_parts(pg.preview_raw, d);
+  const changed_at = (changed === null) ? null : text_positions(d, changed);
+  pg.preview_raw = d.cloneNode(true);
   preview.appendChild(d); // lpdoc-main div
   // save preview_doc position/mode
   let prev_pos = null;
@@ -1459,6 +1465,7 @@ async function show_lpdoc_html(pg, d) {
   preview_doc.prepare(preview);
   if (prev_pos) preview_doc.restore_pos(prev_pos);
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
+  if (changed !== null) follow_change(pg, prev_scroll, changed, changed_at);
   let preview_pgset = new PGSet(); // TODO: reuse!?
   preview_pgset.attach_main_doc(preview_doc);
   preview_pgset.setup_runnable(preview);
@@ -1467,6 +1474,65 @@ async function show_lpdoc_html(pg, d) {
     await preview_pgset.reset_all_code();
   }
   pg.update_inner_layout();
+}
+
+/** The smallest parts of `b`, a new lpdoc output, that differ from `a`,
+ *  the one before: the children of two nodes are matched from both
+ *  ends, and those left in between are compared one by one when there
+ *  are as many on each side (an edit within them), or taken whole
+ *  otherwise (something inserted). Where something was only deleted,
+ *  the node that follows it. */
+function changed_parts(a, b) {
+  const parts = [];
+  const walk = (x, y) => {
+    const xs = x.childNodes, ys = y.childNodes;
+    let i = 0;
+    while (i < xs.length && i < ys.length && xs[i].isEqualNode(ys[i])) i++;
+    let ex = xs.length, ey = ys.length;
+    while (ex > i && ey > i && xs[ex - 1].isEqualNode(ys[ey - 1])) { ex--; ey--; }
+    if (ey === i) { parts.push(ys[i] ?? y); return; } // (deleted, or just attributes)
+    if (ex - i !== ey - i) { for (let k = i; k < ey; k++) parts.push(ys[k]); return; }
+    for (let k = i; k < ey; k++) {
+      if (xs[k].isEqualNode(ys[k])) continue;
+      if (xs[k].nodeType === Node.ELEMENT_NODE && xs[k].nodeName === ys[k].nodeName) walk(xs[k], ys[k]);
+      else parts.push(ys[k]);
+    }
+  };
+  if (!a.isEqualNode(b)) walk(a, b);
+  return parts;
+}
+
+/** Where each of `nodes` is in the text of `root`, from 0 to 1 */
+function text_positions(root, nodes) {
+  const want = new Set(nodes);
+  const total = root.textContent.length || 1;
+  const at = new Map();
+  const w = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ALL);
+  let seen = 0;
+  for (let n = w.currentNode; n !== null; n = w.nextNode()) {
+    if (want.has(n)) at.set(n, seen / total);
+    if (n.nodeType === Node.TEXT_NODE) seen += n.length;
+  }
+  return at;
+}
+
+/** Once the preview of a document is replaced by a new one, in which
+ *  `changed` are the parts that changed: keep the view where it was if
+ *  one of them is in it (or there are none), so that what is being
+ *  edited does not move; else bring into view the one closest to where
+ *  the cursor is in the editor (going by where it is in the text, which
+ *  is only roughly where it is in the source, but enough to choose) */
+function follow_change(pg, prev_scroll, changed, changed_at) {
+  const doc = pg.preview_doc;
+  pg.preview_el.scrollTop = prev_scroll;
+  if (changed.length === 0 || changed.some((n) => doc.in_view(n))) return;
+  let cursor = 0;
+  if (pg.editor) {
+    const lines = pg.editor.get_line_count();
+    cursor = lines > 1 ? (pg.editor.get_line_num() - 1) / (lines - 1) : 0;
+  }
+  const dist = (n) => Math.abs(changed_at.get(n) - cursor);
+  doc.show_node(changed.reduce((best, n) => dist(n) < dist(best) ? n : best));
 }
 
 /** Preview _co.pl contents for the current module */
