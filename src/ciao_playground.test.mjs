@@ -388,5 +388,30 @@ eq('a code cell prints the lines of its editor',
    '{Reading /code_5.pl\nWARNING: (lns 2-2) x\n}');
 eq('the full playground prints its output as it is', playground.editor_lines_in_output(ERR), ERR);
 
+
+section('the file and module of a cell, and of the full playground');
+const N = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name'].map(fun).join('\n') +
+               '\nconst methods = {' + ['curr_file_stem', 'curr_mod_name', 'cell_decl_mod'].map(method).join(',\n') + '};',
+               {}, ['methods']).methods;
+const cell_with = (code, i) => ({ ...N, is_R: true, complete_code: () => code,
+                                  cell_data: { has_code: () => true, modname: 'code_' + i } });
+eq('a cell that declares a module is named after it',
+   cell_with(':- module(test, _).\np(a).\n', 7).curr_file_stem(), 'test');
+eq('and that is its module', cell_with(':- module(test, _).\np(a).\n', 7).curr_mod_name(), 'test');
+eq('also when the declaration is in its hidden part',
+   cell_with(':- module(lists2, _, [assertions]).\n\n% hidden\np(a).\n', 3).curr_file_stem(), 'lists2');
+eq('a quoted name works too', cell_with(":- module('my mod', _).\n", 2).curr_file_stem(), 'my mod');
+eq('an anonymous module keeps the name of the cell', cell_with(':- module(_, _).\np.\n', 4).curr_file_stem(), 'code_4');
+eq('and so does code with no declaration', cell_with('p.\n', 5).curr_mod_name(), 'code_5');
+const query_cell2 = { ...N, is_R: true, complete_code: no_editor,
+                      cell_data: { has_code: () => false, modname: 'code_1' } };
+eq('a cell without code keeps its name, without looking for code', attempt(() => query_cell2.curr_file_stem()), 'code_1');
+const pg_named = (code, filename) => ({ ...N, is_R: false, get_editor_value: () => code,
+                                        cell_data: { attrs: filename === undefined ? {} : { filename } } });
+eq('the full playground still takes the name it came with first',
+   pg_named(':- module(foo, _).\n', 'append.pl').curr_file_stem(), 'append');
+eq('and its module from the declaration', pg_named(':- module(foo, _).\n', 'append.pl').curr_mod_name(), 'foo');
+eq('and draft when there is neither', pg_named('p.\n').curr_file_stem(), 'draft');
+
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

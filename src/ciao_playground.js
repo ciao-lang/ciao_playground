@@ -761,9 +761,10 @@ class PGCell {
   
   /** The stem (the name with no extension) of the file the code is
    *  in: it will be the name it came with, if it is a usable one;
-   *  else the module name it declares; else `draft` */
+   *  else the module name it declares; else `draft`. A cell of a
+   *  document is named after the module it declares, else `code_N` */
   curr_file_stem() {
-    if (this.is_R) return this.cell_data.modname; // (a cell has a module of its own)
+    if (this.is_R) return this.cell_decl_mod() ?? this.cell_data.modname; // (else code_N, its own)
     const given = this.cell_data.attrs.filename;
     if (given !== undefined) {
       const stem = file_stem(given);
@@ -785,8 +786,14 @@ class PGCell {
    *  the name (stem) of the file. It the two disagree, we leave it to
    *  be reported by Ciao on load as usual. */
   curr_mod_name() {
-    if (this.is_R) return this.cell_data.modname;
+    if (this.is_R) return this.curr_file_stem();
     return decl_mod_name(this.get_editor_value()) ?? this.curr_file_stem();
+  }
+  /** The module declared by the program of a cell, which may be in its
+   *  hidden part; null if none (and for a cell without code) */
+  cell_decl_mod() {
+    if (!this.cell_data.has_code()) return null;
+    return decl_mod_name(this.complete_code(false));
   }
 
   /* ---------------------------------------------------------------------- */
