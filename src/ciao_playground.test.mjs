@@ -22,29 +22,26 @@ import { file_ext_def, file_ext_is_doc } from './file_exts.js';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), 'ciao_playground.js');
 const src = readFileSync(SRC, 'utf8');
 
-/* Source of the function called `name` (by matching braces) */
-function fun(name) {
-  const i = src.indexOf('function ' + name + '(');
-  if (i < 0) throw new Error('not found: ' + name);
-  let d = 0, k = src.indexOf('{', i);
-  for (; k < src.length; k++) {
-    if (src[k] === '{') d++;
-    else if (src[k] === '}') { d--; if (d === 0) { k++; break; } }
-  }
-  return src.slice(i, k);
+/* Source of a function or method: from the line that starts it down to the
+   first line holding only its closing brace, at the indentation of its start
+   (the layout of the file), so that braces in strings, regexps or comments
+   do not matter */
+const src_lines = src.split('\n');
+const re_quote = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function block(start_re, indent, what) {
+  const i = src_lines.findIndex((l) => start_re.test(l));
+  if (i < 0) throw new Error('not found: ' + what);
+  const close = new RegExp('^' + indent + '}\\s*$');
+  let j = i + 1;
+  while (j < src_lines.length && !close.test(src_lines[j])) j++;
+  return src_lines.slice(i, j + 1).join('\n');
 }
 
+/* Source of the function called `name` */
+function fun(name) { return block(new RegExp('^function ' + re_quote(name) + '\\('), '', name); }
+
 /* Source of the class method called `name`, as an object method (`name(...) {...}`) */
-function method(name) {
-  const m = new RegExp('^  ' + name + '\\([^)]*\\) \\{', 'm').exec(src);
-  if (m === null) throw new Error('method not found: ' + name);
-  let d = 0, k = src.indexOf('{', m.index);
-  for (; k < src.length; k++) {
-    if (src[k] === '{') d++;
-    else if (src[k] === '}') { d--; if (d === 0) { k++; break; } }
-  }
-  return src.slice(m.index, k);
-}
+function method(name) { return block(new RegExp('^  ' + re_quote(name) + '\\([^)]*\\) \\{'), '  ', name); }
 
 /* Evaluate `code` with `env` in scope and return what it exports */
 function load(code, env, exports) {
@@ -205,11 +202,11 @@ eq('both spellings of an escaped quote are undone',
 
 const from = src.indexOf('const cell_data_def = [];');
 const to = src.lastIndexOf('}', src.indexOf('// * Set up mathjax')) + 1;
-const C = load(['norm_ext', 'get_file_extension', 'editor_lines', 'shift_msg_lines', 'editor_lines_in_text'].map(fun).join('\n') + '\n' + src.slice(from, to),
+const C = load(['norm_ext', 'get_file_extension', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text'].map(fun).join('\n') + '\n' + src.slice(from, to),
                { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
                  load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
                  run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
-               ['scan_attrs', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'editor_lines_in_text']);
+               ['scan_attrs', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text']);
 
 const PROG = 'app([],Y,Y).\n';
 const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
@@ -349,7 +346,10 @@ const OUT = ['{Reading /code_5.pl',
              'WARNING: (lns 7-7) about another file',
              '}',
              'WARNING: (lns 7-7) outside any group'].join('\n');
-const shown = C.editor_lines_in_text(OUT, '/code_5.pl', 5, 3).split('\n');
+// (one cell, whose program takes lines 1-9: 5 hidden, 3 in its editor, 1 hidden)
+const in_cell = (layout) => (l0, l1) => C.lines_for_cell(l0, l1, layout, 'me');
+const ONE = [{cell: 'me', first: 1, last: 9, offset: 5, n: 3}];
+const shown = C.relabel_lines_in_text(OUT, '/code_5.pl', in_cell(ONE)).split('\n');
 eq('a message about the code of the cell gets its editor line', shown[1],
    'WARNING: (lns 2-2) [Y] - singleton variables in q/2');
 eq('one in the preamble keeps its line and says it is hidden', shown[2],
@@ -361,23 +361,25 @@ eq('the group lines themselves too', [shown[0], shown[4]], ['{Reading /code_5.pl
 const NESTED = ['{Reading /code_5.pl', '{ERROR: a message', 'of two lines', '}',
                 'WARNING: (lns 7-7) after it', '}'].join('\n');
 eq('a message group inside the file group does not end it',
-   C.editor_lines_in_text(NESTED, '/code_5.pl', 5, 3).split('\n')[4], 'WARNING: (lns 2-2) after it');
+   C.relabel_lines_in_text(NESTED, '/code_5.pl', in_cell(ONE)).split('\n')[4], 'WARNING: (lns 2-2) after it');
 eq('a one-line message is not taken for a group',
-   C.editor_lines_in_text('{Reading /code_5.pl\n{ERROR: x}\nERROR: (lns 6-6) y\n}', '/code_5.pl', 5, 3).split('\n')[2],
+   C.relabel_lines_in_text('{Reading /code_5.pl\n{ERROR: x}\nERROR: (lns 6-6) y\n}', '/code_5.pl', in_cell(ONE)).split('\n')[2],
    'ERROR: (lns 1-1) y');
-eq('with nothing hidden the text is unchanged', C.editor_lines_in_text(OUT, '/code_5.pl', 0, Infinity), OUT);
+eq('with nothing hidden the text is unchanged',
+   C.relabel_lines_in_text(OUT, '/code_5.pl', in_cell([{cell: 'me', first: 1, last: Infinity, offset: 0, n: Infinity}])), OUT);
 
 
 section('the output of a cell, according to what the cell is');
-const M = load(['editor_lines', 'editor_lines_in_text'].map(fun).join('\n') +
-               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output'].map(method).join(',\n') + '};',
+const M = load(['editor_lines', 'lines_for_cell', 'relabel_lines_in_text', 'has_module_decl'].map(fun).join('\n') +
+               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output', 'file_cells', 'file_layout'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const no_editor = () => { throw new Error('there is no editor'); };
 const attempt = (f) => { try { return f(); } catch (e) { return 'threw: ' + e.message; } };
 const query_cell = { ...M, is_R: true, curr_file_path: () => '/code_1.pl', get_editor_value: no_editor,
                      cell_data: { has_code: () => false, focus_line_offset: () => 0 } };
 const code_cell = { ...M, is_R: true, curr_file_path: () => '/code_5.pl', get_editor_value: () => 'a\nb\nc',
-                    cell_data: { has_code: () => true, focus_line_offset: () => 5 } };
+                    complete_code: () => 'h1\nh2\nh3\nh4\nh5\na\nb\nc\n',
+                    cell_data: { has_code: () => true, focus_line_offset: () => 5, attrs: {} } };
 const playground = { ...M, is_R: false, get_editor_value: no_editor };
 const ERR = '{ERROR: user:p/0 - existence error: procedure:user:p/0 does not exist}\n';
 eq('a query cell, which has no editor, prints its output as it is',
@@ -390,11 +392,11 @@ eq('the full playground prints its output as it is', playground.editor_lines_in_
 
 
 section('the file and module of a cell, and of the full playground');
-const N = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name'].map(fun).join('\n') +
-               '\nconst methods = {' + ['curr_file_stem', 'curr_mod_name', 'cell_decl_mod'].map(method).join(',\n') + '};',
+const N = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl'].map(fun).join('\n') +
+               '\nconst methods = {' + ['curr_file_stem', 'curr_mod_name', 'cell_decl_mod', 'file_cells', 'file_code'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const cell_with = (code, i) => ({ ...N, is_R: true, complete_code: () => code,
-                                  cell_data: { has_code: () => true, modname: 'code_' + i } });
+                                  cell_data: { has_code: () => true, modname: 'code_' + i, attrs: {} } });
 eq('a cell that declares a module is named after it',
    cell_with(':- module(test, _).\np(a).\n', 7).curr_file_stem(), 'test');
 eq('and that is its module', cell_with(':- module(test, _).\np(a).\n', 7).curr_mod_name(), 'test');
@@ -404,7 +406,7 @@ eq('a quoted name works too', cell_with(":- module('my mod', _).\n", 2).curr_fil
 eq('an anonymous module keeps the name of the cell', cell_with(':- module(_, _).\np.\n', 4).curr_file_stem(), 'code_4');
 eq('and so does code with no declaration', cell_with('p.\n', 5).curr_mod_name(), 'code_5');
 const query_cell2 = { ...N, is_R: true, complete_code: no_editor,
-                      cell_data: { has_code: () => false, modname: 'code_1' } };
+                      cell_data: { has_code: () => false, modname: 'code_1', attrs: {} } };
 eq('a cell without code keeps its name, without looking for code', attempt(() => query_cell2.curr_file_stem()), 'code_1');
 const pg_named = (code, filename) => ({ ...N, is_R: false, get_editor_value: () => code,
                                         cell_data: { attrs: filename === undefined ? {} : { filename } } });
@@ -412,6 +414,71 @@ eq('the full playground still takes the name it came with first',
    pg_named(':- module(foo, _).\n', 'append.pl').curr_file_stem(), 'append');
 eq('and its module from the declaration', pg_named(':- module(foo, _).\n', 'append.pl').curr_mod_name(), 'foo');
 eq('and draft when there is neither', pg_named('p.\n').curr_file_stem(), 'draft');
+
+
+section('a file made of several cells');
+const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl',
+                'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg'].map(fun).join('\n') +
+               '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
+                                        'cell_decl_mod', 'mark_errs', 'editor_lines_in_output'].map(method).join(',\n') + '};',
+               {}, ['methods']).methods;
+const doc = { cells: [] };
+const mk = (name, program, opts = {}) => {
+  const c = { ...G, is_R: true, pgset: doc, status: null, marks: null, shown: null,
+    cell_data: { has_code: () => opts.query !== true, attrs: name === undefined ? {} : { filename: name },
+                 attr_ext: () => null, ext: '.pl', focus_line_offset: () => opts.hidden ?? 0,
+                 custom_has_errs: () => false, modname: 'code_' + doc.cells.length },
+    complete_code: () => program,
+    get_editor_value: () => program.split('\n').slice(opts.hidden ?? 0, -1).join('\n'),
+    set_code_status(st) { this.status = st; },
+    toplevel_el: {}, toplevel: { update_dimensions: () => {} },
+    curr_file_path() { return '/' + this.curr_file_stem() + '.pl'; } };
+  c.editor = { set_markers: (f, m) => { c.marks = m; } };
+  doc.cells.push(c);
+  return c;
+};
+const A = mk('app.pl', ':- module(app, [app/3, len/2]).\napp([], Y, Y).\n');
+const Q = mk(undefined, '?- app:len([a], N).\n', { query: true });
+const B = mk('app.pl', 'len([], 0).\nlen([_|T], N) :- len(T, N0), N is N0+1.\n');
+const Z = mk(undefined, 'z.\n');
+const D = mk('app.pl', '%% hidden line\nfoo(X, Y) :- true.\n', { hidden: 1 });
+const V2 = mk('app.pl', ':- module(app, [app/3]).\napp(_, _, _).\n');
+const O = mk('other.pl', 'o.\n');
+const names = (cs) => cs.map((c) => doc.cells.indexOf(c));
+eq('the first piece of a file is with the pieces after it', names(A.file_cells()), [0, 2, 4]);
+eq('so is any of them, skipping the cells in between', names(B.file_cells()), [0, 2, 4]);
+eq('a cell that declares the module again starts a new version', names(V2.file_cells()), [5]);
+eq('another file name is another file', names(O.file_cells()), [6]);
+eq('and a cell with no name is a file by itself', names(Z.file_cells()), [3]);
+eq('an anonymous module declaration also starts a version',
+   (() => { const d2 = { cells: [] }; const save = doc.cells; doc.cells = d2.cells;
+            const x = mk('f.pl', ':- module(_, _).\na.\n'), y = mk('f.pl', ':- module(_, _).\nb.\n');
+            const r = names(y.file_cells()); doc.cells = save; return r; })(), [1]);
+eq('the program of the file is its pieces in order',
+   B.file_code(), A.complete_code() + B.complete_code() + D.complete_code());
+eq('every piece is named after the file', [A, B, D].map((c) => c.curr_file_stem()), ['app', 'app', 'app']);
+eq('where each piece is in the file',
+   B.file_layout().map((p) => [p.first, p.last, p.offset, p.n]), [[1, 2, 0, 2], [3, 4, 2, 2], [5, 6, 5, 1]]);
+const L = B.file_layout();
+eq('a line of the piece itself, read from it', C.lines_for_cell(4, 4, L, B), 'lns 2-2');
+eq('a line of another piece says so', C.lines_for_cell(6, 6, L, B), 'lns 1-1, another cell');
+eq('a hidden line of another piece is hidden code', C.lines_for_cell(5, 5, L, B), 'lns 5-5, hidden code');
+const ERR2 = '{Reading /app.pl\nWARNING: (lns 6-6) [Y] - singleton variables in foo/2\n}\n';
+eq('in the output of a piece, the message about another reads so',
+   B.editor_lines_in_output(ERR2).split('\n')[1], 'WARNING: (lns 1-1, another cell) [Y] - singleton variables in foo/2');
+B.mark_errs('', ERR2, false);
+eq('loading one piece marks every piece of the file', [A.status, B.status, D.status], ['checked', 'checked', 'failed']);
+eq('and each gets the marks for its own lines', [A.marks.warnings.length, B.marks.warnings.length, D.marks.warnings.map((w) => w.lines)],
+   [0, 0, ['1-1']]);
+eq('the cells of the other version are not touched', V2.status, null);
+eq('the piece that ran shows its output, where the message is printed', B.toplevel_el.className, '');
+B.mark_errs('', '', true);
+eq('an exception fails the piece that ran, not the others', [A.status, B.status, D.status], ['checked', 'failed', 'checked']);
+B.mark_errs('', '{Reading /app.pl\nERROR: (lns 40-40) beyond every piece\n}\n', false);
+eq('a message on no piece fails the one that ran', [A.status, B.status, D.status], ['checked', 'failed', 'checked']);
+B.mark_errs('', '', false);
+eq('with no errors anywhere all pieces pass', [A.status, B.status, D.status], ['checked', 'checked', 'checked']);
+eq('and the output stays hidden', B.toplevel_el.className, 'comint-echo-hidden');
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

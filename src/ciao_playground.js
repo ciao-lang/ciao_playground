@@ -662,8 +662,9 @@ class PGCell {
    *  as lines of its editor */
   editor_lines_in_output(str) {
     if (!this.is_R || !this.cell_data.has_code()) return str; // (e.g., a query cell: no editor)
-    const span = this.editor_span();
-    return editor_lines_in_text(str, this.curr_file_path(), span.offset, span.n);
+    const layout = this.file_layout();
+    return relabel_lines_in_text(str, this.curr_file_path(),
+                                 (l0, l1) => lines_for_cell(l0, l1, layout, this));
   }
 
   /** Post-process warning/error messages after load */ // TODO: generalize
@@ -671,26 +672,37 @@ class PGCell {
     let msgs = parse_error_msg(err); // obtain object with parsed errors
     let file = this.curr_file_path();
     //
-    if (this.is_R) {
-      let has_errs = false;
-      [msgs.errors, msgs.warnings].forEach(m => {
-          m.forEach(e => {
-            if (e.file !== undefined && e.file !== file) return; // not this file
-            if (e.lines === undefined) return; // general error (no lines defined)
-            has_errs |= true;
-          });
-      });
-      has_errs |= this.cell_data.custom_has_errs(out, err);
-      has_errs |= (exc === true); // (its message gives no line numbers, but the action failed)
-      this.set_code_status(has_errs ? 'failed' : 'checked');
-      // show toplevel only on errors // TODO: not for queries!
-      this.toplevel_el.className = has_errs ? '' : 'comint-echo-hidden';
-      this.toplevel.update_dimensions();
+    if (!this.is_R) { // (nothing hidden in the full playground)
+      this.editor.set_markers(file, msgs);
+      return;
     }
-    // Mark warnings and errors in the editor, whose code starts further down
-    // in the loaded file
-    const span = this.editor_span();
-    this.editor.set_markers(file, shift_msg_lines(msgs, span.offset, span.n));
+    // Each cell of a file gets the marks and the status of the
+    // messages on the lines of its program segment, but this one also
+    // gets those that are on no cell's lines, and the result of what
+    // ran
+    const layout = this.file_layout();
+    const lined = [...msgs.errors, ...msgs.warnings].filter((e) =>
+      e.lines !== undefined && (e.file === undefined || e.file === file));
+    const in_lines = (e, p) => {
+      const [l0, l1] = e.lines.split('-').map((l) => parseInt(l));
+      return l1 >= p.first && l0 <= p.last;
+    };
+    let any_errs = false;
+    for (const p of layout) {
+      let has_errs = lined.some((e) => in_lines(e, p));
+      if (p.cell === this) {
+        has_errs ||= lined.some((e) => !layout.some((q) => in_lines(e, q)));
+        has_errs ||= this.cell_data.custom_has_errs(out, err);
+        has_errs ||= (exc === true); // (its message gives no line numbers, but the action failed)
+      }
+      any_errs ||= has_errs;
+      p.cell.set_code_status(has_errs ? 'failed' : 'checked');
+      p.cell.editor.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
+    }
+    // show toplevel only on errors, also of the other cells of the file,
+    // whose messages are only printed here // TODO: not for queries!
+    this.toplevel_el.className = any_errs ? '' : 'comint-echo-hidden';
+    this.toplevel.update_dimensions();
   }
 
   /** Mark source debug info (unmark if info === null or source is not visible) */
@@ -762,9 +774,14 @@ class PGCell {
   /** The stem (the name with no extension) of the file the code is
    *  in: it will be the name it came with, if it is a usable one;
    *  else the module name it declares; else `draft`. A cell of a
-   *  document is named after the module it declares, else `code_N` */
+   *  document is named after its `filename=`, if it has one (the file
+   *  it is part of), else after the module it declares, else `code_N` */
   curr_file_stem() {
-    if (this.is_R) return this.cell_decl_mod() ?? this.cell_data.modname; // (else code_N, its own)
+    if (this.is_R) {
+      const given = this.cell_data.attrs.filename; // (its file, shared with other cells)
+      if (given !== undefined && file_stem(given) !== '') return file_stem(given);
+      return this.cell_decl_mod() ?? this.cell_data.modname; // (else code_N, its own)
+    }
     const given = this.cell_data.attrs.filename;
     if (given !== undefined) {
       const stem = file_stem(given);
@@ -783,10 +800,13 @@ class PGCell {
   }
   
   /** The module that the code defines: either the one it declares, or else
-   *  the name (stem) of the file. It the two disagree, we leave it to
+   *  the name (stem) of the file. If the two disagree, we leave it to
    *  be reported by Ciao on load as usual. */
   curr_mod_name() {
-    if (this.is_R) return this.curr_file_stem();
+    if (this.is_R) {
+      if (!this.cell_data.has_code()) return this.curr_file_stem();
+      return decl_mod_name(this.file_code()) ?? this.curr_file_stem();
+    }
     return decl_mod_name(this.get_editor_value()) ?? this.curr_file_stem();
   }
   /** The module declared by the program of a cell, which may be in its
@@ -796,12 +816,53 @@ class PGCell {
     return decl_mod_name(this.complete_code(false));
   }
 
+  /** The sequence of cells whose programs, concatenated in this
+   *  order, make up the file of this cell: those of the document with
+   *  its `filename=`, from the nearest one up to it that declares a
+   *  module to the last one before the next that does the same (since
+   *  the latter initiates a new version of the file). Just this cell
+   *  if it has no `filename=`, or is not Prolog code. */
+  file_cells() {
+    const name = this.cell_data.attrs.filename;
+    if (!this.is_R || name === undefined || this.pgset === undefined) return [this];
+    if ((this.cell_data.attr_ext() ?? this.cell_data.ext) !== '.pl') return [this];
+    const all = this.pgset.cells.filter((c) =>
+      c.cell_data.has_code() && c.cell_data.attrs.filename === name);
+    const declares = (c) => has_module_decl(c.complete_code(false));
+    const i = all.indexOf(this);
+    let first = i;
+    while (first > 0 && !declares(all[first])) first--;
+    let next = i + 1;
+    while (next < all.length && !declares(all[next])) next++;
+    return all.slice(first, next);
+  }
+
+  /** The program loaded for this cell: that of its file */
+  file_code() {
+    return this.file_cells().map((c) => c.complete_code(false)).join('');
+  }
+
+  /** For each cell of the file corresponding to this cell, the lines
+   *  of the file its code occupies (`first`-`last`), and where the
+   *  code of its editor is in the file (`offset`, `n`, as in
+   *  `editor_span`) */
+  file_layout() {
+    let line = 1;
+    return this.file_cells().map((c) => {
+      const len = c.complete_code(false).split('\n').length - 1; // (it ends with a newline)
+      const span = c.editor_span();
+      const piece = {cell: c, first: line, last: line + len - 1, offset: line - 1 + span.offset, n: span.n};
+      line += len;
+      return piece;
+    });
+  }
+
   /* ---------------------------------------------------------------------- */
 
   /** Save current code into the worker file system (possibly "amending it") */
   async upload_code_to_worker() {
     if (!this.cproc.check_not_running()) return;
-    let code = this.complete_code(false);
+    let code = this.file_code();
     let file = this.curr_file_path();
     await this.cproc.w.writeFile(file, code);
   }
@@ -905,7 +966,8 @@ class PGCell {
     const ext = this.cell_data.attr_ext() ?? this.cell_data.ext;
     // A block that is not Prolog code (e.g., an active logic document) is
     // loaded whole: the markers in it belong to the document, not to the block
-    let code = (ext === '.pl') ? this.complete_code(true) : this.cell_data.text;
+    let code = (this.file_cells().length > 1) ? this.file_code() // (the whole file it is part of)
+             : (ext === '.pl') ? this.complete_code(true) : this.cell_data.text;
     window.open(playground_URL(code, ext, this.cell_data.attrs.filename)); // open playground in new tab
   }
 
@@ -1522,6 +1584,11 @@ function decl_mod_name(code) {
   return m[4];
 }
 
+/** The code declares a module (named or not), i.e., starts a module file */
+function has_module_decl(code) {
+  return /:-\s*module\(/.test(code);
+}
+
 /** The text within the quotes of a quoted atom, with its escapes undone */
 function unquote_atom(text) {
   const esc = {n:'\n', t:'\t', r:'\r', a:'\x07', b:'\b', f:'\f', v:'\v'};
@@ -2056,13 +2123,25 @@ function shift_msg_lines(msgs, offset, n) {
 }
 
 /**
- * Toplevel output `str` with the lines of the messages about `file`
- * translated to lines of the editor; those in code that is not shown
- * keep their original lines and indicate this. Messages refer to the
- * the file of the innermost `{Reading ...` (`{In ...`, etc.) group it
- * is in.
+ * How the lines `l0`-`l1` of the loaded file read in the output of
+ * cell `self`, given the `layout` of the cells of its file (see
+ * `file_layout`): as lines of the editor of the cell they are in,
+ * noting if that is not `self`, or as they are, also noting it, if
+ * they are in code that is not shown.
  */
-function editor_lines_in_text(str, file, offset, n) {
+function lines_for_cell(l0, l1, layout, self) {
+  const p = layout.find((q) => l1 >= q.first && l0 <= q.last);
+  const ls = (p === undefined) ? null : editor_lines(l0, l1, p.offset, p.n);
+  if (ls === null) return 'lns '+l0+'-'+l1+', hidden code';
+  return 'lns '+ls[0]+'-'+ls[1] + (p.cell === self ? '' : ', another cell');
+}
+
+/**
+ * Toplevel output `str` with the `(lns N-M)` of the messages about `file`
+ * replaced by `(relabel(N, M))`. Messages refer to the file of the
+ * innermost `{Reading ...` (`{In ...`, etc.) group they are in.
+ */
+function relabel_lines_in_text(str, file, relabel) {
   let groups = []; // file of each open {...} group, null if none
   return str.split('\n').map((line) => {
     if (line.startsWith('{') && !line.includes('}')) {
@@ -2072,10 +2151,8 @@ function editor_lines_in_text(str, file, offset, n) {
     }
     if (line === '}') { groups.pop(); return line; }
     if (groups.filter((f) => f !== null).pop() !== file) return line;
-    return line.replace(/\(lns (\d+)-(\d+)\)/, (m, l0, l1) => {
-      const ls = editor_lines(parseInt(l0), parseInt(l1), offset, n);
-      return (ls === null) ? '(lns '+l0+'-'+l1+', hidden code)' : '(lns '+ls[0]+'-'+ls[1]+')';
-    });
+    return line.replace(/\(lns (\d+)-(\d+)\)/, (m, l0, l1) =>
+      '(' + relabel(parseInt(l0), parseInt(l1)) + ')');
   }).join('\n');
 }
 
