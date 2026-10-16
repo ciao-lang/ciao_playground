@@ -653,7 +653,7 @@ class PGCell {
   /**  Where the code of the editor is located in the loaded file:
    *   `offset` lines after the beginning, `n` lines long */
   editor_span() {
-    if (!this.is_R) return {offset: 0, n: Infinity};
+    if (!this.is_R || !this.cell_data.has_code()) return {offset: 0, n: Infinity}; // (nothing hidden)
     return {offset: this.cell_data.focus_line_offset(),
             n: this.get_editor_value().split('\n').length};
   }
@@ -661,7 +661,7 @@ class PGCell {
   /** Toplevel output with the lines of the messages about this cell given
    *  as lines of its editor */
   editor_lines_in_output(str) {
-    if (!this.is_R) return str;
+    if (!this.is_R || !this.cell_data.has_code()) return str; // (e.g., a query cell: no editor)
     const span = this.editor_span();
     return editor_lines_in_text(str, this.curr_file_path(), span.offset, span.n);
   }

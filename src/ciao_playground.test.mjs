@@ -34,6 +34,18 @@ function fun(name) {
   return src.slice(i, k);
 }
 
+/* Source of the class method called `name`, as an object method (`name(...) {...}`) */
+function method(name) {
+  const m = new RegExp('^  ' + name + '\\([^)]*\\) \\{', 'm').exec(src);
+  if (m === null) throw new Error('method not found: ' + name);
+  let d = 0, k = src.indexOf('{', m.index);
+  for (; k < src.length; k++) {
+    if (src[k] === '{') d++;
+    else if (src[k] === '}') { d--; if (d === 0) { k++; break; } }
+  }
+  return src.slice(m.index, k);
+}
+
 /* Evaluate `code` with `env` in scope and return what it exports */
 function load(code, env, exports) {
   const f = new Function(...Object.keys(env), code + '\n return {' + exports.join(',') + '};');
@@ -354,6 +366,27 @@ eq('a one-line message is not taken for a group',
    C.editor_lines_in_text('{Reading /code_5.pl\n{ERROR: x}\nERROR: (lns 6-6) y\n}', '/code_5.pl', 5, 3).split('\n')[2],
    'ERROR: (lns 1-1) y');
 eq('with nothing hidden the text is unchanged', C.editor_lines_in_text(OUT, '/code_5.pl', 0, Infinity), OUT);
+
+
+section('the output of a cell, according to what the cell is');
+const M = load(['editor_lines', 'editor_lines_in_text'].map(fun).join('\n') +
+               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output'].map(method).join(',\n') + '};',
+               {}, ['methods']).methods;
+const no_editor = () => { throw new Error('there is no editor'); };
+const attempt = (f) => { try { return f(); } catch (e) { return 'threw: ' + e.message; } };
+const query_cell = { ...M, is_R: true, curr_file_path: () => '/code_1.pl', get_editor_value: no_editor,
+                     cell_data: { has_code: () => false, focus_line_offset: () => 0 } };
+const code_cell = { ...M, is_R: true, curr_file_path: () => '/code_5.pl', get_editor_value: () => 'a\nb\nc',
+                    cell_data: { has_code: () => true, focus_line_offset: () => 5 } };
+const playground = { ...M, is_R: false, get_editor_value: no_editor };
+const ERR = '{ERROR: user:p/0 - existence error: procedure:user:p/0 does not exist}\n';
+eq('a query cell, which has no editor, prints its output as it is',
+   attempt(() => query_cell.editor_lines_in_output(ERR)), ERR);
+eq('and has nothing hidden', attempt(() => query_cell.editor_span()), { offset: 0, n: null }); // (Infinity, in JSON)
+eq('a code cell prints the lines of its editor',
+   code_cell.editor_lines_in_output('{Reading /code_5.pl\nWARNING: (lns 7-7) x\n}'),
+   '{Reading /code_5.pl\nWARNING: (lns 2-2) x\n}');
+eq('the full playground prints its output as it is', playground.editor_lines_in_output(ERR), ERR);
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);
