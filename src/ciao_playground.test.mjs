@@ -417,14 +417,14 @@ eq('and draft when there is neither', pg_named('p.\n').curr_file_stem(), 'draft'
 
 
 section('a file made of several cells');
-const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl',
+const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl', 'with_module_decl',
                 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg'].map(fun).join('\n') +
                '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
                                         'cell_decl_mod', 'mark_errs', 'editor_lines_in_output', 'upload_code_to_worker'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const doc = { cells: [] };
 const mk = (name, program, opts = {}) => {
-  const c = { ...G, is_R: true, pgset: doc, status: null, marks: null, shown: null,
+  const c = { ...G, is_R: true, pgset: doc, status: null, marks: null, shown: null, pgCfg: { amend_on_save: true },
     cell_data: { has_code: () => opts.query !== true, attrs: name === undefined ? {} : { filename: name },
                  attr_ext: () => null, ext: '.pl', focus_line_offset: () => opts.hidden ?? 0,
                  custom_has_errs: () => false, modname: 'code_' + doc.cells.length },
@@ -489,6 +489,16 @@ await Q.upload_code_to_worker().catch((e) => { written = 'threw: ' + e.message; 
 eq('nor does it upload code of its own, having none', written, null);
 await B.upload_code_to_worker();
 eq('a piece uploads the program of its whole file', written, ['/app.pl', B.file_code()]);
+Z.cproc = Q.cproc;
+await Z.upload_code_to_worker();
+eq('code with no module declaration is given one, on its first line',
+   written, ['/code_3.pl', ':- module(_,_). z.\n']);
+mk('p.pl', '%% hidden line\np(a).\n', { hidden: 1 });
+const P2 = mk('p.pl', 'p(b).\n');
+P2.cproc = Q.cproc;
+await P2.upload_code_to_worker();
+eq('for a file of pieces, in front of the first one, before its hidden part',
+   written, ['/p.pl', ':- module(_,_). %% hidden line\np(a).\np(b).\n']);
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

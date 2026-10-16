@@ -755,12 +755,7 @@ class PGCell {
       if (this.pgCfg.amend_on_save) {
         // Do not insert module for non .pl files
         if (this.cell_data.ext == '.pl') { 
-          /* TODO: horrible hack: add module if none if found, works better than 'user' modules */
-          let matches = code.match(/:-\s*module\(/g); // (do not wait for '.')
-          if (matches === null) {
-            // code = ":- module(_,_,[assertions]). " + code; // assertions needed for acheck, etc.
-            code = ":- module(_,_). " + code;
-          }
+          code = with_module_decl(code);
         }
       }
     }
@@ -865,6 +860,9 @@ class PGCell {
     if (!this.cproc.check_not_running()) return;
     if (!this.cell_data.has_code()) return; // (e.g., a query cell: no code of its own)
     let code = this.file_code();
+    if (this.is_R && this.pgCfg.amend_on_save && this.cell_data.ext == '.pl') {
+      code = with_module_decl(code); // (as the playground does)
+    }
     let file = this.curr_file_path();
     await this.cproc.w.writeFile(file, code);
   }
@@ -1588,7 +1586,16 @@ function decl_mod_name(code) {
 
 /** The code declares a module (named or not), i.e., starts a module file */
 function has_module_decl(code) {
-  return /:-\s*module\(/.test(code);
+  return /:-\s*module\(/.test(code); // (do not wait for '.')
+}
+
+/** The code, with a module declaration in front if it has none, on its
+ *  first line so that its lines keep their numbers */
+function with_module_decl(code) {
+  /* TODO: horrible hack: add module if none is found, works better than 'user' modules */
+  if (has_module_decl(code)) return code;
+  // return ":- module(_,_,[assertions]). " + code; // assertions needed for acheck, etc.
+  return ":- module(_,_). " + code;
 }
 
 /** The text within the quotes of a quoted atom, with its escapes undone */
