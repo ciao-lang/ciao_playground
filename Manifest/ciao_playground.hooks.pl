@@ -176,5 +176,21 @@ site_copy_files :-
 % The tests of the JavaScript of the playground (they only need node,
 % not the bundle built)
 '$builder_hook'(test) :- !,
+    check_node_version(16),
     process_call(path(node), ['ciao_playground.test.mjs'],
                  [cwd(~bundle_path(ciao_playground, 'src')), status(0)]).
+
+:- use_module(engine(messages_basic), [message/2]).
+:- use_module(library(lists), [append/3]).
+
+% The code tested uses the syntax of node 16 (e.g., ||=): an older one
+% would only report a syntax error in it
+check_node_version(Min) :-
+    process_call(path(node), ['--version'], [stdout(string(Out)), status(0)]),
+    ( Out = [0'v|Cs], append(Ds, [0'.|_], Cs), number_codes(Major, Ds), Major >= Min ->
+        true
+    ; ( append(Version, [0'\n], Out) -> true ; Version = Out ),
+      message(error, ['node ', $$(Version), ' is too old for the tests of the playground: ',
+                      'they need version ', Min, ' or newer']),
+      fail
+    ).

@@ -17,10 +17,15 @@
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { file_ext_def, file_ext_is_doc } from './file_exts.js';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), 'ciao_playground.js');
 const src = readFileSync(SRC, 'utf8');
+
+// (read rather than imported: before node 22, a .js file is only taken as
+// a module where a package.json says so, and this directory has none)
+const { file_ext_def, file_ext_is_doc } =
+  load(readFileSync(join(dirname(SRC), 'file_exts.js'), 'utf8').replace(/^export /gm, ''),
+       {}, ['file_ext_def', 'file_ext_is_doc']);
 
 /* Source of a function or method: from the line that starts it down to the
    first line holding only its closing brace, at the indentation of its start
