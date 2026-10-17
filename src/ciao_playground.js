@@ -698,12 +698,12 @@ class PGCell {
     let any_errs = false;
     for (const p of layout) {
       let has_errs = lined.some((e) => in_lines(e, p));
-      if (p.cell === this) {
-        has_errs ||= lined.some((e) => !layout.some((q) => in_lines(e, q)));
-        has_errs ||= this.cell_data.custom_has_errs(out, err);
-        has_errs ||= (exc === true); // (its message gives no line numbers, but the action failed)
+      if (p.cell === this) { // (not ||=: the tests run under node 14, see ciao_playground.hooks.pl)
+        has_errs = has_errs || lined.some((e) => !layout.some((q) => in_lines(e, q)));
+        has_errs = has_errs || this.cell_data.custom_has_errs(out, err);
+        has_errs = has_errs || (exc === true); // (its message gives no line numbers, but the action failed)
       }
-      any_errs ||= has_errs;
+      any_errs = any_errs || has_errs;
       p.cell.set_code_status(has_errs ? 'failed' : 'checked');
       p.cell.editor.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
     }

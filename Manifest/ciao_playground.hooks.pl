@@ -176,15 +176,16 @@ site_copy_files :-
 % The tests of the JavaScript of the playground (they only need node,
 % not the bundle built)
 '$builder_hook'(test) :- !,
-    check_node_version(16),
+    check_node_version(14),
     process_call(path(node), ['ciao_playground.test.mjs'],
                  [cwd(~bundle_path(ciao_playground, 'src')), status(0)]).
 
 :- use_module(engine(messages_basic), [message/2]).
 :- use_module(library(lists), [append/3]).
 
-% The code tested uses the syntax of node 16 (e.g., ||=): an older one
-% would only report a syntax error in it
+% The code tested is kept to the syntax of node 14, the one in the CI
+% image (e.g., it has ?? and ?., but not ||=); an older one would only
+% report a syntax error in it
 check_node_version(Min) :-
     process_call(path(node), ['--version'], [stdout(string(Out)), status(0)]),
     ( Out = [0'v|Cs], append(Ds, [0'.|_], Cs), number_codes(Major, Ds), Major >= Min ->
