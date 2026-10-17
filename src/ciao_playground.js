@@ -1471,7 +1471,6 @@ async function show_lpdoc_html(pg, d) {
   preview_doc.prepare(preview);
   if (prev_pos) preview_doc.restore_pos(prev_pos);
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
-  if (changed !== null) follow_change(pg, prev_scroll, changed, changed_at);
   // A new preview is like a new page: its cells get a new process, and
   // that of the cells it replaces is stopped
   if (pg.preview_cproc !== null) pg.preview_cproc.shutdown();
@@ -1480,6 +1479,10 @@ async function show_lpdoc_html(pg, d) {
   preview_pgset.attach_main_doc(preview_doc);
   preview_pgset.setup_runnable(preview);
   preview_pgset.cproc.muted = true; // (no boot messages: they would move the cells)
+  await preview_pgset.show();
+  // (only now is the page laid out as it will be seen: the code blocks
+  // are hidden until their cells replace them)
+  if (changed !== null) follow_change(pg, prev_scroll, changed, changed_at);
   await preview_pgset.start();
   preview_pgset.cproc.muted = false;
   if (preview_pgset.cproc.state === QueryState.READY) { // TODO: schedule run?
@@ -1537,14 +1540,19 @@ function text_positions(root, nodes) {
 function follow_change(pg, prev_scroll, changed, changed_at) {
   const doc = pg.preview_doc;
   pg.preview_el.scrollTop = prev_scroll;
-  if (changed.length === 0 || changed.some((n) => doc.in_view(n))) return;
+  // (what changed in a code block is seen in the cell that replaced it)
+  const seen = (n) => {
+    const block = (n.nodeType === Node.ELEMENT_NODE ? n : n.parentElement)?.closest('.lpdoc-codeblock-dynamic');
+    return block?.replaced_by ?? n;
+  };
+  if (changed.length === 0 || changed.some((n) => doc.in_view(seen(n)))) return;
   let cursor = 0;
   if (pg.editor) {
     const lines = pg.editor.get_line_count();
     cursor = lines > 1 ? (pg.editor.get_line_num() - 1) / (lines - 1) : 0;
   }
   const dist = (n) => Math.abs(changed_at.get(n) - cursor);
-  doc.show_node(changed.reduce((best, n) => dist(n) < dist(best) ? n : best));
+  doc.show_node(seen(changed.reduce((best, n) => dist(n) < dist(best) ? n : best)));
 }
 
 /** Preview _co.pl contents for the current module */
@@ -2985,6 +2993,7 @@ class PGSet {
       cell_data.modname = "code_"+i;
       const el = document.createElement('div');
       node.replaceWith(el);
+      node.replaced_by = el; // (for what refers to the block, see follow_change)
       this.main_doc.dyncells[i] = cell_data;
       this.cells[i] = new PGCell(this.cproc);
       this.cells[i].setup(el, cell_data, this);
@@ -2992,13 +3001,19 @@ class PGSet {
     }
   }
 
-  // Start all cells // TODO: dependencies? parallel? lazy?
-  async start() {
-    // (first what all of them can show without the process, which may take
-    // a while to boot, so that the page does not change as they start)
+  // Show in all cells what they can show before the process starts (which
+  // may take a while to boot), so that the page does not change as they do
+  async show() {
     for (const x of this.cells) {
       await x.show();
     }
+    // (their editors were made before they were in the page, so with no
+    // width, which gave them room for a horizontal scrollbar)
+    this.update_dimensions();
+  }
+
+  // Start all cells // TODO: dependencies? parallel? lazy?
+  async start() {
     for (const x of this.cells) {
       await x.start();
     }
@@ -3606,6 +3621,7 @@ window.onload = function () {
     (async() => {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
         pgset.setup_runnable(base_el);
+        await pgset.show();
         await pgset.start();
       } else { // Full playground
         document.body.classList.add("pg-full");
