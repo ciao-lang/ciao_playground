@@ -3,18 +3,18 @@
 
 Plain code: 
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_,[assertions]).
 
 p(a). 
 ```
-```ciao_runnable
+```ciao {runnable}
 ?- 
 ```
 
 Plain code with tests:
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_,[assertions]).
 
 :- test p(S) => (S=a).
@@ -24,7 +24,7 @@ p(a).
 
 Plain code with tests, with focus:
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_,[assertions]).
 
 :- test p(S) => (S=a).
@@ -36,7 +36,7 @@ p(a).
 
 Exercise without tests: 
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_,[assertions]).
 
 % Define p/1 so that p(a) holds.
@@ -53,7 +53,7 @@ p(a).
 
 Exercise with tests: 
 
-```ciao_runnable
+```ciao {runnable}
 :- module(_,_,[assertions]).
 
 :- test p(S) => (S=a).
@@ -72,13 +72,13 @@ p(a).
 
 Plain code with no module declaration (one is added when it is loaded): 
 
-```ciao_runnable
+```ciao {runnable}
 p(a). 
 ```
 
 No module declaration, with a package and tests:
 
-```ciao_runnable
+```ciao {runnable}
 :- use_package(assertions).
 
 :- test p(S) => (S=a).
@@ -88,7 +88,7 @@ p(a).
 
 Example with fixed module name:
 
-```ciao_runnable
+```ciao {runnable}
 :- module(test,_).
 
 p(a). 
@@ -112,20 +112,20 @@ p(a).
 
 # Two modules
 
-```ciao_runnable
+```ciao {runnable}
 :- module(m1,_).
 
 p(a). 
 ```
-```ciao_runnable
+```ciao {runnable}
 :- module(m2,_).
 
 q(b). 
 ```
-```ciao_runnable
+```ciao {runnable}
 ?- p(X),q(Y).
 ```
-```ciao_runnable
+```ciao {runnable}
 ?- m1:p(X),m2:q(Y).
 ```
 
