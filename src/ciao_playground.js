@@ -670,20 +670,22 @@ class PGCell {
   editor_lines_in_output(str) {
     if (!this.is_R || !this.cell_data.has_code()) return str; // (e.g., a query cell: no editor)
     const layout = this.file_layout();
+    const text = this.file_code();
     return relabel_lines_in_text(str, this.curr_file_path(),
-                                 (l0, l1) => lines_for_cell(l0, l1, layout, this));
+                                 (l0, l1) => lines_for_cell(...trim_msg_lines(text, l0, l1), layout, this));
   }
 
   /** Post-process warning/error messages after load */ // TODO: generalize
   mark_errs(out, err, exc) { // (exc: the query raised an exception)
-    let msgs = parse_error_msg(err); // obtain object with parsed errors
+    if (this.is_R && !this.cell_data.has_code()) return; // (a query cell: nothing to mark, and its output stays)
+    const text = this.is_R ? this.file_code() : this.get_editor_value();
+    let msgs = trim_msgs_lines(text, parse_error_msg(err)); // obtain object with parsed errors
     let file = this.curr_file_path();
     //
     if (!this.is_R) { // (nothing hidden in the full playground)
       this.editor.set_markers(file, msgs);
       return;
     }
-    if (!this.cell_data.has_code()) return; // (a query cell: nothing to mark, and its output stays)
     // Each cell of a file gets the marks and the status of the
     // messages on the lines of its program segment, but this one also
     // gets those that are on no cell's lines, and the result of what
@@ -695,6 +697,9 @@ class PGCell {
       const [l0, l1] = e.lines.split('-').map((l) => parseInt(l));
       return l1 >= p.first && l0 <= p.last;
     };
+    // (if the file did not load, a cell with no messages is not shown as
+    // loaded either)
+    const not_loaded = exc === true || /(^|\{)ERROR\b/m.test(err);
     let any_errs = false;
     for (const p of layout) {
       let has_errs = lined.some((e) => in_lines(e, p));
@@ -704,7 +709,7 @@ class PGCell {
         has_errs = has_errs || (exc === true); // (its message gives no line numbers, but the action failed)
       }
       any_errs = any_errs || has_errs;
-      p.cell.set_code_status(has_errs ? 'failed' : 'checked');
+      p.cell.set_code_status(has_errs ? 'failed' : not_loaded ? 'unknown' : 'checked');
       p.cell.editor.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
     }
     // show toplevel only on errors, also of the other cells of the file,
@@ -2195,6 +2200,32 @@ class PGMenu {
  * @returns {MsgObject} - Object containing all the info from the message.
  */
 // TODO: this parser is incomplete; it does not deal correctly with 'file'
+/**
+ * Lines `l0`-`l1` of `text` without those at the start that are only
+ * layout or a comment. Ciao gives a clause the lines from the end of the
+ * one before it, which would otherwise make a message about the first
+ * clause of a cell also be about the end of the cell before it.
+ */
+function trim_msg_lines(text, l0, l1) {
+  const lines = text.split('\n');
+  for (let l = l0; l <= l1; l++) {
+    if (!/^\s*(%.*)?$/.test(lines[l - 1] ?? '')) return [l, l1];
+  }
+  return [l0, l1]; // (all layout: nothing better to point to)
+}
+
+/** The messages of `parse_error_msg` with their lines trimmed as
+ *  `trim_msg_lines` does */
+function trim_msgs_lines(text, msgs) {
+  const trim = (es) => es.map((e) => {
+    if (e.lines === undefined) return e;
+    const [l0, l1] = e.lines.split('-').map((l) => parseInt(l));
+    const [t0, t1] = trim_msg_lines(text, l0, l1);
+    return {...e, lines: t0 + '-' + t1};
+  });
+  return {errors: trim(msgs.errors), warnings: trim(msgs.warnings)};
+}
+
 /**
  * Lines `l0`-`l1` of the loaded file translated to line numbers in
  * the editor, which shows its `n` lines after the first `offset` (see

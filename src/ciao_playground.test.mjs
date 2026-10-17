@@ -382,6 +382,16 @@ eq('a range across the start is cut to the editor', C.editor_lines(4, 7, 5, 3), 
 eq('and across the end', C.editor_lines(7, 12, 5, 3), [2, 3]);
 eq('with nothing hidden, lines stay as they are', C.editor_lines(4, 6, 0, Infinity), [4, 6]);
 
+{
+  const T = load(fun('trim_msg_lines'), {}, ['trim_msg_lines']);
+  const TXT = 'a(1).\n\n% a comment\n  %% another\nb(2\nc(3).\n';
+  eq('the lines of a message lose those at its start that are blank or comments',
+     T.trim_msg_lines(TXT, 2, 6), [5, 6]);
+  eq('a range that starts with code is kept', T.trim_msg_lines(TXT, 1, 6), [1, 6]);
+  eq('and one that is all layout too, as there is nothing better', T.trim_msg_lines(TXT, 2, 4), [2, 4]);
+  eq('a one-line range is kept', T.trim_msg_lines(TXT, 3, 3), [3, 3]);
+}
+
 section('messages marked on the lines of the editor');
 const MS = { errors: [{lines: '6-7', msg: 'in the code'}, {lines: '2-2', msg: 'in the preamble'},
                       {lines: '4-6', msg: 'across'}, {lines: '12-12', msg: 'in the postamble'},
@@ -428,8 +438,8 @@ eq('with nothing hidden the text is unchanged',
 
 
 section('the output of a cell, according to what the cell is');
-const M = load(['editor_lines', 'lines_for_cell', 'relabel_lines_in_text', 'has_module_decl'].map(fun).join('\n') +
-               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output', 'file_cells', 'file_layout'].map(method).join(',\n') + '};',
+const M = load(['editor_lines', 'lines_for_cell', 'relabel_lines_in_text', 'has_module_decl', 'trim_msg_lines'].map(fun).join('\n') +
+               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output', 'file_cells', 'file_layout', 'file_code'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const no_editor = () => { throw new Error('there is no editor'); };
 const attempt = (f) => { try { return f(); } catch (e) { return 'threw: ' + e.message; } };
@@ -476,7 +486,8 @@ eq('and draft when there is neither', pg_named('p.\n').curr_file_stem(), 'draft'
 
 section('a file made of several cells');
 const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl', 'with_module_decl',
-                'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg'].map(fun).join('\n') +
+                'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg',
+                'trim_msg_lines', 'trim_msgs_lines'].map(fun).join('\n') +
                '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
                                         'cell_decl_mod', 'mark_errs', 'editor_lines_in_output', 'upload_code_to_worker'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
@@ -531,15 +542,39 @@ eq('and each gets the marks for its own lines', [A.marks.warnings.length, B.mark
 eq('the cells of the other version are not touched', V2.status, null);
 eq('the piece that ran shows its output, where the message is printed', B.toplevel_el.className, '');
 B.mark_errs('', '', true);
-eq('an exception fails the piece that ran, not the others', [A.status, B.status, D.status], ['checked', 'failed', 'checked']);
+eq('an exception fails the piece that ran, and the others are not shown as loaded',
+   [A.status, B.status, D.status], ['unknown', 'failed', 'unknown']);
 B.mark_errs('', '{Reading /app.pl\nERROR: (lns 40-40) beyond every piece\n}\n', false);
-eq('a message on no piece fails the one that ran', [A.status, B.status, D.status], ['checked', 'failed', 'checked']);
+eq('an error on no piece fails the one that ran, and the file did not load',
+   [A.status, B.status, D.status], ['unknown', 'failed', 'unknown']);
 B.mark_errs('', '', false);
 eq('with no errors anywhere all pieces pass', [A.status, B.status, D.status], ['checked', 'checked', 'checked']);
 eq('and the output stays hidden', B.toplevel_el.className, 'comint-echo-hidden');
 Q.toplevel_el.className = 'shown';
 eq('a query cell that runs a query marking errors is left alone',
    attempt(() => { Q.mark_errs('', '', false); return Q.toplevel_el.className; }), 'shown');
+B.mark_errs('', '{Reading /app.pl\nFAILED: (lns 4-4) p/1.\n}\n', false);
+eq('a failed test is not a file that did not load: the others stay loaded',
+   [A.status, B.status, D.status], ['checked', 'failed', 'checked']);
+{
+  // (Ciao gives the syntax error in the first clause of the second piece the
+  // lines from the end of the clause before, here the comment of the first)
+  const save = doc.cells;
+  doc.cells = [];
+  const P1 = mk('f.pl', ':- module(f, [a/1]).\n\na(1).\n% end of piece 1\n');
+  const P2 = mk('f.pl', 'a(2\n\na(3).\n');
+  const P3 = mk('f.pl', 'a(4).\n');
+  const SYN = '{Reading /f.pl\nERROR: (lns 4-7) syntax error: , or ) expected in arguments\na( 2\n** here **\na( 3 ) .\n}\n{Compilation aborted}\n';
+  eq('the message is about the piece where the clause is, read from there',
+     P3.editor_lines_in_output(SYN).split('\n')[1], 'ERROR: (lns 1-3, another cell) syntax error: , or ) expected in arguments');
+  P3.mark_errs('', SYN, false);
+  eq('only that piece fails; with the file not loaded, the others are not shown as loaded',
+     [P1.status, P2.status, P3.status], ['unknown', 'failed', 'unknown']);
+  eq('and only that piece is marked', [P1.marks.errors.length, P2.marks.errors.map((e) => e.lines), P3.marks.errors.length],
+     [0, ['1-3'], 0]);
+  eq('its output is shown, where the message is printed', P3.toplevel_el.className, '');
+  doc.cells = save;
+}
 let written = null;
 Q.cproc = { check_not_running: () => true, w: { writeFile: async (f, c) => { written = [f, c]; } } };
 B.cproc = Q.cproc;
