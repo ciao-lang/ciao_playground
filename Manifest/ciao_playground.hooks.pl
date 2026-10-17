@@ -168,3 +168,13 @@ site_copy_files :-
     site_glob_cp(Bndl, 'playground', '*.html', '/playground'),
     site_glob_cp(Bndl, 'playground', '*.js', '/playground/js').
 
+
+% ---------------------------------------------------------------------------
+% Tests
+
+% (hook)
+% The tests of the JavaScript of the playground (they only need node,
+% not the bundle built)
+'$builder_hook'(test) :- !,
+    process_call(path(node), ['ciao_playground.test.mjs'],
+                 [cwd(~bundle_path(ciao_playground, 'src')), status(0)]).
