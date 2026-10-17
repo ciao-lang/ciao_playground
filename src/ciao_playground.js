@@ -3021,25 +3021,36 @@ class PGSet {
     }
   }
 
-  // Do in the cells marked `autoload` what their button does, in the
-  // order of the page, so that each one can use what is defined by
-  // the cells before it. The parts of a file (see file_cells) are
-  // loaded together, so each version of a file is loaded once. The
-  // output is only shown on errors, so that the page does not move as
-  // they load.
+  // Do in the cells marked `autoload` what their button does, and run
+  // the queries marked `autorun`, in the order of the page, so that
+  // each one can use what is defined by the cells before it. The parts
+  // of a file (see file_cells) are loaded together, so each version of
+  // a file is loaded once. The output of a load is only shown on
+  // errors, so that the page does not move as they load. A query left
+  // waiting for more solutions does not hold up the cells after it:
+  // when one of them needs the process, the solution is accepted (see
+  // treat_enter).
   async autoload() {
     const loaded = new Set(); // (the first piece of each file loaded)
     for (const x of this.cells) {
-      if (!x.cell_data.has_attr_word('autoload')) continue;
-      const action = x.cell_data.autoload_action();
-      if (action === null) {
-        console.warn(`'autoload' ignored in ${x.cell_data.modname}: it is only for code (not exercises or queries)`);
-        continue;
+      const d = x.cell_data;
+      if (d.has_attr_word('autoload')) {
+        const action = d.autoload_action();
+        if (action === null) {
+          console.warn(d.is_query() ? `'autoload' ignored in ${d.modname}: a query is run with autorun`
+                                    : `'autoload' ignored in ${d.modname}: it is only for code (not exercises)`);
+        } else if (!loaded.has(x.file_cells()[0])) {
+          loaded.add(x.file_cells()[0]);
+          await x.with_response(action, {quiet: true});
+        }
       }
-      const first = x.file_cells()[0];
-      if (loaded.has(first)) continue;
-      loaded.add(first);
-      await x.with_response(action, {quiet: true});
+      if (d.has_attr_word('autorun')) {
+        if (d.is_query()) {
+          await x.toplevel.treat_enter(); // (as its button)
+        } else {
+          console.warn(`'autorun' ignored in ${d.modname}: it is only for queries (code is loaded with autoload)`);
+        }
+      }
     }
   }
 

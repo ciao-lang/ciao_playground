@@ -312,14 +312,17 @@ eq('an exercise does not (its button gives in an answer)',
    cell('runnable autoload', EX('')).autoload_action(), null);
 eq('nor one with tests', cell('runnable autoload', EX(':- test p(X).\n')).autoload_action(), null);
 eq('nor a query', cell('runnable autoload', '?- p(X).').autoload_action(), null);
+eq('autorun is one of the words too', cell('runnable autorun', '?- p(X).').has_attr_word('autorun'), true);
 {
   const A = load('const methods = {' + method('autoload') + '};', {}, ['methods']).methods;
   const ran = [], warned = [];
   const saved_warn = console.warn;
   console.warn = (m) => warned.push(m);
-  const mk = (name, words, action, file) => {
-    const c = { cell_data: { modname: name, has_attr_word: (w) => words.includes(w), autoload_action: () => action },
-                with_response: async (a, o) => { ran.push([name, a, o]); } };
+  const mk = (name, words, action, file, query = false) => {
+    const c = { cell_data: { modname: name, has_attr_word: (w) => words.includes(w), autoload_action: () => action,
+                             is_query: () => query },
+                with_response: async (a, o) => { ran.push([name, a, o]); },
+                toplevel: { treat_enter: async () => { ran.push([name, 'query']); } } };
     c.file_cells = () => file ?? [c];
     return c;
   };
@@ -332,15 +335,23 @@ eq('nor a query', cell('runnable autoload', '?- p(X).').autoload_action(), null)
   const cells = [mk('code_0', ['runnable'], 'load_code'),
                  mk('code_1', ['runnable', 'autoload'], 'run_tests'),
                  mk('code_2', ['runnable', 'autoload'], null),
-                 p1, f1, f2, v2];
+                 p1,
+                 mk('code_7', ['runnable', 'autorun'], null, undefined, true),
+                 f1, f2, v2,
+                 mk('code_8', ['runnable'], null, undefined, true),
+                 mk('code_9', ['runnable', 'autorun'], 'load_code'),
+                 mk('code_10', ['runnable', 'autoload'], null, undefined, true)];
   await A.autoload.call({ cells });
   console.warn = saved_warn;
-  eq('the marked cells run in the order of the page, quietly', ran,
-     [['code_1', 'run_tests', { quiet: true }], ['code_3', 'load_code', { quiet: true }],
-      ['code_4', 'load_code', { quiet: true }], ['code_6', 'load_code', { quiet: true }]]);
+  eq('the marked cells run in the order of the page, code quietly, queries as their button',
+     ran, [['code_1', 'run_tests', { quiet: true }], ['code_3', 'load_code', { quiet: true }],
+           ['code_7', 'query'], ['code_4', 'load_code', { quiet: true }], ['code_6', 'load_code', { quiet: true }]]);
   eq('a file in pieces is loaded once', ran.filter((r) => r[0] === 'code_5'), []);
-  eq('a cell where it does not apply is skipped with a warning',
-     warned.length === 1 && warned[0].includes('code_2'), true);
+  eq('a query not marked autorun is not run', ran.filter((r) => r[0] === 'code_8'), []);
+  eq('a cell where a word does not apply is skipped with a warning naming it',
+     ['code_2', 'code_9', 'code_10'].map((n) => warned.filter((w) => w.includes(n + ':')).length), [1, 1, 1]);
+  eq('autorun on code points to autoload', warned.some((w) => w.includes('code_9') && w.includes('autoload')), true);
+  eq('and autoload on a query to autorun', warned.some((w) => w.includes('code_10') && w.includes('autorun')), true);
 }
 
 section('the program a cell loads, and where its editor code starts in it');
