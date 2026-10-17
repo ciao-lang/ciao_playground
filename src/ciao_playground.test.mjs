@@ -301,6 +301,48 @@ eq('once run, both show the same marks',
    ['&#10004;', '&#10008;']);
 
 
+section('cells loaded with the page (autoload)');
+eq('autoload is one of the words of the block', cell('runnable autoload').has_attr_word('autoload'), true);
+eq('and not there unless given', cell('runnable').has_attr_word('autoload'), false);
+eq('it is not an option', cell('runnable autoload filename=a.pl').attrs, { filename: 'a.pl' });
+eq('a code block loads', cell('runnable autoload', PROG).autoload_action(), 'load_code');
+eq('one with tests runs them, as its button does',
+   cell('runnable autoload', ':- test p(X) => (X = a).\np(a).\n').autoload_action(), 'run_tests');
+eq('an exercise does not (its button gives in an answer)',
+   cell('runnable autoload', EX('')).autoload_action(), null);
+eq('nor one with tests', cell('runnable autoload', EX(':- test p(X).\n')).autoload_action(), null);
+eq('nor a query', cell('runnable autoload', '?- p(X).').autoload_action(), null);
+{
+  const A = load('const methods = {' + method('autoload') + '};', {}, ['methods']).methods;
+  const ran = [], warned = [];
+  const saved_warn = console.warn;
+  console.warn = (m) => warned.push(m);
+  const mk = (name, words, action, file) => {
+    const c = { cell_data: { modname: name, has_attr_word: (w) => words.includes(w), autoload_action: () => action },
+                with_response: async (a, o) => { ran.push([name, a, o]); } };
+    c.file_cells = () => file ?? [c];
+    return c;
+  };
+  const p1 = mk('code_3', ['runnable', 'autoload'], 'load_code');
+  const v1 = [];                               // (a file in two pieces, both marked)
+  const f1 = mk('code_4', ['runnable', 'autoload'], 'load_code', v1);
+  const f2 = mk('code_5', ['runnable', 'autoload'], 'load_code', v1);
+  v1.push(f1, f2);
+  const v2 = mk('code_6', ['runnable', 'autoload'], 'load_code');  // (its next version)
+  const cells = [mk('code_0', ['runnable'], 'load_code'),
+                 mk('code_1', ['runnable', 'autoload'], 'run_tests'),
+                 mk('code_2', ['runnable', 'autoload'], null),
+                 p1, f1, f2, v2];
+  await A.autoload.call({ cells });
+  console.warn = saved_warn;
+  eq('the marked cells run in the order of the page, quietly', ran,
+     [['code_1', 'run_tests', { quiet: true }], ['code_3', 'load_code', { quiet: true }],
+      ['code_4', 'load_code', { quiet: true }], ['code_6', 'load_code', { quiet: true }]]);
+  eq('a file in pieces is loaded once', ran.filter((r) => r[0] === 'code_5'), []);
+  eq('a cell where it does not apply is skipped with a warning',
+     warned.length === 1 && warned[0].includes('code_2'), true);
+}
+
 section('the program a cell loads, and where its editor code starts in it');
 const PRE = ':- module(_,_,[assertions]).\n\n:- test p(S) => (S=a).\n\n% a comment that ends the preamble';
 const EXC = PRE + '\n%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';

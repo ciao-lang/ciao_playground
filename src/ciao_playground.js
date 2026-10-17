@@ -953,13 +953,13 @@ class PGCell {
   /* ---------------------------------------------------------------------- */
   /** Execute command on response view */
 
-  async with_response(f) { /* pre: this.is_R */
+  async with_response(f, opts = {}) { /* pre: this.is_R */
     if (!this.cproc.check_not_running()) return;
     await this.enable_response({noprompt: true, autoresize:true, noshrink: true});
     await this.cproc.ensure_started(this.toplevel);
     //
     this.toplevel.clear_output(); // TODO: customize?
-    await f(this);
+    await f(this, opts);
     this.toplevel.reveal_first(); // TODO: customize?
     if (!this.pgCfg.runnable_keep_alive) {
       this.cproc.shutdown();
@@ -1190,15 +1190,15 @@ async function process_code(pg) {
   if (pmuted !== null) pg.cproc.muted = pmuted;
 }
 
-/** Load code */
-async function load_code(pg) {
+/** Load code (with `opts.quiet`, the output is only shown if there are errors) */
+async function load_code(pg, opts = {}) {
   let q;
   if (pg.cell_data.is_doc()) {
     // .md/.lpdoc are not loaded into top level:
     // instead generate doc and preview
     gen_doc_preview(pg);
   } else {
-    if (!pg.cproc.muted) {
+    if (!pg.cproc.muted && !opts.quiet) {
       pg.show_toplevel(true);
       pg.update_inner_layout();
     }
@@ -1289,9 +1289,9 @@ async function spec_preview(pg) {
   pg.set_auto_action('spec');
 }
 
-/** Run tests */
-async function run_tests(pg) {
-  if (!pg.cproc.muted) {
+/** Run tests (with `opts.quiet`, the output is only shown if there are errors) */
+async function run_tests(pg, opts = {}) {
+  if (!pg.cproc.muted && !opts.quiet) {
     pg.show_toplevel(true);
     pg.update_inner_layout();
   }
@@ -1488,6 +1488,8 @@ async function show_lpdoc_html(pg, d) {
   if (preview_pgset.cproc.state === QueryState.READY) { // TODO: schedule run?
     await preview_pgset.reset_all_code();
   }
+  // (not waited for: the next preview, e.g., on the fly, stops its process)
+  preview_pgset.autoload().then(() => {});
   pg.update_inner_layout();
 }
 
@@ -3019,6 +3021,28 @@ class PGSet {
     }
   }
 
+  // Do in the cells marked `autoload` what their button does, in the
+  // order of the page, so that each one can use what is defined by
+  // the cells before it. The parts of a file (see file_cells) are
+  // loaded together, so each version of a file is loaded once. The
+  // output is only shown on errors, so that the page does not move as
+  // they load.
+  async autoload() {
+    const loaded = new Set(); // (the first piece of each file loaded)
+    for (const x of this.cells) {
+      if (!x.cell_data.has_attr_word('autoload')) continue;
+      const action = x.cell_data.autoload_action();
+      if (action === null) {
+        console.warn(`'autoload' ignored in ${x.cell_data.modname}: it is only for code (not exercises or queries)`);
+        continue;
+      }
+      const first = x.file_cells()[0];
+      if (loaded.has(first)) continue;
+      loaded.add(first);
+      await x.with_response(action, {quiet: true});
+    }
+  }
+
   // Any of the cells has focus
   has_focus() {
     for (const x of this.cells) {
@@ -3116,6 +3140,17 @@ class DefaultCellData {
 
   needs_splash() {
     return this.origin === 'splash';
+  }
+  /** The block was given the word `w` among its attributes (e.g., `autoload`) */
+  has_attr_word(w) {
+    return (this.attr_words ?? []).includes(w);
+  }
+  /** What `autoload` does in this cell: the action of its button, for
+   *  code (not for exercises, nor for queries or analyses); null if
+   *  it does not apply */
+  autoload_action() {
+    if (this.kind !== 'code') return null;
+    return this.get_code_action()?.action ?? null;
   }
   is_query() {
     return this.kind === 'query';
@@ -3408,15 +3443,15 @@ function scan_dyncell(lang, attr, text) {
     if (s.e !== undefined) { /* try to match */
       let match = s.e.exec(text);
       if (match !== null) {
-        return new s.c({...s.d(match), attrs: attrs.opts, text: text});
+        return new s.c({...s.d(match), attrs: attrs.opts, attr_words: attrs.words, text: text});
       }
     } else { /* no match needed, pass all text */
-      return new s.c({...s.d(text), attrs: attrs.opts, text: text});
+      return new s.c({...s.d(text), attrs: attrs.opts, attr_words: attrs.words, text: text});
     }
   }
   // Assume all is the 'focus'
   return new DefaultCellData({kind:'code', ext:'.pl', preamble:'', focus:text, postamble:'',
-                              attrs: attrs.opts, text: text});
+                              attrs: attrs.opts, attr_words: attrs.words, text: text});
 }
 
 // ===========================================================================
@@ -3636,6 +3671,7 @@ window.onload = function () {
         setup_print_events(pgset.cells[0]); // (after setup so that cells[0] is set)
       }
       main_doc.update_dimensions();
+      if (window.lpdocCfg?.mode === 'runnable') await pgset.autoload();
     })();
   }
 };
