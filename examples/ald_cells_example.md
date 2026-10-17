@@ -162,3 +162,47 @@ rev([X|Xs], R) :- rev(Xs, R0), app(R0, [X], R).
 ```ciao {runnable}
 ?- app:app(X, Y, [1,2]), app:len([a,b,c], N), app:rev([1,2,3], R).
 ```
+
+# Loaded and run with the page
+
+The cells marked `autoload` are loaded, and the queries marked
+`autorun` run, when the page is loaded, in the order of the page, so
+that each one can use what the cells above it define. Here, the two
+parts of `nat.pl` are loaded together, once:
+
+```ciao {runnable autoload filename=nat.pl}
+:- module(nat, [nat/1, add/3]).
+
+nat(0).
+nat(s(X)) :- nat(X).
+```
+
+```ciao {runnable autoload filename=nat.pl}
+add(0, Y, Y).
+add(s(X), Y, s(Z)) :- add(X, Y, Z).
+```
+
+A cell with tests does what its button does: it runs the tests, and
+loads the code.
+
+```ciao {runnable autoload}
+:- module(twice, [twice/2], [assertions]).
+
+:- test twice(X, Y) : (X = 2) => (Y = 4).
+
+twice(X, Y) :- Y is 2*X.
+```
+
+A query left waiting for more solutions is accepted when a later cell
+needs to run, as when they are run by hand:
+
+```ciao {runnable autorun}
+?- twice(21, Y).
+```
+
+and the last one is left open, so that its other solutions can be asked
+for with Next:
+
+```ciao {runnable autorun}
+?- add(X, Y, s(s(0))).
+```
