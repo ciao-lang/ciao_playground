@@ -317,38 +317,69 @@ listed below, classified by functionality.
 @subsection{Editing key bindings}
 
 These commands and bindings are useful for editing and moving around in
-the editor area, top levels, etc.:
+the editor area, top levels, etc. @key{Meta} is @key{Alt} (@key{Option}
+on a Mac).
+
+Moving around:
 
 @begin{itemize}
+@item @key{Ctrl}-@key{a}, @key{Ctrl}-@key{e} - beginning, end of the line.
+@item @key{Ctrl}-@key{f}, @key{Ctrl}-@key{b} - forward, backward a character.
+@item @key{Ctrl}-@key{n}, @key{Ctrl}-@key{p} - next, previous line.
+@item @key{Meta}-@key{f}, @key{Meta}-@key{b} - forward, backward a word.
+@item @key{Meta}-@key{<}, @key{Meta}-@key{>} - beginning, end of the text.
+@item @key{Ctrl}-@key{v}, @key{Meta}-@key{v} - next, previous page.
+@item @key{Ctrl}-@key{l} - show the line of the cursor in the middle;
+  again, at the top; again, at the bottom.
+@item @key{Meta}-@key{g} + @key{g} - go to a line.
+@item @key{Ctrl}-@key{s}, @key{Ctrl}-@key{r} - search.
+@end{itemize}
 
-@item @key{Ctrl}-@key{a} - move cursor to the beginning of the line.
-@item @key{Ctrl}-@key{e} - move cursor the end of the line.
-@item @key{Ctrl}-@key{f} - move cursor forward.
-@item @key{Ctrl}-@key{b} - move cursor backward.
-@item @key{Ctrl}-@key{p} - previous line.
-@item @key{Ctrl}-@key{n} - next line.
-@item @key{Ctrl}-@key{s} - search forward in the editor.
-@item @key{Ctrl}-@key{r} - search backward in the editor.
-@item @key{Ctrl}-@key{d} - delete character to the right.
-@item @key{Ctrl}-@key{h} - delete character to the left.
-@item @key{Ctrl}-@key{k} - kill the line after the cursor.
-@item @key{Ctrl}-@key{m} - insert line below.
-@item @key{Ctrl}-@key{o} - insert line after the current position.
-@item @key{Ctrl}-@key{z} - undo.
-@item @key{Ctrl}-@key{g} - go to line.
-@item @key{Ctrl}-@key{x} + @key{u} - undo.
-@item @key{Ctrl}-@key{X} + @key{o} - move to another playground area.
-@item @key{Ctrl}-@key{v} - go to the end of the editor.
-@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{p} - select all.
-@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{u} - transform selected
-text to upper case.
-@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{l} -  transform selected
-text to lower case.
-@item @key{Esc} + @key{d} - delete the next word.
-@item @key{Esc} + @key{v} - move cursor to the beginning.
-@item @key{Esc} + @key{Backspace} - delete word to the left.
-@item @key{Esc} + @key{;} - comment/uncomment current line or selected lines.
+The region:
 
+@begin{itemize}
+@item @key{Ctrl}-@key{Space} (or @key{Ctrl}-@key{@@}) - set the mark: the
+  keys above that move the cursor (and the arrows) then select from it,
+  until @key{Ctrl}-@key{g}, an edit, a click, or the region is killed
+  or copied. (On a Mac, @key{Ctrl}-@key{Space} may be the shortcut
+  for changing the input source, in the keyboard settings.)
+@item @key{Ctrl}-@key{g} - deactivate the mark.
+@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{x} - exchange the cursor and the mark.
+@item @key{Ctrl}-@key{x} + @key{h} (or @key{Ctrl}-@key{x} + @key{Ctrl}-@key{p}) - select all.
+@end{itemize}
+
+Killing and yanking (as cut and paste):
+
+@begin{itemize}
+@item @key{Ctrl}-@key{w} - kill the region (or the selected text).
+@item @key{Meta}-@key{w} - copy the region.
+@item @key{Ctrl}-@key{k} - kill the rest of the line, or the end of the
+  line if there is nothing left but blanks. Several in a row make one
+  kill.
+@item @key{Meta}-@key{d}, @key{Meta}-@key{Backspace} - kill the word
+  after, before the cursor.
+@item @key{Ctrl}-@key{y} - yank (paste) the last kill.
+@item @key{Meta}-@key{y} - right after @key{Ctrl}-@key{y}, replace what
+  was yanked by the kill before, and so on.
+@end{itemize}
+
+Kills are also copied to the clipboard, to paste them elsewhere. Text
+copied elsewhere is pasted as usual (e.g., @key{Cmd}-@key{v} on a
+Mac). With a region, each of the @key{Meta} keys can also be typed as
+@key{Esc} followed by the key, as in @key{Esc} + @key{w}.
+
+Other editing:
+
+@begin{itemize}
+@item @key{Ctrl}-@key{d}, @key{Ctrl}-@key{h} - delete the character to the right, to the left.
+@item @key{Ctrl}-@key{t} - transpose the characters around the cursor.
+@item @key{Ctrl}-@key{o} - insert a line after the current position.
+@item @key{Ctrl}-@key{m} - insert a line below.
+@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{u}, @key{Ctrl}-@key{x} +
+  @key{Ctrl}-@key{l} - selected text to upper, lower case.
+@item @key{Meta}-@key{;} - comment/uncomment the current line or the selected lines.
+@item @key{Ctrl}-@key{/}, @key{Ctrl}-@key{_}, @key{Ctrl}-@key{x} + @key{u}, @key{Ctrl}-@key{z} - undo.
+@item @key{Ctrl}-@key{x} + @key{o} - move to another playground area.
 @end{itemize}
 
 @subsection{Code processing key bindings}

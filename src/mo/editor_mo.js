@@ -63,8 +63,8 @@ class PGEditor {
   on_change_content(m) {
     this.ed.getModel().onDidChangeContent(m);
   }
-  set_key(k, m) {
-    this.ed.addCommandFocused(tr_key(k), m);
+  set_key(k, m, when) { // (when: a further condition, as a context key expression)
+    this.ed.addCommandFocused(tr_key(k), m, when);
   }
   get_value() {
     return this.ed.getModel().getValue();
@@ -333,6 +333,7 @@ class PGEditor {
 
 var emacs_key_to_monaco = undefined;
 var emacs_modif_to_monaco = undefined;
+const emacs_shifted_key = { '<': ',', '>': '.', '_': '-', '@': '2' }; // (and the key they are on)
 
 function ensure_init_key_tbl() {
   if (emacs_key_to_monaco !== undefined) return;
@@ -406,6 +407,9 @@ function tr_key(k) {
     const mods = part.split('-');
     const keyStr = mods.pop(); // last element is the key name
     let key = emacs_key_to_monaco[keyStr];
+    if (!key && emacs_shifted_key[keyStr] !== undefined) { // (as on a US keyboard)
+      key = emacs_key_to_monaco[emacs_shifted_key[keyStr]] | monaco.KeyMod.Shift;
+    }
     if (!key) throw new Error(`Unknown key: ${keyStr}`);
     for (const m of mods) {
       const bit = emacs_modif_to_monaco[m];
@@ -517,8 +521,8 @@ export function create_pg_editor(container, text, kind, opts) {
     const focused_key_name = `__isEditorFocused-${pg_editor_num}`;
     pg_editor_num++;
     //
-    ed.addCommandFocused = (keybinding, handler) => {
-      return ed.addCommand(keybinding, handler, focused_key_name);
+    ed.addCommandFocused = (keybinding, handler, when) => {
+      return ed.addCommand(keybinding, handler, when === undefined ? focused_key_name : `${focused_key_name} && ${when}`);
     };
     const ctxkey = ed.createContextKey(focused_key_name, false);
     ed.onDidBlurEditorWidget(() => ctxkey.set(false));
@@ -564,27 +568,214 @@ function editor_set_emacs_bindings(editor) {
     - Move cursor right (C-f)
     - Move cursor left (C-b)
     - Delete left character (C-h) // TODO: not emacs!
-    - Kill selected text (C-k)
     - Insert line below (C-o) // TODO: not emacs!
     - Move to line (Cmd-g) // TODO: not emacs!
   */
   [
     ["C-s", 'actions.find'], // Find
     ["C-r", 'actions.find'], // Find
-    ["C-x C-p", 'editor.action.selectAll'], // Select all
     ["C-m", 'editor.action.insertLineAfter'], // Insert line after
     ["C-z", 'undo'], // Undo
     ["C-x u", 'undo'], // Undo
+    ["C-/", 'undo'], // Undo
+    ["C-_", 'undo'], // Undo
     ["C-x C-u", 'editor.action.transformToUppercase'], // TODO: different in emacs?
     ["C-x C-l", 'editor.action.transformToLowercase'], // TODO: different in emacs?
-    ["M-d", 'deleteWordRight'], // Delete right word (M-d) // TODO: Alt vs Escape vs Command?
-    ["M-v", 'cursorPageUp'], // Page Up
-    ["C-v", 'cursorPageDown'], // Page Down
-    ["M-DEL", 'deleteWordLeft'], // Delete left word (M-backspace)
     ["M-;", 'editor.action.commentLine'], // Comment line (M-;) // TODO: not the same as in emacs!
+    ["M-g g", 'editor.action.gotoLine'], // Go to line (C-g, Monaco's, is Emacs' quit, see below)
+    ["M-g M-g", 'editor.action.gotoLine'],
   ].forEach(([key, handlerId]) => editor.set_key(key, () => {
     editor.ed.trigger('editor', handlerId);
   }));
+  editor_set_emacs_region_bindings(editor);
+}
+
+// The kill ring, shared by the editors of the page (the last kill first)
+const kill_ring = [];
+const kill_ring_max = 60;
+var emacs_mark_num = 0;
+
+/* The mark and the region, kills and yanks, and a few more
+   commands. C-SPC (or C-@) sets the mark, and the movement keys then
+   extend the selection from it (with the ...Select variants of the
+   Monaco commands), until C-g, an edit, a click, or the region is
+   killed or copied. Kills go to the kill ring (and the clipboard, to
+   paste them elsewhere), from where C-y and M-y yank them. With a
+   region, each M- key can also be typed as ESC and the key, as in ESC
+   w. (With no region an ESC starting a key sequence takes the key
+   after it, which would be lost if it is not one of these; also not
+   while a suggestion list, or the find box, etc., is open: ESC closes
+   it.) */
+function editor_set_emacs_region_bindings(editor) {
+  const ed = editor.ed;
+  const marked = `__emacsMark-${emacs_mark_num++}`; // (the mark is active)
+  const mark = ed.createContextKey(marked, false);
+  const text_focus = 'editorTextFocus';
+  const writable = 'editorTextFocus && !editorReadonly';
+  const esc_when = `(${marked} || editorHasSelection) && !suggestWidgetVisible && !findWidgetVisible` +
+        ' && !parameterHintsVisible && !renameInputVisible && !markersNavigationVisible';
+  const key = (k, f, when) => {
+    editor.set_key(k, f, when);
+    if (k.startsWith('M-')) editor.set_key('ESC ' + k.slice(2), f, `${when} && ${esc_when}`); // (ESC as Meta)
+  };
+  const trigger = (cmd) => ed.trigger('emacs', cmd);
+  const collapse = () => {
+    const p = ed.getPosition();
+    ed.setSelection(new monaco.Selection(p.lineNumber, p.column, p.lineNumber, p.column));
+  };
+  let mark_pos = null; // (where the mark was set, also when not active, for C-x C-x)
+  const deactivate = () => mark.set(false);
+  ed.onDidChangeModelContent(deactivate);
+  ed.onMouseDown(deactivate);
+
+  // What was done last, to know if a command follows another one with
+  // nothing in between (the text and the cursor are as it left them)
+  const now = () => ed.getModel().getAlternativeVersionId() + ' ' + ed.getPosition().toString();
+  let after_kill = null;
+  let after_yank = null; // ({at, range, i}: the text yanked, from kill_ring[i])
+  let after_recenter = null; // ({at, n})
+
+  // Movement, which extends the selection while the mark is active
+  [
+    ["C-f", 'cursorRight', false], ["RIGHT", 'cursorRight', false],
+    ["C-b", 'cursorLeft', false], ["LEFT", 'cursorLeft', false],
+    ["C-n", 'cursorDown', false], ["DOWN", 'cursorDown', false],
+    ["C-p", 'cursorUp', false], ["UP", 'cursorUp', false],
+    ["C-a", 'cursorLineStart', false], ["HOME", 'cursorLineStart', false],
+    ["C-e", 'cursorLineEnd', false], ["END", 'cursorLineEnd', false],
+    ["M-f", 'cursorWordEndRight', true],
+    ["M-b", 'cursorWordStartLeft', true],
+    ["M-<", 'cursorTop', true],
+    ["M->", 'cursorBottom', true],
+    ["C-v", 'cursorPageDown', true],
+    ["M-v", 'cursorPageUp', true],
+  ].forEach(([k, cmd, always]) => {
+    // (else Monaco's own, e.g., C-f on a Mac; and those of the suggestions, when shown)
+    if (always) key(k, () => trigger(cmd), text_focus);
+    key(k, () => trigger(cmd + 'Select'), `${text_focus} && ${marked} && !suggestWidgetVisible`);
+  });
+
+  // Mark and region
+  const set_mark = () => {
+    collapse();
+    mark_pos = ed.getPosition();
+    mark.set(true);
+  };
+  key("C-SPC", set_mark, text_focus);
+  key("C-@", set_mark, text_focus);
+  key("C-g", () => { deactivate(); collapse(); }, text_focus);
+  key("C-x C-x", () => { // exchange point and mark
+    const s = ed.getSelection();
+    if (mark.get()) {
+      ed.setSelection(new monaco.Selection(s.positionLineNumber, s.positionColumn,
+                                           s.selectionStartLineNumber, s.selectionStartColumn));
+    } else if (mark_pos !== null) {
+      const m = ed.getModel().validatePosition(mark_pos);
+      ed.setSelection(new monaco.Selection(s.positionLineNumber, s.positionColumn, m.lineNumber, m.column));
+      mark.set(true);
+    }
+    mark_pos = new monaco.Position(ed.getSelection().selectionStartLineNumber, ed.getSelection().selectionStartColumn);
+    ed.revealPosition(ed.getPosition());
+  }, text_focus);
+  const select_all = () => {
+    const r = ed.getModel().getFullModelRange();
+    ed.setSelection(new monaco.Selection(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn));
+    mark_pos = r.getStartPosition();
+    mark.set(true);
+  };
+  key("C-x h", select_all, text_focus);
+  key("C-x C-p", select_all, text_focus);
+
+  // Kills and yanks
+  const to_clipboard = (text) => { navigator.clipboard?.writeText(text).catch(() => {}); };
+  // Replace `range` by `text` as one step to undo, with the cursor at the
+  // end of what is put; returns its range
+  const edit = (range, text) => {
+    let put = null;
+    ed.pushUndoStop();
+    ed.executeEdits('emacs', [{ range: range, text: text }], (inv) => {
+      put = inv[0].range;
+      return [new monaco.Selection(put.endLineNumber, put.endColumn, put.endLineNumber, put.endColumn)];
+    });
+    ed.pushUndoStop();
+    return put;
+  };
+  // Kill the text in `range`, added to the last kill if it is right after
+  // it (`follows`, before the command moved the cursor), before it if
+  // killed `backward`
+  const kill = (range, follows, backward = false) => {
+    const text = ed.getModel().getValueInRange(range);
+    if (text === '') return;
+    if (follows && kill_ring.length > 0) {
+      kill_ring[0] = backward ? text + kill_ring[0] : kill_ring[0] + text;
+    } else {
+      kill_ring.unshift(text);
+      if (kill_ring.length > kill_ring_max) kill_ring.pop();
+    }
+    to_clipboard(kill_ring[0]);
+    edit(range, '');
+    after_kill = now();
+  };
+  key("C-k", () => { // kill the rest of the line, or the end of the line if nothing is left but blanks
+    const follows = (after_kill === now());
+    const model = ed.getModel();
+    const p = ed.getPosition();
+    const line = model.getLineContent(p.lineNumber);
+    const end = (line.slice(p.column - 1).trim() === '' && p.lineNumber < model.getLineCount())
+          ? new monaco.Position(p.lineNumber + 1, 1) : new monaco.Position(p.lineNumber, line.length + 1);
+    collapse();
+    kill(monaco.Range.fromPositions(p, end), follows);
+  }, writable);
+  key("C-w", () => { // kill the region
+    const follows = (after_kill === now());
+    const s = ed.getSelection();
+    if (!s.isEmpty()) kill(s, follows, s.getDirection() === monaco.SelectionDirection.RTL);
+  }, writable);
+  key("M-w", () => { // copy the region
+    const s = ed.getSelection();
+    if (!s.isEmpty()) {
+      kill_ring.unshift(ed.getModel().getValueInRange(s));
+      if (kill_ring.length > kill_ring_max) kill_ring.pop();
+      to_clipboard(kill_ring[0]);
+    }
+    deactivate();
+    collapse();
+  }, text_focus);
+  const kill_word = (cmd, backward) => {
+    const follows = (after_kill === now());
+    deactivate();
+    collapse();
+    trigger(cmd);
+    kill(ed.getSelection(), follows, backward);
+  };
+  key("M-d", () => kill_word('cursorWordEndRightSelect', false), writable);
+  key("M-DEL", () => kill_word('cursorWordStartLeftSelect', true), writable);
+  key("C-y", () => { // yank the last kill (the mark is left where it starts)
+    if (kill_ring.length === 0) return;
+    deactivate();
+    collapse();
+    mark_pos = ed.getPosition();
+    const range = edit(ed.getSelection(), kill_ring[0]);
+    after_yank = { at: now(), range: range, i: 0 };
+  }, writable);
+  key("M-y", () => { // replace what was just yanked by the kill before
+    if (after_yank === null || after_yank.at !== now()) return;
+    const i = (after_yank.i + 1) % kill_ring.length;
+    const range = edit(after_yank.range, kill_ring[i]);
+    after_yank = { at: now(), range: range, i: i };
+  }, writable);
+
+  // Others
+  key("C-t", () => trigger('editor.action.transposeLetters'), writable);
+  key("C-l", () => { // the line of the cursor in the center, at the top, at the bottom, again
+    const n = (after_recenter !== null && after_recenter.at === now()) ? (after_recenter.n + 1) % 3 : 0;
+    const line = ed.getPosition().lineNumber;
+    const top = ed.getTopForLineNumber(line);
+    if (n === 0) ed.revealLineInCenter(line);
+    else if (n === 1) ed.setScrollTop(top);
+    else ed.setScrollTop(Math.max(0, top + ed.getOption(monaco.editor.EditorOption.lineHeight) - ed.getLayoutInfo().height));
+    after_recenter = { at: now(), n: n };
+  }, text_focus);
 }
 
 // ---------------------------------------------------------------------------
