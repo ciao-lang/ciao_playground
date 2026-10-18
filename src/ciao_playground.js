@@ -749,8 +749,9 @@ class PGCell {
     return this.editor.get_value();
   }
   /* Set editor value (text) and file extension */
-  set_editor_value(code) {
-    this.editor.set_value(code.str);
+  set_editor_value(code) { // (code.undoable: as an edit that can be undone)
+    if (code.undoable === true) this.editor.replace_value(code.str);
+    else this.editor.set_value(code.str);
     if (code.filename === undefined) delete this.cell_data.attrs.filename;
     else this.cell_data.attrs.filename = code.filename;
     if (this.cell_data.ext !== code.ext) {
@@ -1131,9 +1132,16 @@ async function initial_cell_data() {
   // Extract session from URL
   cell_data = session_from_URL();
   if (cell_data !== null) return cell_data;
-  // Try from persistent store
+  // Try from persistent store (empty editor gets splash code, but
+  // not the welcome of a first visit, see needs_splash)
   cell_data = pers_get_code(pgCfg);
-  if (cell_data !== null) return cell_data;
+  if (cell_data !== null) {
+    if (cell_data.focus.trim() !== '') return cell_data;
+    const ext = get_allowed_file_exts(pgCfg).includes(cell_data.ext) ? cell_data.ext : splash_default_ext(pgCfg);
+    const splash = get_splash_code_for_ext(pgCfg, ext);
+    splash.origin = 'storage';
+    return splash;
+  }
   // Just show splash code
   return get_splash_code_for_ext(pgCfg, splash_default_ext(pgCfg));
 }
@@ -1171,14 +1179,20 @@ function read_state_from_hash() {
 // ---------------------------------------------------------------------------
 // * Playground actions on code - new, process, actions (load, gen_doc, exfilter, ...)
 
-/** New code for the given extension (reset editor contents) */
+/** New code for the given extension: an empty editor, or, if it is
+ *  already empty, the splash code. The splash code is not worth
+ *  saving (it is auto-inserted) but for anything else, emptying the
+ *  editor asks first. Both can be undone in the editor. */
 async function new_code(pg, ext) {
-  let text = "Discard the current editor contents?";
-  // TODO: use custom dialog, make default to cancel
-  if (confirm(text) == true) {
-    let cell_data = get_splash_code_for_ext(pg.pgCfg, ext);
-    await pg.set_code_and_process({str:cell_data.focus, ext:cell_data.ext}); 
-  }  
+  const text = pg.get_editor_value();
+  let str = '';
+  if (text.trim() === '') {
+    str = get_splash_code_for_ext(pg.pgCfg, ext).focus;
+  } else if (text !== get_splash_code_for_ext(pg.pgCfg, pg.cell_data.ext).focus) {
+    // TODO: use custom dialog, make default to cancel
+    if (!confirm("Discard the current editor contents? (This can be undone in the editor.)")) return;
+  }
+  await pg.set_code_and_process({str: str, ext: ext, undoable: true});
 }
 
 /** Process code (load, doc, etc.) */

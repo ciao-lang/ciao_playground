@@ -49,6 +49,11 @@ class PGEditor {
   update_dimensions() {
     this.ed.layout();
   }
+  replace_value(text) { // set the text with an edit, which can be undone
+    this.ed.pushUndoStop();
+    this.ed.executeEdits('replace_value', [{ range: this.ed.getModel().getFullModelRange(), text: text }]);
+    this.ed.pushUndoStop();
+  }
   fit_height() { // (for autoresize: also shrink, despite noshrink)
     this.ed.fit_height?.();
   }

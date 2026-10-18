@@ -43,7 +43,7 @@ function block(start_re, indent, what) {
 }
 
 /* Source of the function called `name` */
-function fun(name) { return block(new RegExp('^function ' + re_quote(name) + '\\('), '', name); }
+function fun(name) { return block(new RegExp('^(async )?function ' + re_quote(name) + '\\('), '', name); }
 
 /* Source of the class method called `name`, as an object method (`name(...) {...}`) */
 function method(name) { return block(new RegExp('^  (async )?' + re_quote(name) + '\\([^)]*\\) \\{'), '  ', name); }
@@ -599,6 +599,39 @@ P2.cproc = Q.cproc;
 await P2.upload_code_to_worker();
 eq('for a file of pieces, in front of the first one, before its hidden part',
    written, ['/p.pl', ':- module(_,_). %% hidden line\np(a).\np(b).\n']);
+
+
+section('the New button');
+{
+  const SPLASH = { '.pl': '% Write your Prolog code here\n', '.md': '\\title A document\n' };
+  let asked = 0, answer = true;
+  const NC = load(fun('new_code'), {
+    get_splash_code_for_ext: (cfg, ext) => ({ focus: SPLASH[ext] }),
+    confirm: () => { asked++; return answer; } }, ['new_code']);
+  const pg_with = (text, ext) => {
+    const pg = { pgCfg: {}, cell_data: { ext: ext }, set: null, get_editor_value: () => text };
+    pg.set_code_and_process = async (code) => { pg.set = code; };
+    return pg;
+  };
+  let pg = pg_with('', '.pl');
+  await NC.new_code(pg, '.md');
+  eq('an empty editor gets the splash code of the kind chosen, as an edit that can be undone',
+     pg.set, { str: SPLASH['.md'], ext: '.md', undoable: true });
+  eq('without asking', asked, 0);
+  pg = pg_with(SPLASH['.pl'], '.pl');
+  await NC.new_code(pg, '.pl');
+  eq('the splash code as given is emptied without asking', [pg.set.str, asked], ['', 0]);
+  pg = pg_with('p(a).\n', '.pl');
+  await NC.new_code(pg, '.pl');
+  eq('other code is emptied after asking', [pg.set, asked], [{ str: '', ext: '.pl', undoable: true }, 1]);
+  answer = false;
+  pg = pg_with('p(a).\n', '.pl');
+  await NC.new_code(pg, '.pl');
+  eq('and left as it is if the answer is no', [pg.set, asked], [null, 2]);
+  pg = pg_with(SPLASH['.pl'] + 'p(a).\n', '.pl');
+  await NC.new_code(pg, '.pl');
+  eq('the splash code with something added is code to lose', asked, 3);
+}
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);
