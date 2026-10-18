@@ -316,6 +316,20 @@ class PGCell {
     this.#setup_preview();
     // Setup window layout
     this.#setup_layout(base_el);
+    // (each pane can be closed with a click, see place_close_buttons)
+    this.close_els = null;
+    if (!this.is_R && this.pgCfg.has_layout_button) {
+      const what = {E: "the editor", T: "the toplevel", P: "the preview"};
+      this.close_els = {};
+      for (const k of ['E', 'T', 'P']) {
+        this.close_els[k] = btn('pane-close-button', "Close " + what[k] + " (it can be shown again from the layout menu)",
+                                "&#x2715;", () => { this.close_pane(k); });
+        base_el.appendChild(this.close_els[k]);
+      }
+      this.last_pane = 'E'; // (the pane that last had the focus, see refocus_pane)
+      const pane = {E: this.editor_el, T: this.toplevel_el, P: this.preview_el};
+      for (const k of ['E', 'T', 'P']) pane[k].addEventListener('focusin', () => { this.last_pane = k; });
+    }
     // Show splash screen based on code origin annotation
     // TODO: show splash with '?' button, add link to help there
     if (this.cell_data.needs_splash()) {
@@ -591,6 +605,60 @@ class PGCell {
     if (this.toplevel !== null) this.toplevel.update_dimensions();
     if (this.previewEd !== null) this.previewEd.update_dimensions();
     if (this.preview_doc !== null) this.preview_doc.update_dimensions();
+    this.#place_close_buttons();
+  }
+
+  /* Put a close button for each pane on its top right corner. They
+     are over the panes rather than in them, so that what the panes
+     hold (e.g., the preview, which is replaced as a whole) is
+     unaffected. No button in presentation mode, nor when only one
+     pane is left (see Layout). */
+  #place_close_buttons() {
+    if (!this.close_els) return; // (also before they are set up)
+    const layout = this.vis.get('layout');
+    const shown = {E: layout.e !== false, T: layout.t !== false, P: layout.p !== false};
+    const n = Object.values(shown).filter((x) => x).length;
+    const pane = {E: this.editor_el, T: this.toplevel_el, P: this.preview_el};
+    for (const k of ['E', 'T', 'P']) {
+      const b = this.close_els[k];
+      if (this.vis.get('presentation') === true || !shown[k] || n < 2) {
+        b.style.display = 'none';
+        continue;
+      }
+      const r = pane[k].getBoundingClientRect();
+      b.style.display = 'block';
+      b.style.top = (r.top + 4) + 'px';
+      b.style.left = (r.right - b.offsetWidth - 4) + 'px';
+    }
+  }
+
+  /** Close a pane (`k`: E, T or P), as unchecking it in the layout menu does */
+  close_pane(k) {
+    const layout = this.vis.get('layout');
+    const modif = (k !== 'P') ? k : (layout.p === 'tall') ? 'Pt' : (layout.p === 'wide') ? 'Pw' : 'P';
+    layout.toggle(modif);
+    this.update_inner_layout();
+    this.menu.update_layout_sel_button_marks(this);
+    this.refocus_pane();
+  }
+
+  /** After a pane is closed (or the layout changes), put the focus
+   *  back in an appropriate pane if it is not already in a visible
+   *  one (e.g., it was in the pane closed, or in the button or menu
+   *  used). The focus goes to the pane it was last in, if still
+   *  shown, else to the editor, the toplevel or the preview, in that
+   *  order */
+  refocus_pane() {
+    if (!this.close_els) return;
+    const layout = this.vis.get('layout');
+    const shown = {E: layout.e !== false, T: layout.t !== false, P: layout.p !== false};
+    const pane = {E: this.editor_el, T: this.toplevel_el, P: this.preview_el};
+    const a = document.activeElement;
+    if (['E', 'T', 'P'].some((k) => shown[k] && pane[k].contains(a))) return;
+    const k = shown[this.last_pane] ? this.last_pane : ['E', 'T', 'P'].find((k) => shown[k]);
+    if (k === 'E') this.editor.set_focus();
+    else if (k === 'T') this.toplevel.editor.set_focus();
+    else this.preview_el.focus();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1488,7 +1556,7 @@ function extract_lpdoc_main_el(str) {
   let nav_el = elem_cn('div', 'lpdoc-nav');
   nav_el.classList.add('lpdoc-sidebar');
   nav_el.style.cssFloat = 'right';
-  nav_el.style.padding = '8px 0px 0px 0px';
+  nav_el.style.padding = '5px 4px 0px 0px'; // (room for the close button of the pane)
   d.prepend(nav_el);
   return d;
 }
@@ -2008,6 +2076,7 @@ class PGMenu {
                                pg.vis.get('layout').toggle(value);
                                pg.update_inner_layout();
                                this.update_layout_sel_button_marks(pg);
+                               pg.refocus_pane();
                              });
     btn.btn_el.classList.add('menu-button');
     btn.btn_el.style.height = '100%';

@@ -180,6 +180,37 @@ body.pg-full {
   }
 }
 
+/* Buttons that close the panes, as unchecking them in the layout menu
+   (see place_close_buttons) */
+.pane-close-button {
+  position: fixed;
+  z-index: 10;
+  width: 20px;
+  height: 20px;
+  padding: 0px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  opacity: 0.35;
+  transition: opacity 0.3s ease;
+  display: none;
+}
+
+.pane-close-button:hover {
+  opacity: 1.0;
+  background: var(--border);
+}
+
+@media print {
+  .pane-close-button {
+    display: none !important;
+  }
+}
+
 /* --------------------------------------------------------------------------- */
 /* Modal dialog */
 
