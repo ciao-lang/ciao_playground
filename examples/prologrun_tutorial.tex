@@ -15,7 +15,7 @@
   morekeywords={\prologinline,\ciaoinline,\prologrunlink,\prolog,
   \gencodelink,\geninputcodelink,\codelink,\prologrun,\href,\runlink,
   \prologinput,\ciaoinput,\prologinputrunlink,\prologinputrun,
-  \prologrunsavefilenames,\prologrunfilename},
+  \prologrunsavefilenames,\prologrunfilename,\setciaoplaygroundview},
 }
 
 % This is just to cut long URLs
@@ -715,7 +715,7 @@ shown, following the fields of the same names used in playground URLs:
   document).
 \item \texttt{menus=hidden} hides the header and the menus above the
   editor.
-\item \texttt{slides=yes}opens the preview of a document in slide
+\item \texttt{slides=yes} opens the preview of a document in slide
   mode, and, if \texttt{page=<n>} is given, at slide \texttt{<n>}.
 \end{itemize}
 
@@ -742,6 +742,19 @@ listing only, and are also accepted by \verb+\prologinputrunlink+,
 \verb+\geninputcodelink+ and \texttt{gencodelink}.  Their values are
 passed as is, and it is the playground that checks them.  The same
 options can be given to the runnable code blocks of lpdoc documents.
+
+Defaults for these options, for all the links generated after it, can
+be given with \verb+\setciaoplaygroundview+, e.g., at the start of a
+document:
+
+\begin{lstlisting}
+\setciaoplaygroundview{layout={E,T},menus=hidden}
+\end{lstlisting}
+%
+Each option given to a listing takes precedence over its default, and
+each call replaces the defaults set by the previous one, so that
+\verb+\setciaoplaygroundview{}+ removes them.  Links given with
+\verb+\codelink+ are left as they are.
 
 \end{document}
 

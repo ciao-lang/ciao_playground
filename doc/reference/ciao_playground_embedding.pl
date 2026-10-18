@@ -392,6 +392,17 @@ playground that checks them. The same options can be given to the
 runnable code blocks of lpdoc documents.
 
 @item
+@begin{verbatim}
+\\setciaoplaygroundview{layout={E,T},menus=hidden}
+@end{verbatim}
+
+Provides defaults for the options above, affecting all the links
+generated after it. Each option given to a command or environment
+takes precedence over its default. Each call replaces the defaults set
+by the previous one, so that @tt{\\\\setciaoplaygroundview\\{\\}}
+removes them. Links given with @tt{\\\\codelink} are left as they are.
+
+@item
 
 @begin{verbatim}
 \\begin{gencodelink}

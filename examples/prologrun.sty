@@ -3,9 +3,12 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 2.3 - Oct 18 2026                                  }
+\typeout{ Version 2.4 - Oct 18 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.4 - Oct 18 2026 - MH - Added \setciaoplaygroundview{<options>},
+%               which gives defaults for those options, for all the links
+%               generated after it.
 % Version 2.3 - Oct 18 2026 - MH - Added the layout=, presentation=,
 %               menus=, slides= and page= options, which say how the
 %               playground opened by the link is shown, as the fields of
@@ -217,6 +220,16 @@
 % layout of more than one pane goes in braces, e.g.
 %   \begin{prolog}[runlink,layout={E,T},menus=hidden]
 % They are passed as is, and it is the playground that checks them.
+
+% \setciaoplaygroundview{<options>}
+%
+% Provides defaults for the options above, for all the links generated
+% after it, e.g.
+% \setciaoplaygroundview{layout={E,T},menus=hidden}
+% Each option given to a command or environment takes precedence over its
+% default.  Each call replaces the defaults set by the previous one, so
+% \setciaoplaygroundview{} removes them.  Links given with \codelink are
+% left as they are.
 
 % \begin{gencodelink}          or  \begin{gencodelink}[filename=<name>]
 % %   ...Prolog or ALD notebook code...
@@ -682,10 +695,17 @@
 % The extension actually used for the URL just built (see resolution below).
 \tl_new:N \l__ciaoplay_ext_tl
 % The options that say how the playground is shown, in the order in which
-% they go into the URL, each in \g__ciaoplay_view_<key>_tl.  Unlike the
-% above they can only come from the option list, so scanning one clears them.
+% they go into the URL, each in \g__ciaoplay_view_<key>_tl, and their
+% defaults, set with \setciaoplaygroundview, in \g__ciaoplay_viewdef_<key>_tl.
+% Unlike the above, the former can only come from the option list, so
+% scanning one clears them.
 \clist_const:Nn \c__ciaoplay_view_keys_clist { layout, presentation, menus, slides, page }
-\clist_map_inline:Nn \c__ciaoplay_view_keys_clist { \tl_new:c { g__ciaoplay_view_ #1 _tl } }
+\clist_map_inline:Nn \c__ciaoplay_view_keys_clist
+  {
+    \tl_new:c { g__ciaoplay_view_ #1 _tl }
+    \tl_new:c { g__ciaoplay_viewdef_ #1 _tl }
+  }
+\tl_new:N \l__ciaoplay_view_tl
 % Whether the option list just scanned asked for a run link, i.e. carried a
 % bare `runlink' key (or runlink=true).  This is what makes
 % \begin{prolog}[runlink] behave as \begin{prologrunlink}.
@@ -868,14 +888,17 @@
   }
 
 % Append &<key>=<percent-encoded value> to \l__ciaoplay_url_tl for each option
-% given that says how the playground is shown.
+% that says how the playground is shown, given or by default.
 \cs_new_protected:Npn \__ciaoplay_append_view:
   {
     \clist_map_inline:Nn \c__ciaoplay_view_keys_clist
       {
-        \tl_if_empty:cF { g__ciaoplay_view_ ##1 _tl }
+        \tl_if_empty:cTF { g__ciaoplay_view_ ##1 _tl }
+          { \tl_set_eq:Nc \l__ciaoplay_view_tl { g__ciaoplay_viewdef_ ##1 _tl } }
+          { \tl_set_eq:Nc \l__ciaoplay_view_tl { g__ciaoplay_view_ ##1 _tl } }
+        \tl_if_empty:NF \l__ciaoplay_view_tl
           {
-            \exp_args:Nv \__ciaoplay_encode_value:n { g__ciaoplay_view_ ##1 _tl }
+            \exp_args:NV \__ciaoplay_encode_value:n \l__ciaoplay_view_tl
             \tl_put_right:Nx \l__ciaoplay_url_tl
               { \c_ampersand_str ##1 = \tl_use:N \g__ciaoplay_encoded_file_tl }
           }
@@ -1014,6 +1037,33 @@
 % Equivalent to giving filename=<name> in that environment's [...] options.
 \NewDocumentCommand{\prologrunfilename}{ m }
   { \tl_gset:Nn \g__ciaoplay_filename_tl {#1} }
+
+% \setciaoplaygroundview{<options>} -- defaults for the options that indicate
+% how the playground is shown, for all the links generated from here on.  Each
+% call replaces the defaults of the previous one.  Unlike the option lists of
+% the environments, which also hold lstlistings options, this command only has
+% these options, so warnings are given for anything else.
+\cs_new_protected:Npn \__ciaoplay_viewdef_novalue:n #1
+  {
+    \PackageWarning{prologrun}
+      { Option~'#1'~of~\string\setciaoplaygroundview\space needs~a~value;~ignored }
+  }
+\cs_new_protected:Npn \__ciaoplay_viewdef_value:nn #1#2
+  {
+    \clist_if_in:NnTF \c__ciaoplay_view_keys_clist {#1}
+      { \tl_gset:cn { g__ciaoplay_viewdef_ #1 _tl } {#2} }
+      {
+        \PackageWarning{prologrun}
+          { Unknown~option~'#1'~of~\string\setciaoplaygroundview;~ignored }
+      }
+  }
+\NewDocumentCommand{\setciaoplaygroundview}{ m }
+  {
+    \clist_map_inline:Nn \c__ciaoplay_view_keys_clist
+      { \tl_gclear:c { g__ciaoplay_viewdef_ ##1 _tl } }
+    \keyval_parse:nnn
+      { \__ciaoplay_viewdef_novalue:n } { \__ciaoplay_viewdef_value:nn } {#1}
+  }
 
 % Public wrapper around the option scanner, for the environments to pick a
 % filename=<name> entry out of their lstlistings option list.
