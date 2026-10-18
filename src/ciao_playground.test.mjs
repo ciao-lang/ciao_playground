@@ -69,7 +69,7 @@ function section(title) { console.log('\n--- ' + title + ' ---'); }
 const url_names = ['uri_encode', 'norm_ext', 'get_file_extension', 'file_basename', 'file_stem',
                    'escape_quoted', 'quote_atom', 'quote_string', 'unquote_atom', 'decl_mod_name',
                    'code_query', 'playground_URL', 'code_to_URL', 'code_from_URL', 'session_to_URL',
-                   'view_from_URL', 'view_query'];
+                   'view_from_URL', 'view_query', 'attrs_view_query'];
 const U = load(url_names.map(fun).join('\n\n'),
                { file_ext_def,
                  layout_modif_list: ['E', 'T', 'P', 'Pt', 'Pw'].map((k) => ({ k: k })), // (as in ui_aux.js)
@@ -172,6 +172,15 @@ eq('but not if it is not', U.view_query(view_pg(['E', 'Pt'], { enabled: false, c
 at('https://ciao-lang.org/playground/?code=x&layout=E&menus=hidden&page=2');
 eq('sharing replaces how it was shown with how it is now',
    U.code_to_URL('p.', '.pl', undefined, 'layout=E,T'), 'https://ciao-lang.org/playground/?code=p.&ext=.pl&layout=E,T');
+eq('a cell opens the playground as its attributes say, in the order of the URL',
+   U.playground_URL('p.', '.md', 'nb.md', U.attrs_view_query({ menus: 'hidden', filename: 'nb.md', layout: 'E,Pw' })),
+   PG + 'index.html?code=p.&ext=.md&filename=nb.md&layout=E%2CPw&menus=hidden');
+eq('and as usual if they say nothing about it',
+   U.playground_URL('p.', '.pl', undefined, U.attrs_view_query({ filename: 'a.pl' })), PG + 'index.html?code=p.&ext=.pl');
+eq('the playground reads what a cell writes',
+   (at(PG + 'index.html?code=p.&' + U.attrs_view_query({ layout: 'E,Pw', presentation: 'no', slides: 'yes', page: '2' })),
+    U.view_from_URL()),
+   { layout: ['E', 'Pw'], presentation: false, menus_hidden: null, slides: 2 });
 
 section('session links');
 at(PG + '?code=old.&ext=.md');

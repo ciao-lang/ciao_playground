@@ -137,6 +137,17 @@ q(b).
 q(b). 
 ```
 
+# Selecting the layout the playground is opened in
+
+The playground that this cell opens shows only the editor and the
+toplevel, with the menus hidden (`layout=E,T menus=hidden`):
+
+```ciao {runnable filename=bar.pl layout=E,T menus=hidden}
+:- module(bar,_).
+
+r(c).
+```
+
 # Concatenating
 
 Three cells showing consecutive pieces of the same file, `app.pl`: the

@@ -1092,7 +1092,8 @@ class PGCell {
     // loaded whole: the markers in it belong to the document, not to the block
     let code = (this.file_cells().length > 1) ? this.file_code() // (the whole file it is part of)
              : (ext === '.pl') ? this.complete_code(true) : this.cell_data.text;
-    window.open(playground_URL(code, ext, this.cell_data.attrs.filename)); // open playground in new tab
+    window.open(playground_URL(code, ext, this.cell_data.attrs.filename, // open playground in new tab
+                               attrs_view_query(this.cell_data.attrs)));
   }
 
   async show_text_highlight(d, kind) {
@@ -1861,11 +1862,12 @@ function code_query(code, ext, name) {
 }
 
 /**
- * New URL for opening the playground with some code
+ * New URL for opening the playground with some code, shown as `view`
+ * says if given (see attrs_view_query)
  */
-function playground_URL(code,ext,name) {
+function playground_URL(code,ext,name,view) {
   let url = urlPREFIX+'/playground/index.html'; /* no vers */
-  return url + '?' + code_query(code, ext, name);
+  return url + '?' + code_query(code, ext, name) + (view === undefined ? '' : '&' + view);
 }
 
 /**
@@ -1920,6 +1922,19 @@ function view_query(pg) {
   const d = pg.preview_doc;
   if (d !== null && d.enabled) q += '&slides=yes&page=' + (d.curr_slide + 1);
   return q;
+}
+
+/**
+ * The query that shows the playground opened from a cell as the
+ * attributes of its block say: those written as the fields of the URL
+ * (`layout=E,T`, `presentation=no`, see view_from_URL), in that order;
+ * undefined if there are none. As runnable_url_opts/2 in lpdoc's
+ * autodoc_runnable.pl and pg_code_url/4 in library(openpg).
+ */
+function attrs_view_query(attrs) {
+  const q = ['layout', 'presentation', 'menus', 'slides', 'page'].filter((k) => attrs[k] !== undefined)
+    .map((k) => k + '=' + uri_encode(attrs[k])).join('&');
+  return q === '' ? undefined : q;
 }
 
 /**
