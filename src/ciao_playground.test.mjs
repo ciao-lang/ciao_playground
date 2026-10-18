@@ -68,9 +68,11 @@ function section(title) { console.log('\n--- ' + title + ' ---'); }
 
 const url_names = ['uri_encode', 'norm_ext', 'get_file_extension', 'file_basename', 'file_stem',
                    'escape_quoted', 'quote_atom', 'quote_string', 'unquote_atom', 'decl_mod_name',
-                   'code_query', 'playground_URL', 'code_to_URL', 'code_from_URL', 'session_to_URL'];
+                   'code_query', 'playground_URL', 'code_to_URL', 'code_from_URL', 'session_to_URL',
+                   'view_from_URL', 'view_query'];
 const U = load(url_names.map(fun).join('\n\n'),
                { file_ext_def,
+                 layout_modif_list: ['E', 'T', 'P', 'Pt', 'Pw'].map((k) => ({ k: k })), // (as in ui_aux.js)
                  urlPREFIX: 'https://ciao-lang.org',
                  FullCellData: class { constructor(d) { Object.assign(this, d); this.attrs = d.attrs ?? {}; } } },
                url_names);
@@ -150,6 +152,26 @@ at(PG + '?' + U.code_query('app([],Y,Y).\n', '.md', 'my file (1).md'));
 eq('round trip: the code', U.code_from_URL().focus, 'app([],Y,Y).\n');
 eq('round trip: the name', U.code_from_URL().attrs.filename, 'my file (1).md');
 eq('round trip: the mode', U.code_from_URL().ext, '.md');
+
+section('how the playground is shown, in its URL');
+at('https://ciao-lang.org/playground/?code=p.&layout=E,Pt&presentation=no&menus=hidden&slides=yes&page=3');
+eq('the panes, presentation mode, the menus and the slide are read',
+   U.view_from_URL(), { layout: ['E', 'Pt'], presentation: false, menus_hidden: true, slides: 3 });
+at('https://ciao-lang.org/playground/?code=p.');
+eq('what is not given is null', U.view_from_URL(), { layout: null, presentation: null, menus_hidden: null, slides: null });
+at('https://ciao-lang.org/playground/?layout=E,X,Pw&slides=yes');
+eq('unknown panes are left out, and slide mode starts at the first slide',
+   [U.view_from_URL().layout, U.view_from_URL().slides], [['E', 'Pw'], 1]);
+at('https://ciao-lang.org/playground/?layout=Q&presentation=maybe');
+eq('nothing usable is as not given', [U.view_from_URL().layout, U.view_from_URL().presentation], [null, null]);
+const view_pg = (keys, doc) => ({ vis: { get: () => ({ enabled_modif: (k) => keys.includes(k) }) }, preview_doc: doc });
+eq('a link gives the panes shown', U.view_query(view_pg(['E', 'T'], null)), 'layout=E,T');
+eq('and the slide, if the preview is in slide mode',
+   U.view_query(view_pg(['E', 'Pt'], { enabled: true, curr_slide: 2 })), 'layout=E,Pt&slides=yes&page=3');
+eq('but not if it is not', U.view_query(view_pg(['E', 'Pt'], { enabled: false, curr_slide: 2 })), 'layout=E,Pt');
+at('https://ciao-lang.org/playground/?code=x&layout=E&menus=hidden&page=2');
+eq('sharing replaces how it was shown with how it is now',
+   U.code_to_URL('p.', '.pl', undefined, 'layout=E,T'), 'https://ciao-lang.org/playground/?code=p.&ext=.pl&layout=E,T');
 
 section('session links');
 at(PG + '?code=old.&ext=.md');

@@ -245,7 +245,7 @@ class PGCell {
     } else {
       const value = this.get_editor_value();
       const ext = this.cell_data.ext;
-      url = code_to_URL(value, ext, this.cell_data.attrs.filename);
+      url = code_to_URL(value, ext, this.cell_data.attrs.filename, view_query(this));
     }
     return url;
   }
@@ -263,10 +263,12 @@ class PGCell {
     }
     //
     this.cell_data.custom_pg_setup(this, base_el);
-    // Configurable layout
+    // Configurable layout (also from the URL, see view_from_URL)
+    this.url_view = this.is_R ? null : view_from_URL();
     if (!this.is_R) {
       this.splits = [];
-      this.vis.set('layout', Layout.create(this.pgCfg.window_layout));
+      this.vis.set('layout', Layout.create(this.url_view.layout ?? this.pgCfg.window_layout));
+      this.pending_slides = this.url_view.slides; // (for the first preview, see show_lpdoc_html)
     }
     // Header
     this.header_el = null;
@@ -288,8 +290,8 @@ class PGCell {
       this.show_top_el.appendChild(get_icon('show_top'));
       base_el.appendChild(this.show_top_el);
     }
-    if (!this.is_R && this.pgCfg.has_hide_top_button) {
-      this.vis.set('top_hidden', pers_get_top_hidden(this.pgCfg));
+    if (!this.is_R && this.pgCfg.has_hide_top_button) { // (the URL wins, but is not remembered)
+      this.vis.set('top_hidden', this.url_view.menus_hidden ?? pers_get_top_hidden(this.pgCfg));
     }
     // Editor
     if (this.cell_data.origin === undefined) this.cell_data.origin = 'runnable'; // TODO: fill origin, right? needed? 
@@ -301,10 +303,10 @@ class PGCell {
       this.editor_el = null;
     }
     if (!this.is_R) {
-      // Turn presentation mode on for docs fetched from URL
-      // TODO: make it overridable from URL params
+      // Turn presentation mode on for docs fetched from URL (unless the
+      // URL says otherwise)
       if (this.pgCfg.has_toggle_presentation_button &&
-          this.cell_data.default_presentation()) {
+          (this.url_view.presentation ?? this.cell_data.default_presentation())) {
         this.vis.set('presentation', true);
       } else {
         this.vis.set('presentation', false);
@@ -555,6 +557,15 @@ class PGCell {
   /** Set window layout (not visible until update_inner_layout() is called) */
   set_window_layout(modifs) {
     this.vis.set('layout', Layout.create(modifs));
+  }
+
+  /** Show again the panes that the URL gives (see view_from_URL): the
+   *  first processing of the code may have opened others */
+  apply_url_layout() {
+    if (this.url_view === null || this.url_view.layout === null) return;
+    this.set_window_layout(this.url_view.layout);
+    this.update_inner_layout();
+    this.menu.update_layout_sel_button_marks(this);
   }
 
   show_toplevel(m) { 
@@ -1584,6 +1595,8 @@ async function show_lpdoc_html(pg, d) {
   // save preview_doc position/mode
   let prev_pos = null;
   if (pg.preview_doc) prev_pos = pg.preview_doc.get_pos();
+  else if (pg.pending_slides) prev_pos = [true, pg.pending_slides - 1]; // (from the URL)
+  pg.pending_slides = null;
   /* prepare preview doc, enable code runnable in the lpdoc output if needed */
   let preview_doc = new SlideShow(); // TODO: make SlideShow view optional
   pg.preview_doc = preview_doc;
@@ -1860,14 +1873,53 @@ function playground_URL(code,ext,name) {
  * @returns {string} Shareable link including the code in the editor
  * and the extension. 
  */
-// TODO: Encode also the window layout?
-function code_to_URL(value,ext,name) {
+function code_to_URL(value,ext,name,view) {
   const url = new URL(document.URL);
   if (url.hash !== '') return url.toString(); // (a link or code in the hash, share it as is)
   const params = url.searchParams;
-  for (const f of ["code", "ext", "filename", "file"]) params.delete(f); // (rebuilt below)
+  for (const f of ["code", "ext", "filename", "file", // (rebuilt below, as the view, see view_from_URL)
+                   "layout", "presentation", "menus", "slides", "page"]) params.delete(f);
   url.search = params.toString();
-  return url.toString() + (url.search === '' ? '?' : '&') + code_query(value, ext, name);
+  return url.toString() + (url.search === '' ? '?' : '&') + code_query(value, ext, name) +
+    (view === undefined ? '' : '&' + view);
+}
+
+/**
+ * How the playground is to be shown, as indicated by the current
+ * document URL: the panes (`layout=E,T,Pt`, with the keys of the
+ * layout menu), presentation mode (`presentation=yes|no`), whether
+ * the header and the menus are hidden (`menus=hidden|shown`), and the
+ * slide of the preview in slide mode (`slides=yes`, `page=N`, from 1,
+ * as lpdoc's #page=N).  Options not given are null.
+ */
+function view_from_URL() {
+  const params = new URLSearchParams(document.location.search);
+  const yes_no = (v, yes, no) => (v === yes) ? true : (v === no) ? false : null;
+  const keys = layout_modif_list.map((m) => m.k);
+  const layout = (params.get('layout') ?? '').split(',').filter((k) => keys.includes(k));
+  const page = parseInt(params.get('page') ?? '1');
+  return {
+    layout: layout.length > 0 ? layout : null,
+    presentation: yes_no(params.get('presentation'), 'yes', 'no'),
+    menus_hidden: yes_no(params.get('menus'), 'hidden', 'shown'),
+    slides: params.get('slides') === 'yes' ? (page > 0 ? page : 1) : null
+  };
+}
+
+/**
+ * The query that returns the current playground layout (see
+ * view_from_URL): panes and slide number if the preview is in slide
+ * mode. Used to build links that preserve layout. Not returned:
+ * presentation mode, nor the menus. Documents open always in
+ * presentation mode; the layout is for what layout to return to when
+ * leaving presentation mode.
+ */
+function view_query(pg) {
+  const L = pg.vis.get('layout');
+  let q = 'layout=' + layout_modif_list.map((m) => m.k).filter((k) => L.enabled_modif(k)).join(',');
+  const d = pg.preview_doc;
+  if (d !== null && d.enabled) q += '&slides=yes&page=' + (d.curr_slide + 1);
+  return q;
 }
 
 /**
@@ -3901,6 +3953,7 @@ window.onload = function () {
         let cell_data = await initial_cell_data();
         pgset.setup(base_el, cell_data);
         await pgset.start();
+        pgset.cells[0].apply_url_layout();
         setup_print_events(pgset.cells[0]); // (after setup so that cells[0] is set)
       }
       main_doc.update_dimensions();
