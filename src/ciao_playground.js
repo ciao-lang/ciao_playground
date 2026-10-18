@@ -529,6 +529,7 @@ class PGCell {
   show_version(str) {
     let info_match = str.match(/.*^(Ciao.*$).*/m);
     if (info_match != null && info_match.length == 2) {
+      ciao_version = info_match[1];
       if (this.toplevel_el !== null && this.toplevel_el !== undefined) {
         let base;
         let footerElems = null;
@@ -544,9 +545,7 @@ class PGCell {
           if (footerElems.length == 0) footerElems = null;
         }
         /* Patch footer with version */
-        if (footerElems !== null) {
-          footerElems[0].innerHTML = "Generated with LPdoc | <span style='color:var(--face-checked-assrt)'>RUNNING</span> " + info_match[1];
-        }
+        if (footerElems !== null) show_version_in_footer(footerElems[0]);
       }
     }
     if (globalThis.toplevelCfg.statistics) console.log(str);
@@ -1572,6 +1571,18 @@ function extract_lpdoc_main_el(str) {
   d.prepend(nav_el);
   return d;
 }
+
+/** The version of Ciao that runs the page, once an engine reports it
+ *  (see show_version) */
+let ciao_version = null;
+
+/** Show in the footer `el` of an lpdoc output that the page runs Ciao,
+ *  and which version, if known */
+function show_version_in_footer(el) {
+  if (ciao_version === null) return;
+  el.innerHTML = "Generated with LPdoc | <span style='color:var(--face-checked-assrt)'>RUNNING</span> " + ciao_version;
+}
+
 // Show LPdoc generated element d in preview (experimental: update lpdoc runnable code)
 // TODO: mathjax (if enabled)
 async function show_lpdoc_html(pg, d) {
@@ -1592,6 +1603,10 @@ async function show_lpdoc_html(pg, d) {
   const changed = (pg.preview_raw === null) ? null : changed_parts(pg.preview_raw, d);
   const changed_at = (changed === null) ? null : text_positions(d, changed);
   pg.preview_raw = d.cloneNode(true);
+  // (in the footer already, as before: the version does not change while
+  // the engine of the new preview starts, and the footer would flash)
+  const footer = d.querySelector('.lpdoc-footer');
+  if (footer !== null) show_version_in_footer(footer);
   preview.appendChild(d); // lpdoc-main div
   // save preview_doc position/mode
   let prev_pos = null;
