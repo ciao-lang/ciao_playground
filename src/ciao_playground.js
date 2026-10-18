@@ -968,6 +968,7 @@ class PGCell {
     //
     this.toplevel.clear_output(); // TODO: customize?
     await f(this, opts);
+    this.toplevel.fit_output();
     this.toplevel.reveal_first(); // TODO: customize?
     if (!this.pgCfg.runnable_keep_alive) {
       this.cproc.shutdown();
@@ -2418,6 +2419,18 @@ class Comint {
   /* Update layout of editors */
   update_dimensions() {
     this.editor.update_dimensions();
+  }
+
+  /* Make the output take the space it needs, and no more. Done after
+     it is written, since while it is written the space is only
+     allowed to grow (see the noshrink option of enable_response), so
+     that the page does not move */
+  fit_output() {
+    const text = this.editor.get_value();
+    if (!this.with_prompt && text.endsWith('\n')) { // (no empty line at the end)
+      this.editor.set_value(text.slice(0, -1));
+    }
+    this.editor.fit_height();
   }
 
   /* Update (internal) layout (incrementally) */

@@ -49,6 +49,9 @@ class PGEditor {
   update_dimensions() {
     this.ed.layout();
   }
+  fit_height() { // (for autoresize: also shrink, despite noshrink)
+    this.ed.fit_height?.();
+  }
   on_change_content(m) {
     this.ed.getModel().onDidChangeContent(m);
   }
@@ -451,6 +454,12 @@ export function create_pg_editor(container, text, kind, opts) {
     ed.onDidContentSizeChange(updateHeight);
     ed.onDidLayoutChange(updateHeight); /* when scrollbars (dis)appear */
     updateHeight();
+    // Forget the height that noshrink keeps, and fit the content (not
+    // measured while hidden: it is when shown, see onDidLayoutChange)
+    ed.fit_height = () => {
+      minh = 0;
+      if (container.clientWidth > 0) updateHeight();
+    };
   }
   {
     // workaround regression in Monaco 0.32.0 https://github.com/microsoft/monaco-editor/issues/2947
