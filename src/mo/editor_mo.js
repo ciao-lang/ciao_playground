@@ -73,6 +73,9 @@ class PGEditor {
     value = value ? "on" : "off";
     this.ed.updateOptions({ lineNumbers: value });
   }
+  set_first_line(n) { // number the lines from n, rather than from 1
+    this.ed.updateOptions({ lineNumbers: (n === 1) ? "on" : (l) => String(l + n - 1) });
+  }
   //
   set_collab(id, on_status) { // (id=null for disabling)
     if (id == null) {

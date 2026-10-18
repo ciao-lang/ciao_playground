@@ -416,7 +416,7 @@ const OUT = ['{Reading /code_5.pl',
              'WARNING: (lns 7-7) outside any group'].join('\n');
 // (one cell, whose program takes lines 1-9: 5 hidden, 3 in its editor, 1 hidden)
 const in_cell = (layout) => (l0, l1) => C.lines_for_cell(l0, l1, layout, 'me');
-const ONE = [{cell: 'me', first: 1, last: 9, offset: 5, n: 3}];
+const ONE = [{cell: 'me', first: 1, last: 9, offset: 5, n: 3, base: 0}];
 const shown = C.relabel_lines_in_text(OUT, '/code_5.pl', in_cell(ONE)).split('\n');
 eq('a message about the code of the cell gets its editor line', shown[1],
    'WARNING: (lns 2-2) [Y] - singleton variables in q/2');
@@ -434,7 +434,7 @@ eq('a one-line message is not taken for a group',
    C.relabel_lines_in_text('{Reading /code_5.pl\n{ERROR: x}\nERROR: (lns 6-6) y\n}', '/code_5.pl', in_cell(ONE)).split('\n')[2],
    'ERROR: (lns 1-1) y');
 eq('with nothing hidden the text is unchanged',
-   C.relabel_lines_in_text(OUT, '/code_5.pl', in_cell([{cell: 'me', first: 1, last: Infinity, offset: 0, n: Infinity}])), OUT);
+   C.relabel_lines_in_text(OUT, '/code_5.pl', in_cell([{cell: 'me', first: 1, last: Infinity, offset: 0, n: Infinity, base: 0}])), OUT);
 
 
 section('the output of a cell, according to what the cell is');
@@ -529,12 +529,13 @@ eq('every piece is named after the file', [A, B, D].map((c) => c.curr_file_stem(
 eq('where each piece is in the file',
    B.file_layout().map((p) => [p.first, p.last, p.offset, p.n]), [[1, 2, 0, 2], [3, 4, 2, 2], [5, 6, 5, 1]]);
 const L = B.file_layout();
-eq('a line of the piece itself, read from it', C.lines_for_cell(4, 4, L, B), 'lns 2-2');
-eq('a line of another piece says so', C.lines_for_cell(6, 6, L, B), 'lns 1-1, another cell');
+eq('each piece numbers its lines after those of the pieces before it', L.map((p) => p.base), [0, 2, 4]);
+eq('a line of the piece itself, as its editor numbers it', C.lines_for_cell(4, 4, L, B), 'lns 4-4');
+eq('a line of another piece says so', C.lines_for_cell(6, 6, L, B), 'lns 5-5, another cell');
 eq('a hidden line of another piece is hidden code', C.lines_for_cell(5, 5, L, B), 'lns 5-5, hidden code');
 const ERR2 = '{Reading /app.pl\nWARNING: (lns 6-6) [Y] - singleton variables in foo/2\n}\n';
 eq('in the output of a piece, the message about another reads so',
-   B.editor_lines_in_output(ERR2).split('\n')[1], 'WARNING: (lns 1-1, another cell) [Y] - singleton variables in foo/2');
+   B.editor_lines_in_output(ERR2).split('\n')[1], 'WARNING: (lns 5-5, another cell) [Y] - singleton variables in foo/2');
 B.mark_errs('', ERR2, false);
 eq('loading one piece marks every piece of the file', [A.status, B.status, D.status], ['checked', 'checked', 'failed']);
 eq('and each gets the marks for its own lines', [A.marks.warnings.length, B.marks.warnings.length, D.marks.warnings.map((w) => w.lines)],
@@ -566,13 +567,19 @@ eq('a failed test is not a file that did not load: the others stay loaded',
   const P3 = mk('f.pl', 'a(4).\n');
   const SYN = '{Reading /f.pl\nERROR: (lns 4-7) syntax error: , or ) expected in arguments\na( 2\n** here **\na( 3 ) .\n}\n{Compilation aborted}\n';
   eq('the message is about the piece where the clause is, read from there',
-     P3.editor_lines_in_output(SYN).split('\n')[1], 'ERROR: (lns 1-3, another cell) syntax error: , or ) expected in arguments');
+     P3.editor_lines_in_output(SYN).split('\n')[1], 'ERROR: (lns 5-7, another cell) syntax error: , or ) expected in arguments');
   P3.mark_errs('', SYN, false);
   eq('only that piece fails; with the file not loaded, the others are not shown as loaded',
      [P1.status, P2.status, P3.status], ['unknown', 'failed', 'unknown']);
   eq('and only that piece is marked', [P1.marks.errors.length, P2.marks.errors.map((e) => e.lines), P3.marks.errors.length],
      [0, ['1-3'], 0]);
   eq('its output is shown, where the message is printed', P3.toplevel_el.className, '');
+  const NL = load('const methods = {' + method('number_lines') + '};', {}, ['methods']).methods;
+  const first = [];
+  for (const c of doc.cells) c.editor.set_first_line = (n) => first.push(n);
+  doc.cells.push({ editor: null, cell_data: { has_code: () => false } }); // (a query cell)
+  NL.number_lines.call({ cells: doc.cells });
+  eq('the editors of the pieces are numbered one after the other', first, [1, 5, 8]);
   doc.cells = save;
 }
 let written = null;

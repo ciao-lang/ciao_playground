@@ -315,6 +315,7 @@ class PGCell {
       this.editor = create_pg_editor(this.editor_el, this.cell_data.focus, kind, {autoresize: true});
       this.editor.on_change_content(e => {
         this.set_code_status('unknown');
+        if (this.cell_data.attrs.filename !== undefined) this.pgset?.number_lines(); // (it may move the lines of others)
       });
       this.set_code_status('unknown'); // set code status (if applicable)
     } else {
@@ -851,16 +852,18 @@ class PGCell {
   }
 
   /** For each cell of the file corresponding to this cell, the lines
-   *  of the file its code occupies (`first`-`last`), and where the
-   *  code of its editor is in the file (`offset`, `n`, as in
-   *  `editor_span`) */
+   *  of the file its code occupies (`first`-`last`), where the code of
+   *  its editor is in the file (`offset`, `n`, as in `editor_span`), and
+   *  how many lines the editors of the cells before it show (`base`):
+   *  its lines are numbered after those */
   file_layout() {
-    let line = 1;
+    let line = 1, base = 0;
     return this.file_cells().map((c) => {
       const len = c.complete_code(false).split('\n').length - 1; // (it ends with a newline)
       const span = c.editor_span();
-      const piece = {cell: c, first: line, last: line + len - 1, offset: line - 1 + span.offset, n: span.n};
+      const piece = {cell: c, first: line, last: line + len - 1, offset: line - 1 + span.offset, n: span.n, base: base};
       line += len;
+      base += span.n;
       return piece;
     });
   }
@@ -2261,7 +2264,7 @@ function lines_for_cell(l0, l1, layout, self) {
   const p = layout.find((q) => l1 >= q.first && l0 <= q.last);
   const ls = (p === undefined) ? null : editor_lines(l0, l1, p.offset, p.n);
   if (ls === null) return 'lns '+l0+'-'+l1+', hidden code';
-  return 'lns '+ls[0]+'-'+ls[1] + (p.cell === self ? '' : ', another cell');
+  return 'lns '+(p.base + ls[0])+'-'+(p.base + ls[1]) + (p.cell === self ? '' : ', another cell');
 }
 
 /**
@@ -3040,9 +3043,21 @@ class PGSet {
     for (const x of this.cells) {
       await x.show();
     }
+    this.number_lines();
     // (their editors were made before they were in the page, so with no
     // width, which gave them room for a horizontal scrollbar)
     this.update_dimensions();
+  }
+
+  // Number the lines of the editors of the parts of each file (see
+  // file_cells) one after the other, rather than each from 1, as the
+  // messages about them (see lines_for_cell)
+  number_lines() {
+    for (const x of this.cells) {
+      if (x.editor === null || !x.cell_data.has_code()) continue;
+      const p = x.file_layout().find((q) => q.cell === x);
+      x.editor.set_first_line(p.base + 1);
+    }
   }
 
   // Start all cells // TODO: dependencies? parallel? lazy?
