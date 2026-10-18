@@ -372,6 +372,26 @@ notebook.  If the name carries no extension at all the fallback
 described under @tt{\\\\setciaoplaygroundext} applies.
 
 @item
+@begin{verbatim}
+\\begin{prolog}[runlink,layout={E,T},menus=hidden]
+@end{verbatim}
+
+Other options indicate how the playground opened by the link is shown,
+similarly to how the corresponding fields with the same names in the
+playground URLs do: @tt{layout=} gives the panes, using the keys of
+the layout menu of the playground (@tt{E} for the editor, @tt{T} for
+the toplevel, and @tt{P}, @tt{Pt} or @tt{Pw} for the preview, normal,
+tall or wide); @tt{presentation=yes} or @tt{no} says whether the
+playground opens in presentation mode (this is done by default for
+documents); @tt{menus=hidden} hides the header and the menus above the
+editor; and @tt{slides=yes} opens the preview of a document in slide
+mode, and if @tt{page=<n>} is given, at slide @tt{<n>}. Since a comma
+separates the options, a layout of more than one pane is written in
+braces, as above. The values are passed as is, and it is the
+playground that checks them. The same options can be given to the
+runnable code blocks of lpdoc documents.
+
+@item
 
 @begin{verbatim}
 \\begin{gencodelink}
@@ -382,9 +402,10 @@ described under @tt{\\\\setciaoplaygroundext} applies.
 Computes a playground URL from the code within it, leaving it in
 @tt{\\\\thenormalizedlink}, but without printing the code. It also
 accepts a @tt{filename=<name>} option, i.e.,
-@tt{\\\\begin\\{gencodelink\\}[filename=<name>]}; that is the only option
-understood here, since the code is not typeset and so there is nothing
-for the @tt{lstlistings} options to act on.
+@tt{\\\\begin\\{gencodelink\\}[filename=<name>]}; the options that go
+into the URL (@tt{filename=}, @tt{ext=}, @tt{layout=}, etc.) are the only
+ones understood here, since the code is not typeset and thus there is
+nothing for the @tt{lstlistings} options to act on.
 
 @item
 @begin{verbatim}

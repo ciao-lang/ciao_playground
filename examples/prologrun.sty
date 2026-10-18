@@ -3,9 +3,14 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 2.2 - Aug 30 2026                                  }
+\typeout{ Version 2.3 - Oct 18 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.3 - Oct 18 2026 - MH - Added the layout=, presentation=,
+%               menus=, slides= and page= options, which say how the
+%               playground opened by the link is shown, as the fields of
+%               the same names of its URL (and the attributes of runnable
+%               code blocks in lpdoc).
 % Version 2.2 - Aug 30 2026 - MH - ( and ) are now percent-encoded too,
 %               so that generated links survive being pasted into a
 %               Markdown link destination, [text](<url>), where a literal
@@ -197,14 +202,31 @@
 %   \begin{prologrunlink}[basicstyle=\ttfamily\small,filename=hello.pl]
 % Has no effect while \prologrunsavefilenames{off} is in force.
 
+% layout={<panes>}, presentation=yes|no, menus=hidden|shown,
+% slides=yes, page=<n>
+%
+% Options, for one command or environment, that indicate how the
+% playground opened by its link is shown, similarly to how the
+% corresponding fields of the same names in the playground URLs do:
+% the panes, using the keys of the playground's layout menu (E for the
+% editor, T for the toplevel, and P, Pt or Pw for the preview, normal,
+% tall or wide), whether it opens in presentation mode (this is done
+% by default for documents), whether the header and the menus above
+% the editor are shown, and, for a document, its preview in slide mode
+% at slide <n> (the first is 1).  Since a comma separates options, a
+% layout of more than one pane goes in braces, e.g.
+%   \begin{prolog}[runlink,layout={E,T},menus=hidden]
+% They are passed as is, and it is the playground that checks them.
+
 % \begin{gencodelink}          or  \begin{gencodelink}[filename=<name>]
 % %   ...Prolog or ALD notebook code...
 % \end{gencodelink}
 %
 % Computes a playground URL from the code within it, leaving it in
 % \thenormalizedlink, but without printing the code.
-% filename=<name> is the only option understood here (the code is not
-% typeset, so lstlistings options would have nothing to act on).
+% The options that go into the URL (filename=, ext=, layout=, etc.) are
+% the only ones understood here (the code is not typeset, so lstlistings
+% options would have nothing to act on).
 
 % \geninputcodelink{<file>}
 %
@@ -659,6 +681,11 @@
 \tl_new:N \g__ciaoplay_optext_tl
 % The extension actually used for the URL just built (see resolution below).
 \tl_new:N \l__ciaoplay_ext_tl
+% The options that say how the playground is shown, in the order in which
+% they go into the URL, each in \g__ciaoplay_view_<key>_tl.  Unlike the
+% above they can only come from the option list, so scanning one clears them.
+\clist_const:Nn \c__ciaoplay_view_keys_clist { layout, presentation, menus, slides, page }
+\clist_map_inline:Nn \c__ciaoplay_view_keys_clist { \tl_new:c { g__ciaoplay_view_ #1 _tl } }
 % Whether the option list just scanned asked for a run link, i.e. carried a
 % bare `runlink' key (or runlink=true).  This is what makes
 % \begin{prolog}[runlink] behave as \begin{prologrunlink}.
@@ -717,8 +744,9 @@
     \tl_gput_right:NV \g__ciaoplay_encoded_tl \l__ciaoplay_line_acc_tl
   }
 
-% Percent-encode a filename and SET \g__ciaoplay_encoded_file_tl to the result.
-\cs_new_protected:Npn \__ciaoplay_encode_filename:n #1
+% Percent-encode the value of a field of the URL (a file name, a layout, etc.)
+% and SET \g__ciaoplay_encoded_file_tl to the result.
+\cs_new_protected:Npn \__ciaoplay_encode_value:n #1
   {
     \str_set:Nx \l__ciaoplay_line_str { \tl_to_str:n {#1} }
     \tl_clear:N \l__ciaoplay_line_acc_tl
@@ -730,11 +758,13 @@
     \tl_gset_eq:NN \g__ciaoplay_encoded_file_tl \l__ciaoplay_line_acc_tl
   }
 
-% Scan an lstlistings-style option list (#1) for the two options this package
-% understands, filename=<name> and ext=<ext>, recording them in
-% \g__ciaoplay_filename_tl / \g__ciaoplay_optext_tl.  \keyval_parse:nnn walks
-% the list without expanding values, so other options (basicstyle=\ttfamily
-% \large, literate={..}{..}1, ...) are simply ignored and never executed here.
+% Scan an lstlistings-style option list (#1) for the options this package
+% understands: filename=<name> and ext=<ext>, recorded in
+% \g__ciaoplay_filename_tl / \g__ciaoplay_optext_tl, and those that say how
+% the playground is shown (see \c__ciaoplay_view_keys_clist).
+% \keyval_parse:nnn walks the list without expanding values, so other options
+% (basicstyle=\ttfamily\large, literate={..}{..}1, ...) are simply ignored and
+% never executed here.
 % An explicit filename= option overrides a preceding \prologrunfilename.
 % Keys given without a value: only `runlink' is of interest here.
 \cs_new_protected:Npn \__ciaoplay_kv_novalue:n #1
@@ -766,6 +796,8 @@
           { \tl_gset:Nn \g__ciaoplay_optext_tl {#2} }
           { \tl_gset:Nn \g__ciaoplay_optext_tl { .#2 } }
       }
+    \clist_if_in:NnT \c__ciaoplay_view_keys_clist {#1}
+      { \tl_gset:cn { g__ciaoplay_view_ #1 _tl } {#2} }
   }
 \cs_new_protected:Npn \__ciaoplay_scan_opts:n #1
   {
@@ -773,6 +805,8 @@
     % the filename/ext ones may also come from \prologrunfilename etc. and
     % are therefore left alone here (they are cleared once consumed instead).
     \bool_gset_false:N \g__ciaoplay_runlink_bool
+    \clist_map_inline:Nn \c__ciaoplay_view_keys_clist
+      { \tl_gclear:c { g__ciaoplay_view_ ##1 _tl } }
     \keyval_parse:nnn
       { \__ciaoplay_kv_novalue:n } { \__ciaoplay_kv_value:nn } {#1}
   }
@@ -823,12 +857,27 @@
       {
         \tl_if_blank:nF {#1}
           {
-            \__ciaoplay_encode_filename:n {#1}
+            \__ciaoplay_encode_value:n {#1}
             \tl_put_right:Nx \l__ciaoplay_url_tl
               {
                 \c_ampersand_str filename=
                 \tl_use:N \g__ciaoplay_encoded_file_tl
               }
+          }
+      }
+  }
+
+% Append &<key>=<percent-encoded value> to \l__ciaoplay_url_tl for each option
+% given that says how the playground is shown.
+\cs_new_protected:Npn \__ciaoplay_append_view:
+  {
+    \clist_map_inline:Nn \c__ciaoplay_view_keys_clist
+      {
+        \tl_if_empty:cF { g__ciaoplay_view_ ##1 _tl }
+          {
+            \exp_args:Nv \__ciaoplay_encode_value:n { g__ciaoplay_view_ ##1 _tl }
+            \tl_put_right:Nx \l__ciaoplay_url_tl
+              { \c_ampersand_str ##1 = \tl_use:N \g__ciaoplay_encoded_file_tl }
           }
       }
   }
@@ -865,6 +914,7 @@
     % There is no file to take a name from here, so use the one supplied by
     % \prologrunfilename or a filename= option, then clear it for the next use.
     \exp_args:NV \__ciaoplay_append_filename:n \g__ciaoplay_filename_tl
+    \__ciaoplay_append_view:
     \__ciaoplay_clear_opts:
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
@@ -903,6 +953,7 @@
     \tl_if_empty:NTF \g__ciaoplay_filename_tl
       { \__ciaoplay_append_filename:n {#1} }
       { \exp_args:NV \__ciaoplay_append_filename:n \g__ciaoplay_filename_tl }
+    \__ciaoplay_append_view:
     \__ciaoplay_clear_opts:
     \tl_gset_eq:NN \g__ciaoplay_last_url_tl \l__ciaoplay_url_tl
   }
@@ -984,6 +1035,11 @@
 \lst@Key{ext}{}{}
 \lst@Key{ciaoplaygroundext}{}{}   % long-form alias of ext, see the scanner
 \lst@Key{runlink}{}[t]{}
+\lst@Key{layout}{}{}             % how the playground is shown, see the scanner
+\lst@Key{presentation}{}{}
+\lst@Key{menus}{}{}
+\lst@Key{slides}{}{}
+\lst@Key{page}{}{}
 % Delete a file via the shell (requires -shell-escape / --enable-write18).
 % On Unix/Mac: rm -f removes the file.
 % On Windows: \write18 is either disabled (silent no-op) or rm is not found
