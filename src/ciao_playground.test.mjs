@@ -745,6 +745,8 @@ section('messages with no lines, in the full playground');
   eq('only the messages of generating a document are marked, so that marks are not taken away and put back',
      qs.filter(([q, quiet]) => marking.includes(q) && !quiet).map(([q]) => q), ['doc_cmd']);
   eq('(which is the last query)', qs[qs.length - 1][1], false);
+  eq('a program of the same name is left alone: lpdoc documents the file named, draft.md',
+     qs.map(([q]) => q), ['doc_cmd', 'doc_cmd']);
 }
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');

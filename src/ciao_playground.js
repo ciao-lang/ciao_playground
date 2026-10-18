@@ -1482,16 +1482,9 @@ async function debug(pg) {
 async function gen_doc(pg) {
   const filename = pg.curr_file_name();
   // await pg.cproc.muted_query_dumpout("clean_mods(['"+modbase+"'])"); // (timestamps do not have the right resolution)
-  // (only the messages of the generation, last, are marked in the editor:
-  // marking those of each step would take away and put back the marks)
+  // (only the messages of the generation are marked in the editor:
+  // marking those of the cleaning too would take away and put back the marks)
   await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], clean(intermediate))", {no_treat_outerr: true}); // (clean mod above is not enough)
-  if (pg.cell_data.is_doc()) { 
-    // TODO: fix bug in LPdoc!
-    // Deleting file.pl in case there is file.pl and file.md
-    let plfile = pg.curr_file_stem()+'.pl';
-    await pg.toplevel.do_query("use_module(library(system_extra))", {no_treat_outerr: true}); 
-    await pg.toplevel.do_query("del_file_nofail("+quote_atom(plfile)+")", {}); // continuation of above
-  }
   await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], gen(html))", {msg:'Generating documentation'});
   pg.set_auto_action('doc');
 }
