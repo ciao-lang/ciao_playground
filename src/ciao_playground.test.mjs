@@ -717,5 +717,35 @@ section('the panes for the mode of the code');
   eq('code is left to what was done (load_code opens the toplevel itself)', c.shown, false);
 }
 
+section('messages with no lines, in the full playground');
+{
+  const full = (muted) => {
+    const c = { ...G, is_R: false, lineless: null, cproc: { muted: muted },
+      cell_data: { ext: '.md', is_doc: () => true },
+      get_editor_value: () => '\\title T\n', curr_file_path: () => '/draft.md',
+      editor: { set_markers(file, msgs, lineless) { c.lineless = lineless; } },
+      show_toplevel() {}, update_inner_layout() {} };
+    return c;
+  };
+  let c = full(true);
+  c.mark_errs('', '{ERROR (autodoc_parse): Could not read m.lpdoc}\n', false);
+  eq('on the fly, a new one is marked where the cursor is, what was just typed', c.lineless, 'cursor');
+  c = full(false);
+  c.mark_errs('', '{ERROR (autodoc_parse): Could not read m.lpdoc}\n', false);
+  eq('else on the first line, as about the whole file', c.lineless, 'top');
+  const PE = load(fun('parse_error_msg'), {}, ['parse_error_msg']);
+  eq('a message alone in its braces is read whole, with no newline before the brace',
+     PE.parse_error_msg('{ERROR (autodoc_parse): Could not read m.lpdoc}\n').errors.map((e) => e.msg), ['Could not read m.lpdoc']);
+  eq('or with one', PE.parse_error_msg('{ERROR: Could not read m.lpdoc\n}\n').errors.map((e) => e.msg), ['Could not read m.lpdoc']);
+  const D = load(fun('gen_doc'), { quote_atom: (a) => "'" + a + "'" }, ['gen_doc']);
+  const qs = [];
+  await D.gen_doc({ curr_file_name: () => 'draft.md', curr_file_stem: () => 'draft', cell_data: { is_doc: () => true },
+                    set_auto_action() {}, toplevel: { do_query: async (q, opts) => { qs.push([q.replace(/\(.*/, ''), opts.no_treat_outerr === true]); } } });
+  const marking = ['doc_cmd', 'use_module']; // (the queries of gen_doc that mark errors, see special_query in ciao-prolog.js)
+  eq('only the messages of generating a document are marked, so that marks are not taken away and put back',
+     qs.filter(([q, quiet]) => marking.includes(q) && !quiet).map(([q]) => q), ['doc_cmd']);
+  eq('(which is the last query)', qs[qs.length - 1][1], false);
+}
+
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

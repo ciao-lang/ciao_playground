@@ -40,6 +40,7 @@ const editor_theme = {
 class PGEditor {
   constructor(ed) {
     this.ed = ed; // monaco editor component
+    this.lineless = new Map(); // where the messages with no lines are marked (see set_markers)
   }
   has_focus() {
     return this.ed.hasWidgetFocus();
@@ -54,6 +55,7 @@ class PGEditor {
     this.ed.pushUndoStop();
     this.ed.executeEdits('replace_value', [{ range: this.ed.getModel().getFullModelRange(), text: text }]);
     this.ed.pushUndoStop();
+    this.forget_lineless();
   }
   fit_height() { // (for autoresize: also shrink, despite noshrink)
     this.ed.fit_height?.();
@@ -69,6 +71,7 @@ class PGEditor {
   }
   set_value(val) {
     this.ed.getModel().setValue(val);
+    this.forget_lineless();
   }
   set_kind(kind) { // TODO: abstraction of lang, mode, etc.
     let lang = editor_kind_to_lang(kind);
@@ -134,9 +137,50 @@ class PGEditor {
     this.ed.revealLine(line);
   }
   //
-  set_markers(file, msgs) { // TODO: remove 'file'?
+  /** Mark the messages `msgs` about `file`. Those with no lines are
+   *  marked too if `lineless` says where a new one goes: on the line of
+   *  the cursor ('cursor') or on the first line ('top'); one that was
+   *  marked by the call before stays where it was, moved with the edits */
+  set_markers(file, msgs, lineless) { // TODO: remove 'file'?
     let markers = create_markers(file, msgs); // create monaco markers
+    if (lineless !== undefined) markers.push(...this.lineless_markers(file, msgs, lineless));
     monaco.editor.setModelMarkers(this.ed.getModel(), 'errors', markers);
+  }
+  lineless_markers(file, msgs, where) {
+    const model = this.ed.getModel();
+    const marked = new Map();
+    const markers = [];
+    for (const [list, severity] of [[msgs.errors, monaco.MarkerSeverity.Error],
+                                    [msgs.warnings, monaco.MarkerSeverity.Warning]]) {
+      for (const e of list) {
+        if (e.lines !== undefined || (e.file !== undefined && e.file !== file)) continue;
+        const key = severity + ' ' + e.msg;
+        if (marked.has(key)) continue;
+        let t = this.lineless.get(key);
+        if (t === undefined || model.getDecorationRange(t.id) === null) { // (a new one)
+          const line = (where === 'cursor') ? (this.ed.getPosition()?.lineNumber ?? 1) : 1;
+          // (a decoration with no looks, to follow the line as the text is edited)
+          const [id] = model.deltaDecorations([], [{
+            range: new monaco.Range(line, 1, line, 1),
+            options: { stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]);
+          t = { id: id, note: (where === 'cursor') ? "marked where you were typing when it appeared"
+                                                    : "about the whole file" };
+        }
+        marked.set(key, t);
+        const line = model.getDecorationRange(t.id).startLineNumber;
+        markers.push({ severity: severity, message: e.msg + '\n(no line given: ' + t.note + ')',
+                       startLineNumber: line, startColumn: 1,
+                       endLineNumber: line, endColumn: model.getLineMaxColumn(line) });
+      }
+    }
+    // (those not given now are new if given again)
+    model.deltaDecorations([...this.lineless].filter(([k, t]) => marked.get(k) !== t).map(([k, t]) => t.id), []);
+    this.lineless = marked;
+    return markers;
+  }
+  forget_lineless() { // (new text, so all of them are new)
+    this.ed.getModel().deltaDecorations([...this.lineless.values()].map((t) => t.id), []);
+    this.lineless = new Map();
   }
   mark_srcdbg_info(cl, info) {
     let range = editor_srcdbg_info_to_range(this, info);

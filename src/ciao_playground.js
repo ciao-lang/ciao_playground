@@ -793,7 +793,9 @@ class PGCell {
     let file = this.curr_file_path();
     //
     if (!this.is_R) { // (nothing hidden in the full playground)
-      this.editor.set_markers(file, msgs);
+      // (making a message with no lines: at the point of typing when
+      // on the fly, else the whole file)
+      this.editor.set_markers(file, msgs, this.cproc.muted ? 'cursor' : 'top');
       // ... but the toplevel of a document (see mode_layout), where lpdoc
       // prints its errors, some of them on no line to be marked
       if (this.cell_data.is_doc() && !this.cproc.muted &&
@@ -1480,12 +1482,14 @@ async function debug(pg) {
 async function gen_doc(pg) {
   const filename = pg.curr_file_name();
   // await pg.cproc.muted_query_dumpout("clean_mods(['"+modbase+"'])"); // (timestamps do not have the right resolution)
-  await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], clean(intermediate))", {}); // (clean mod above is not enough)
+  // (only the messages of the generation, last, are marked in the editor:
+  // marking those of each step would take away and put back the marks)
+  await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], clean(intermediate))", {no_treat_outerr: true}); // (clean mod above is not enough)
   if (pg.cell_data.is_doc()) { 
     // TODO: fix bug in LPdoc!
     // Deleting file.pl in case there is file.pl and file.md
     let plfile = pg.curr_file_stem()+'.pl';
-    await pg.toplevel.do_query("use_module(library(system_extra))", {}); 
+    await pg.toplevel.do_query("use_module(library(system_extra))", {no_treat_outerr: true}); 
     await pg.toplevel.do_query("del_file_nofail("+quote_atom(plfile)+")", {}); // continuation of above
   }
   await pg.toplevel.do_query("doc_cmd("+quote_atom(filename)+", [], gen(html))", {msg:'Generating documentation'});
@@ -2559,8 +2563,8 @@ function parse_error_msg(msgs) {
         }
       });
       flush_msg();
-    } else { // single message in '{...}'
-      begin_msg(e.slice(0, e.indexOf('}') - 1));
+    } else { // single message in '{...}' (up to the brace, with or without a newline before it)
+      begin_msg(e.slice(0, e.indexOf('}')).trimEnd());
       flush_msg();
     }
   });
