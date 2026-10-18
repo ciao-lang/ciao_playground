@@ -149,6 +149,31 @@ body.pg-full {
   opacity: 1.0;
 }
 
+/* Button that shows the header and the menus once hidden (see
+   toggle_top): a tab hanging from the top center, away from the
+   controls in the corners of the panes */
+.show-top-button {
+  position: fixed;
+  top: 0px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 0px 12px 2px 12px;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0px 0px 8px 8px;
+  background: var(--bg);
+  color: var(--header-menu);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.3s ease;
+  display: none;
+}
+
+.show-top-button:hover {
+  opacity: 1.0;
+}
+
 /* --------------------------------------------------------------------------- */
 /* Modal dialog */
 

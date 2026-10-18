@@ -30,6 +30,7 @@ const playgroundCfg_defaults = {
   has_debug_button: true,
   has_toggle_presentation_button: true,
   has_toggle_on_the_fly_button: true,
+  has_hide_top_button: true,
   has_run_tests_button: true,
   has_acheck_button: true,
   has_spec_button: true,
@@ -80,6 +81,7 @@ var miniPlaygroundCfg = {
   has_debug_button: false,
   has_toggle_presentation_button: false,
   has_toggle_on_the_fly_button: false,
+  has_hide_top_button: false,
   has_run_tests_button: false,
   has_acheck_button: false,
   has_spec_button: false,
@@ -275,6 +277,16 @@ class PGCell {
     // Menu
     this.menu = new PGMenu();
     this.menu.setup(this, base_el);
+    // (the header and the menus can be hidden, see toggle_top)
+    this.show_top_el = null;
+    if (!this.is_R && this.pgCfg.has_hide_top_button) {
+      this.show_top_el = btn('show-top-button', "Show the header and the menus", '', () => {
+        this.toggle_top();
+      });
+      this.show_top_el.appendChild(get_icon('show_top'));
+      base_el.appendChild(this.show_top_el);
+      this.vis.set('top_hidden', pers_get_top_hidden(this.pgCfg));
+    }
     // Editor
     if (this.cell_data.origin === undefined) this.cell_data.origin = 'runnable'; // TODO: fill origin, right? needed? 
     if (this.cell_data.has_code()) {
@@ -390,16 +402,18 @@ class PGCell {
         document.body.classList.remove("pg-full");
         this.layout_el.classList.remove("playground");
         this.preview_el.style.border = '0px';
-        if (this.header_el != null) this.header_el.style.display = "none";
-        if (this.menu.menu_el != null) this.menu.menu_el.style.display = "none";
       } else { /* disable presentation mode */
         document.body.classList.add("pg-full");
         this.layout_el.classList.add("playground");
         this.preview_el.style.border = '1px solid var(--border)';
-        if (this.header_el != null) this.header_el.style.display = "block";
-        if (this.menu.menu_el != null) this.menu.menu_el.style.display = "flex";
       }
+      this.#update_top();
       this.vis.force_update('layout'); // Force layout update
+    });
+    // Handle 'top_hidden' updates
+    this.vis.inc_update('top_hidden', (st) => {
+      this.#update_top();
+      this.vis.force_update('layout'); // (more or less room for the rest)
     });
     // (Re)create window layout if needed
     this.vis.inc_update('layout', (layout) => {
@@ -440,6 +454,16 @@ class PGCell {
       this.update_dimensions();
       if (this.vis.get('presentation')) this.preview_el.focus(); // set focus
     }
+  }
+
+  /* Show the header and the menus unless in presentation mode or hidden
+     (see toggle_top), and if hidden, the button that shows them again */
+  #update_top() {
+    const presentation = this.vis.get('presentation') === true;
+    const hidden = this.vis.get('top_hidden') === true;
+    if (this.header_el != null) this.header_el.style.display = (presentation || hidden) ? "none" : "block";
+    if (this.menu.menu_el != null) this.menu.menu_el.style.display = (presentation || hidden) ? "none" : "flex";
+    if (this.show_top_el != null) this.show_top_el.style.display = (hidden && !presentation) ? "block" : "none";
   }
 
   #gen_layout(s) {
@@ -933,6 +957,14 @@ class PGCell {
     this.menu.update_buttons(this);
   }
   
+  /** Hide or show the header and the menus, which is remembered */
+  toggle_top() {
+    const hidden = this.vis.get('top_hidden') !== true;
+    this.vis.set('top_hidden', hidden);
+    pers_set_top_hidden(this.pgCfg, hidden);
+    this.update_inner_layout();
+  }
+
   /** Toggle presentation mode */
   toggle_presentation() {
     if (this.is_R) return; /* (do nothing) */
@@ -1934,6 +1966,7 @@ class PGMenu {
 
     if (pg.pgCfg.has_collab_button && can_do_collab()) this.#setup_collab_button(pg, right_menu_el);
     if (pg.pgCfg.has_share_button) this.#setup_share_button(pg, right_menu_el);
+    if (pg.pgCfg.has_hide_top_button) this.#setup_hide_top_button(pg, right_menu_el);
 
     //
     this.menu_el = menu_el;
@@ -2113,6 +2146,14 @@ class PGMenu {
     this.update_hooks.push({ el: el, hook: (el) => {
       el.innerHTML = (pg.pgCfg.on_the_fly ? '&#x26A1;' : '<span style="opacity: 0.5">&#x26A1;</span>');
     } });
+    menu_el.appendChild(el);
+  }
+
+  #setup_hide_top_button(pg, menu_el) { // Hide the header and the menus
+    const el = btn('menu-button', "Hide the header and the menus", '', () => {
+      pg.toggle_top();
+    });
+    el.appendChild(get_icon('hide_top'));
     menu_el.appendChild(el);
   }
 
@@ -2973,6 +3014,27 @@ function pers_get_code(pgCfg) {
   } catch (e) {
     // Swallow up any security exceptions...
     return null;
+  }
+}
+
+/** The header and the menus were left hidden (see toggle_top) */
+function pers_get_top_hidden(pgCfg) {
+  const k = pgCfg.storage_key;
+  if (k === null) return false;
+  try {
+    return window.localStorage.getItem(k+".top_hidden") === "yes";
+  } catch (e) {
+    return false;
+  }
+}
+
+function pers_set_top_hidden(pgCfg, hidden) {
+  const k = pgCfg.storage_key;
+  if (k === null) return;
+  try {
+    window.localStorage.setItem(k+".top_hidden", hidden ? "yes" : "no");
+  } catch (e) {
+    // Swallow up any security exceptions...
   }
 }
 
