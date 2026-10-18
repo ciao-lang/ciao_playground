@@ -158,7 +158,9 @@ configurable):
   @cindex{slides presentation mode}
 
   @begin{itemize}
-  @item The pencil @key{✎} icon allows returning to the editor mode.
+  @item The small tab at the top center allows returning to the
+  editor mode (it also shows the header and the menus again when they
+  have been hidden).
 
   @item The rectangular @key{▭} icon switches to @em{slides
   presentation mode}, where each document section is presented as a

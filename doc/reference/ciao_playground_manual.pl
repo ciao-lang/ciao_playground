@@ -44,8 +44,8 @@ functionalities:
 
   Here is an
   @href{/playground/#/playground/examples/factorial_peano_iso.md}{example
-  of a simple exercise} (click on the pencil button on the top right
-  to edit it).
+  of a simple exercise} (click on the small tab at the top center to
+  edit it).
 
 @item An [easy way to embed links to runnable code
   examples](/ciao/build/doc/ciao_playground.html/ciao_playground_embedding.html)

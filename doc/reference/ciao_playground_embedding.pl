@@ -36,7 +36,7 @@ that can be edited, queried, etc.
 @href{/playground/#/playground/examples/factorial_peano_iso.md}{this
   link} to open it.
 
-@item Click on the pencil button on the top right to edit the document
+@item Click on the small tab at the top center to edit the document
   in the playground.
 
 @item See [the playground usage

@@ -60,7 +60,7 @@ Some things to try **in the document**:
   - Run queries in the query box. 
   - Open the example in the playground with the arrow.
   - If in presentation (fullscreen) mode, go/return to the
-    editor by clicking on the pencil icon in the top right.
+    editor by clicking on the small tab at the top center.
 
 Some things to try in the **editor/playground**:
 
@@ -68,7 +68,7 @@ Some things to try in the **editor/playground**:
     preview documentation\` button. 
   - Click on the \`Toggle presentation mode\' button to toggle
     presentation mode and see just the document. You can go
-    back to the editor clicking on the pencil in the top right. 
+    back to the editor clicking on the small tab at the top center. 
   - Use the \`Share!\` button to generate a URL that contains
     the document and which you can paste in other documents,
     send by email, publish, etc.

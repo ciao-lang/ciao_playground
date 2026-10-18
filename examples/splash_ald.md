@@ -37,13 +37,13 @@ Some things to try **in the document**:
   - Run queries in the query box. 
   - Open the example in the playground with the `↗` arrow.
   - If in presentation (fullscreen) mode, go/return to the editor by 
-    clicking on the pencil icon in the top right.
+    clicking on the small tab at the top center.
 
 Some things to try in the **editor/playground**:
 
   - Edit the markdown source and hit the `Load ⏵` button. 
   - Click on the arrows button to toggle presentation mode and see just the document. 
-    You can go back to the editor clicking on the pencil in the top right. 
+    You can go back to the editor clicking on the small tab at the top center. 
   - Use the `Share!` button to generate a URL for the document that you can send, publish, etc.
   - `Save` the document source to your computer and `Open` it at any other time.
   - Select `More...`, `Toggle on-the-fly` to see the document change as the markdown is changed.

@@ -277,14 +277,18 @@ class PGCell {
     // Menu
     this.menu = new PGMenu();
     this.menu.setup(this, base_el);
-    // (the header and the menus can be hidden, see toggle_top)
+    // (the header and the menus can be hidden, see toggle_top, also in
+    // presentation mode: a tab brings back what was hidden)
     this.show_top_el = null;
-    if (!this.is_R && this.pgCfg.has_hide_top_button) {
-      this.show_top_el = btn('show-top-button', "Show the header and the menus", '', () => {
-        this.toggle_top();
+    if (!this.is_R && (this.pgCfg.has_hide_top_button || this.pgCfg.has_toggle_presentation_button)) {
+      this.show_top_el = btn('show-top-button', '', '', () => {
+        if (this.vis.get('presentation') === true) this.toggle_presentation();
+        else this.toggle_top();
       });
       this.show_top_el.appendChild(get_icon('show_top'));
       base_el.appendChild(this.show_top_el);
+    }
+    if (!this.is_R && this.pgCfg.has_hide_top_button) {
       this.vis.set('top_hidden', pers_get_top_hidden(this.pgCfg));
     }
     // Editor
@@ -428,19 +432,6 @@ class PGCell {
       }
       //
       this.layout_el.replaceChildren();
-      if (presentation_mode) {
-        // (button to go back from presentation mode)
-        let el = elem_cn('div', 'lpdoc-runnable-buttons');
-        el.style.marginTop = '25px'; // TODO: use other class?
-        el.style.marginRight = '10px'; // TODO: use other class?
-        let btn_el = btn('lpdoc-runnable-button', "Edit mode", '', (() => {
-          this.toggle_presentation();
-        }));
-        btn_el.appendChild(get_icon('edit'));
-        btn_el.classList.add("opacity-transition");
-        el.appendChild(btn_el);
-        this.layout_el.appendChild(el);
-      }
       let el = this.#gen_layout(ls);
 //      if (!el.classList.contains('preview-container')) {
         el.style.height = '100%'; // TODO: why? better way?
@@ -457,13 +448,18 @@ class PGCell {
   }
 
   /* Show the header and the menus unless in presentation mode or hidden
-     (see toggle_top), and if hidden, the button that shows them again */
+     (see toggle_top), and otherwise the tab that brings back what is
+     hidden: first the panes of presentation mode, as they were (with or
+     without the header and the menus), then the header and the menus */
   #update_top() {
     const presentation = this.vis.get('presentation') === true;
     const hidden = this.vis.get('top_hidden') === true;
     if (this.header_el != null) this.header_el.style.display = (presentation || hidden) ? "none" : "block";
     if (this.menu.menu_el != null) this.menu.menu_el.style.display = (presentation || hidden) ? "none" : "flex";
-    if (this.show_top_el != null) this.show_top_el.style.display = (hidden && !presentation) ? "block" : "none";
+    if (this.show_top_el != null) {
+      this.show_top_el.style.display = (presentation || hidden) ? "block" : "none";
+      this.show_top_el.title = presentation ? "Back to editing" : "Show the header and the menus";
+    }
   }
 
   #gen_layout(s) {
