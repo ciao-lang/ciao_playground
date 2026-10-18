@@ -664,5 +664,58 @@ section('the New button');
   eq('the splash code with something added is code to lose', asked, 3);
 }
 
+section('the panes for the mode of the code');
+{
+  // (a class, for the private method that set_code_and_process calls)
+  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n' + method('mode_layout') + '\n}',
+                     { process_code: async (pg) => { pg.processed = true; } }, ['T']);
+  const pg_in = (ext) => {
+    const pg = new T();
+    Object.assign(pg, {
+      is_R: false, layout: ['E', 'T', 'Pt'], processed: false,
+      pgCfg: { window_layout: ['E', 'T'], doc_window_layout: ['E', 'Pt'] },
+      cell_data: { ext: ext, is_doc() { return this.ext === '.md'; } },
+      set_editor_value(code) { this.cell_data.ext = code.ext; },
+      set_def_auto_action() {}, pers_save() {}, update_inner_layout() {},
+      set_window_layout(modifs) { this.layout = modifs; },
+      menu: { update_buttons() {}, update_layout_sel_button_marks() {} } });
+    return pg;
+  };
+  eq('code is shown with the toplevel', pg_in('.pl').mode_layout(), ['E', 'T']);
+  eq('a document with its preview, and no toplevel', pg_in('.md').mode_layout(), ['E', 'Pt']);
+  let pg = pg_in('.pl');
+  await pg.set_code_and_process({ str: '', ext: '.md' });
+  eq('new code gets the panes of its mode before it is processed', [pg.layout, pg.processed], [['E', 'Pt'], true]);
+  pg = pg_in('.pl');
+  await pg.set_code_and_process({ str: '', ext: '.pl' });
+  eq('also in the same mode, so that what was open for the code before is closed', pg.layout, ['E', 'T']);
+  pg = pg_in('.pl');
+  pg.is_R = true;
+  await pg.set_code_and_process({ str: '', ext: '.pl' });
+  eq('a cell of a page has no panes to change', pg.layout, ['E', 'T', 'Pt']);
+
+  const full = (ext, muted) => {
+    const c = { ...G, is_R: false, shown: false, cproc: { muted: muted },
+      cell_data: { ext: ext, is_doc() { return this.ext === '.md'; } },
+      get_editor_value: () => '\\title T\n\n@include{missing.lpdoc}\n',
+      curr_file_path: () => '/draft' + ext, editor: { set_markers() {} },
+      show_toplevel(m) { this.shown = m; }, update_inner_layout() {} };
+    return c;
+  };
+  const LPERR = '{In /draft.md\nERROR (autodoc): Could not include file missing.lpdoc\n}\n';
+  let c = full('.md', false);
+  c.mark_errs('', LPERR, false);
+  eq('the errors of a document open the toplevel, where lpdoc prints them', c.shown, true);
+  c = full('.md', true);
+  c.mark_errs('', LPERR, false);
+  eq('but not on the fly', c.shown, false);
+  c = full('.md', false);
+  c.mark_errs('', '{In /draft.md\nWARNING (autodoc): (lns 3-3) Unknown command\n}\n', false);
+  eq('nor for a warning, marked in the editor', c.shown, false);
+  c = full('.pl', false);
+  c.mark_errs('', LPERR, false);
+  eq('code is left to what was done (load_code opens the toplevel itself)', c.shown, false);
+}
+
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

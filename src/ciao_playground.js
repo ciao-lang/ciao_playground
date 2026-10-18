@@ -43,6 +43,7 @@ const playgroundCfg_defaults = {
   has_layout_button: true,
   has_examples_button: true,
   window_layout: ['E','T'],
+  doc_window_layout: ['E','Pt'], // (for a document, see mode_layout)
   //
   storage_key: 'code', // key for local storage of draft program
   //
@@ -215,6 +216,10 @@ class PGCell {
     this.pers_save();
     this.#cancel_autosave();
     if (!this.is_R) { // TODO: treat is_R == true case
+      // (new code, so the panes of its mode, even if it is the same)
+      this.set_window_layout(this.mode_layout());
+      this.update_inner_layout();
+      this.menu.update_layout_sel_button_marks(this);
       await process_code(this);
     }
   }
@@ -267,7 +272,7 @@ class PGCell {
     this.url_view = this.is_R ? null : view_from_URL();
     if (!this.is_R) {
       this.splits = [];
-      this.vis.set('layout', Layout.create(this.url_view.layout ?? this.pgCfg.window_layout));
+      this.vis.set('layout', Layout.create(this.url_view.layout ?? this.mode_layout()));
       this.pending_slides = this.url_view.slides; // (for the first preview, see show_lpdoc_html)
     }
     // Header
@@ -558,6 +563,12 @@ class PGCell {
     this.vis.set('layout', Layout.create(modifs));
   }
 
+  /** The panes for the mode of the code: a document is read in its
+   *  preview, and has no use for the toplevel, where code is run */
+  mode_layout() {
+    return this.cell_data.is_doc() ? this.pgCfg.doc_window_layout : this.pgCfg.window_layout;
+  }
+
   /** Show again the panes that the URL gives (see view_from_URL): the
    *  first processing of the code may have opened others */
   apply_url_layout() {
@@ -783,6 +794,13 @@ class PGCell {
     //
     if (!this.is_R) { // (nothing hidden in the full playground)
       this.editor.set_markers(file, msgs);
+      // ... but the toplevel of a document (see mode_layout), where lpdoc
+      // prints its errors, some of them on no line to be marked
+      if (this.cell_data.is_doc() && !this.cproc.muted &&
+          (msgs.errors.length > 0 || /(^|\{)ERROR\b/m.test(err))) {
+        this.show_toplevel(true);
+        this.update_inner_layout();
+      }
       return;
     }
     // Each cell of a file gets the marks and the status of the
