@@ -1862,8 +1862,9 @@ function code_query(code, ext, name) {
 }
 
 /**
- * New URL for opening the playground with some code, shown as `view`
- * says if given (see attrs_view_query)
+ * New URL for opening the playground with some code, with the layout
+ * (pane selection, etc.) given by `view`, if provided (see
+ * attrs_view_query)
  */
 function playground_URL(code,ext,name,view) {
   let url = urlPREFIX+'/playground/index.html'; /* no vers */
@@ -1909,12 +1910,11 @@ function view_from_URL() {
 }
 
 /**
- * The query that returns the current playground layout (see
- * view_from_URL): panes and slide number if the preview is in slide
- * mode. Used to build links that preserve layout. Not returned:
- * presentation mode, nor the menus. Documents open always in
- * presentation mode; the layout is for what layout to return to when
- * leaving presentation mode.
+ * Returns the current playground layout (see view_from_URL): panes
+ * and slide number if the preview is in slide mode. Used to build
+ * links that preserve layout. Not returned: presentation mode, nor
+ * the menus. Documents open always in presentation mode; the layout
+ * is for what layout to return to when leaving presentation mode.
  */
 function view_query(pg) {
   const L = pg.vis.get('layout');
@@ -1925,11 +1925,11 @@ function view_query(pg) {
 }
 
 /**
- * The query that shows the playground opened from a cell as the
- * attributes of its block say: those written as the fields of the URL
- * (`layout=E,T`, `presentation=no`, see view_from_URL), in that order;
- * undefined if there are none. As runnable_url_opts/2 in lpdoc's
- * autodoc_runnable.pl and pg_code_url/4 in library(openpg).
+ * Shows the playground opened from a cell following what the
+ * attributes of its block indicate: those written as the fields of
+ * the URL (`layout=E,T`, `presentation=no`, see view_from_URL), in
+ * that order; undefined if there are none. As runnable_url_opts/2 in
+ * lpdoc's autodoc_runnable.pl and pg_code_url/4 in library(openpg).
  */
 function attrs_view_query(attrs) {
   const q = ['layout', 'presentation', 'menus', 'slides', 'page'].filter((k) => attrs[k] !== undefined)
