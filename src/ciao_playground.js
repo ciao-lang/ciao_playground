@@ -3334,13 +3334,35 @@ class DefaultCellData {
   /** Help footer */
   setup_help_footer(pg, base_el) {
     if (this.kind == 'exercise_runtests' || this.kind == 'exercise_exfilter' || this.kind == 'exercise_lptp') {
-      const el = btn('lpdoc-runnable-help', "Copy the solution", "&#9733; Show solution", () => {
-        let sol = this.solution;
-        (async() => {
-          await pg.set_code_and_process({str:sol,ext:'.pl'});
-        })();
+      // The solution is shown below, in an editor of its own (made the
+      // first time), so that the student can compare it with their code,
+      // and copy it into their editor if they want (which can be undone)
+      const help_el = elem_cn('div', 'lpdoc-runnable-solution');
+      const bar_el = elem_cn('div', 'lpdoc-runnable-solution-bar');
+      const sol_el = elem_cn('div', 'lpdoc-runnable-editor-container');
+      sol_el.style.display = 'none';
+      let sol_ed = null;
+      const show_el = btn('lpdoc-runnable-help', "Show the solution below", "&#9733; Show solution", () => {
+        const showing = sol_el.style.display === 'none';
+        sol_el.style.display = showing ? '' : 'none';
+        copy_el.style.display = showing ? '' : 'none';
+        show_el.innerHTML = showing ? "&#9733; Hide solution" : "&#9733; Show solution";
+        show_el.title = showing ? "Hide the solution" : "Show the solution below";
+        if (showing && sol_ed === null) {
+          sol_ed = create_pg_editor(sol_el, this.solution, file_ext_def['.pl'].kind, {autoresize: true});
+          sol_ed.set_read_only(true);
+        }
       });
-      pg.help_el = el;
+      const copy_el = btn('lpdoc-runnable-help', "Replace the code in the editor above with the solution (this can be undone in that editor)",
+                          "Copy to the editor", () => {
+        pg.set_code_and_process({str: this.solution, ext: '.pl', undoable: true}).then(() => {});
+      });
+      copy_el.style.display = 'none';
+      bar_el.appendChild(show_el);
+      bar_el.appendChild(copy_el);
+      help_el.appendChild(bar_el);
+      help_el.appendChild(sol_el);
+      pg.help_el = help_el;
       base_el.appendChild(pg.help_el);
     }
   }
