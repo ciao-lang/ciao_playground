@@ -129,6 +129,7 @@ site_copy_files :-
     site_glob_cp(ciao_playground, 'src', '*.html', '/playground'),
     site_glob_cp(ciao_playground, 'src/mo', 'ciao-language.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
     site_glob_cp(ciao_playground, 'src/mo', 'ciao-toplevel-language.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
+    site_glob_cp(ciao_playground, 'src/mo', 'lpdoc-markdown-language.js', '/playground/js/syntax'), % TODO: only for Monaco, not codemirror
     site_glob_cp(ciao_playground, 'src/css', '*.css', '/playground/css'),
     site_glob_cp(ciao_playground, 'src/images', '*.png', '/playground/images'),
     site_glob_cp(ciao_playground, 'src/images', '*.svg', '/playground/images'),

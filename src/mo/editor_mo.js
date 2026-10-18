@@ -23,6 +23,7 @@ window.require = { paths: { vs: urlPREFIX+'/node_modules/monaco-editor/min/vs' }
   // Ciao syntax for monaco
   importScript(res_URL('/playground/js/syntax/ciao-language.js'));
   importScript(res_URL('/playground/js/syntax/ciao-toplevel-language.js'));
+  importScript(res_URL('/playground/js/syntax/lpdoc-markdown-language.js'));
 })();
 
 // ---------------------------------------------------------------------------
@@ -497,7 +498,7 @@ export function editor_update_theme() {
 
 function editor_kind_to_lang(kind) {
   if (kind == 'markdown') {
-    return 'markdown';
+    return 'lpdoc-markdown';
   } else if (kind == 'prolog') {
     return 'ciao-prolog';
   } else {
