@@ -1817,6 +1817,9 @@ function setup_advanced_buttons(menu, pg, menu_el) {
     const adv_button = menu.keyed_dropdown(pg, menu_el, "Advanced actions",
                                            elem_from_str("<span>&#x22EF;</span>"), // "More..."
                                            adv_list);
+    if (adv_list.length > 1 && adv_list[adv_list.length - 1].k === 'browse_analysis_opts') { // (the options, apart)
+      adv_button.get_item('browse_analysis_opts').el.classList.add('dropdown-sep');
+    }
     menu.update_hooks.push({ el: adv_button.btn_el, hook: (el) => {
       el.style.display = ( pg.cell_data.file_def().more_menu ? 'block' : 'none' );
     } });
