@@ -305,3 +305,13 @@ body.pg-full {
     font-size: 15px;
   }
 }
+
+/* The keys of a menu item (see keyed_dropdown), and a line above a group of items */
+.dropdown-key {
+    float: right;
+    margin-left: 2em;
+    opacity: 0.6;
+}
+.dropdown-sep {
+    border-top: 1px solid var(--border);
+}

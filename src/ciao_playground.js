@@ -41,6 +41,7 @@ const playgroundCfg_defaults = {
   has_share_button: true,
   //
   has_layout_button: true,
+  has_edit_button: true,
   has_examples_button: true,
   window_layout: ['E','T'],
   doc_window_layout: ['E','Pt'], // (for a document, see mode_layout)
@@ -74,6 +75,7 @@ const playgroundCfg_defaults = {
 var miniPlaygroundCfg = {
   with_header: false,
   has_new_button: false,
+  has_edit_button: false,
   has_ext_mode_button: false,
   has_file_button: false,
   //
@@ -156,7 +158,7 @@ globalThis.ToplevelProc = ToplevelProc; // TODO: required by multi.html; remove 
 // * Editor component
 
 // (EDITOR defined in ciao_playground.hooks.pl)
-import { create_pg_editor, editor_update_theme } from 'EDITOR';
+import { create_pg_editor, editor_update_theme, use_key_bindings, key_bindings_in_use } from 'EDITOR';
 
 // (COLLAB defined in ciao_playground.hooks.pl)
 import { can_do_collab } from 'COLLAB';
@@ -567,6 +569,20 @@ class PGCell {
    *  preview, and has no use for the toplevel, where code is run */
   mode_layout() {
     return this.cell_data.is_doc() ? this.pgCfg.doc_window_layout : this.pgCfg.window_layout;
+  }
+
+  /** The editor that the Edit menu works on: that of the toplevel if it
+   *  had the focus last, else that of the code */
+  edit_target() {
+    return (this.last_pane === 'T' && this.toplevel !== null) ? this.toplevel.editor : this.editor;
+  }
+
+  /** Use the set of key bindings `name` ('emacs' or 'system'), from
+   *  now on also in the pages of the site (see use_key_bindings) */
+  set_key_bindings(name) {
+    pers_set_key_bindings(name);
+    use_key_bindings(name);
+    this.menu.relabel_keys();
   }
 
   /** Show again the panes that the URL gives (see view_from_URL): the
@@ -1005,10 +1021,10 @@ class PGCell {
 
   /* (bindings must be set for every editor component) */
   add_bindings_to_editor(editor) {
-    // Save file to local file-system (C-x C-s)
-    editor.set_key("C-x C-s", () => { this.download_file(); }); // like 'save' button
-    // Go to the other window (C-x o)
-    editor.set_key("C-x o", () => { this.change_focus(); });
+    // Save file to local file-system
+    set_command_keys(editor, 'save', () => { this.download_file(); }); // like 'save' button
+    // Go to the other window
+    set_command_keys(editor, 'other_area', () => { this.change_focus(); });
     // Other menu bindings
     this.menu.add_bindings(editor);
   }
@@ -1780,30 +1796,27 @@ async function show_text_preview(pg, d, kind) {
 function setup_advanced_buttons(menu, pg, menu_el) {
   const adv_list = [];
   if (pg.pgCfg.has_run_tests_button) {
-    adv_list.push({ k:'test', n:'Run tests (if any) (C-c u)', a:run_tests });
-    menu.reg_binding("C-c u", () => { run_tests(pg).then(() => {}); });
+    adv_list.push({ k:'test', n:'Run tests (if any)', kb:'test', a:run_tests });
+    menu.reg_binding('test', () => { run_tests(pg).then(() => {}); });
   }
   if (pg.pgCfg.has_acheck_button) {
-    adv_list.push({ k:'acheck', n:'Analyze and check assertions (C-c V)', a:acheck });
-    menu.reg_binding("C-c S-v", () => { acheck(pg).then(() => {}); });
+    adv_list.push({ k:'acheck', n:'Analyze and check assertions', kb:'acheck', a:acheck });
+    menu.reg_binding('acheck', () => { acheck(pg).then(() => {}); });
   }
   if (pg.pgCfg.has_acheck_button) {
     adv_list.push({ k:'acheck_output', n:'Analyze and check assertions (w/output)', a:acheck_output });
   }
   if (pg.pgCfg.has_spec_button) {
-    adv_list.push({ k:'spec', n:'Specialize code (C-c O)', a:spec_preview });
+    adv_list.push({ k:'spec', n:'Specialize code', kb:'spec', a:spec_preview });
+    menu.reg_binding('spec', () => { spec_preview(pg).then(() => {}); });
   }
   if (pg.pgCfg.has_browse_analysis_opts_button) {
     adv_list.push({ k:'browse_analysis_opts', n:'Browse analysis/checking/optimizing options', a:browse_analysis_opts });
   }
   if (adv_list.length > 0) {
-    const adv_button =
-          btn_dropdown_act(pg, menu_el,
-                           "Advanced actions",
-                           elem_from_str("<span>&#x22EF;</span>"), // "More..."
-                           adv_list);
-    adv_button.btn_el.classList.add('menu-button');
-    adv_button.btn_el.style.height = '100%';
+    const adv_button = menu.keyed_dropdown(pg, menu_el, "Advanced actions",
+                                           elem_from_str("<span>&#x22EF;</span>"), // "More..."
+                                           adv_list);
     menu.update_hooks.push({ el: adv_button.btn_el, hook: (el) => {
       el.style.display = ( pg.cell_data.file_def().more_menu ? 'block' : 'none' );
     } });
@@ -2083,6 +2096,83 @@ async function fetch_from_local(p) {
 }
 
 // ---------------------------------------------------------------------------
+// * Sets of key bindings
+
+/** The keys of the playground's commands in each set of key bindings
+ *  (see use_key_bindings in editor_mo.js, and tr_key for the names), or
+ *  none (null) */
+const command_keys = {
+  save:       { emacs: "C-x C-s", system: "Mod-s" },
+  other_area: { emacs: "C-x o",   system: null },
+  load:       { emacs: "C-c l",   system: "Mod-RET" },
+  doc:        { emacs: "C-c S-d", system: "Mod-S-RET" },
+  debug:      { emacs: "C-c d",   system: "Mod-S-d" },
+  test:       { emacs: "C-c u",   system: "Mod-S-e" },
+  acheck:     { emacs: "C-c S-v", system: "Mod-S-a" },
+  spec:       { emacs: "C-c S-o", system: "Mod-S-o" },
+  abort:      { emacs: "C-c C-c", system: "ESC" } // (in the toplevel)
+};
+
+/** The keys `kb` of a command: a name in command_keys, an object as
+ *  those, or a key of the Emacs set only */
+function keys_of(kb) {
+  if (typeof kb !== 'string') return kb;
+  return command_keys[kb] ?? { emacs: kb, system: null };
+}
+
+/** The name of the system the playground runs on, for its key bindings */
+function system_name(platform = navigator.platform || '', ua = navigator.userAgent || '') {
+  if (/Mac/.test(platform)) return 'macOS';
+  if (/iPhone|iPad/.test(platform)) return 'iOS';
+  if (/Win/.test(platform)) return 'Windows';
+  if (/CrOS/.test(ua)) return 'ChromeOS';
+  if (/Android/.test(ua)) return 'Android';
+  if (/Linux|X11/.test(platform + ' ' + ua)) return 'GNU/Linux';
+  return 'System';
+}
+
+/** How the key `k` of the set `set` is shown: as in Emacs for those of
+ *  the Emacs set (C-c D for C-c S-d), else as on the system (⇧⌘D on
+ *  a Mac, Ctrl+Shift+D elsewhere) */
+function key_label(k, set, mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+  if (set === 'emacs' && !k.includes('Mod')) return k.replace(/\bS-([a-z])\b/g, (m, c) => c.toUpperCase());
+  const names = mac ? { RET: '↩', ESC: 'Esc', DEL: '⌫', SPC: 'Space' }
+                    : { RET: 'Enter', ESC: 'Esc', DEL: 'Backspace', SPC: 'Space' };
+  return k.split(' ').map((part) => {
+    const mods = part.split('-');
+    let key = mods.pop();
+    key = names[key] ?? key.toUpperCase();
+    if (mac) {
+      const sym = { C: '⌃', M: '⌥', S: '⇧', Mod: '⌘' };
+      return ['C', 'M', 'S', 'Mod'].filter((m) => mods.includes(m)).map((m) => sym[m]).join('') + key;
+    }
+    const name = { C: 'Ctrl', M: 'Alt', S: 'Shift', Mod: 'Ctrl' };
+    return [...['Mod', 'C', 'M', 'S'].filter((m) => mods.includes(m)).map((m) => name[m]), key].join('+');
+  }).join(' ');
+}
+
+/** The key of `kb` (see keys_of) in the set in use, as shown; null if none */
+function shown_key(kb) {
+  const set = key_bindings_in_use();
+  const k = keys_of(kb)[set];
+  return (k === null || k === undefined) ? null : key_label(k, set);
+}
+
+/** The text `title` of a button, with the key of `kb` in the set in use */
+function title_with_key(title, kb) {
+  const k = shown_key(kb);
+  return k === null ? title : `${title} (${k})`;
+}
+
+/** Bind in `editor` the keys of `kb` (see keys_of), each in its set, to `action` */
+function set_command_keys(editor, kb, action, when) {
+  const keys = keys_of(kb);
+  for (const set of ['emacs', 'system']) {
+    if (keys[set] !== null && keys[set] !== undefined) editor.set_key(keys[set], action, when, set);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // * Menus and bindings
 
 import { Modal, btn_dropdown_act } from './ui_aux.js';
@@ -2093,6 +2183,7 @@ class PGMenu {
     this.menu_el = null;
     this.key_bindings = [];
     this.update_hooks = [];
+    this.keys_hooks = []; // (to show the keys of the set of key bindings in use, see relabel_keys)
   }
   setup(pg, base_el) {
     if (pg.is_R) {
@@ -2109,6 +2200,7 @@ class PGMenu {
     // (create/file options)
     if (pg.pgCfg.has_new_button) this.#setup_new_button(pg, menu_el);
     if (pg.pgCfg.has_file_button) this.#setup_file_button(pg, menu_el);
+    if (pg.pgCfg.has_edit_button) this.#setup_edit_button(pg, menu_el);
     if (pg.pgCfg.has_examples_button) this.#setup_examples_button(pg, menu_el);
     if (pg.pgCfg.has_ext_mode_button) this.#setup_ext_mode_button(pg, menu_el);
     // (actions)
@@ -2224,16 +2316,40 @@ class PGMenu {
                   });
     new_list.push({ k:'save',
                     n:'Save locally (download)',
+                    kb:'save',
                     a:(async(pg) => { return await pg.download_file() })
                   });
-    const new_button =
-          btn_dropdown_act(pg, menu_el,
-                           "Load, save, or reset files in editor area",
-                           elem_from_str("<span>File</span>"),
-                           new_list);
-    new_button.btn_el.classList.add('menu-button');
-    new_button.btn_el.style.height = '100%';
+    this.keyed_dropdown(pg, menu_el, "Load, save, or reset files in editor area",
+                        elem_from_str("<span>File</span>"), new_list);
   };
+
+  #setup_edit_button(pg, menu_el) {
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    // (the keys of the system are Monaco's own)
+    const items = [
+      ['undo', "Undo", 'C-/', 'Mod-z'],
+      ['redo', "Redo", 'Mod-S-z', 'Mod-S-z'],
+      ['cut', "Cut", 'C-w', 'Mod-x'],
+      ['copy', "Copy", 'M-w', 'Mod-c'],
+      ['paste', "Paste", 'C-y', 'Mod-v'],
+      ['select_all', "Select all", 'C-x h', 'Mod-a'],
+      ['find', "Find", 'C-s', 'Mod-f'],
+      ['replace', "Replace", 'M-%', mac ? 'Mod-M-f' : 'Mod-h'],
+      ['goto_line', "Go to line", 'M-g g', 'C-g'],
+      ['comment', "Comment or uncomment lines", 'M-;', 'Mod-/']
+    ].map(([k, n, emacs, system]) => ({
+      k: k, n: n, kb: { emacs: emacs, system: system },
+      a: async (pg) => { pg.edit_target().edit_command(k); }
+    }));
+    items.push({ k:'keys_emacs', n:"Emacs key bindings",
+                 a: async (pg) => { pg.set_key_bindings('emacs'); } });
+    items.push({ k:'keys_system', n:`${system_name()} key bindings`,
+                 a: async (pg) => { pg.set_key_bindings('system'); } });
+    const d = this.keyed_dropdown(pg, menu_el, "Edit the code, and choose the key bindings",
+                                  elem_from_str("<span>Edit</span>"), items,
+                                  (k) => k === 'keys_' + key_bindings_in_use());
+    d.get_item('keys_emacs').el.classList.add('dropdown-sep');
+  }
 
   #setup_examples_button(pg, menu_el) {
     const examples_button =
@@ -2251,12 +2367,11 @@ class PGMenu {
   }
 
   #setup_load_button(pg, menu_el) { // Load into top level or generate ALD
-    const el = btn('menu-button',
-                   "Load code into top level or preview document (C-c l)",
-                   "Load &nbsp;&#9654",
+    const el = btn('menu-button', "", "Load &nbsp;&#9654",
                    () => { load_code(pg).then(() => {}); // TODO: use "async () => { ... }" instead?
     }); 
-    this.reg_binding("C-c l", () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
+    this.keyed_title(el, "Load code into top level or preview document", 'load');
+    this.reg_binding('load', () => { load_code(pg).then(() => {}); }); // TODO: use .catch(err => console.log(err))
     this.update_hooks.push({ el: el, hook: (el) => {
       el.style.display = ( pg.cell_data.file_def().load_menu ? 'block' : 'none' );
     } });
@@ -2278,20 +2393,18 @@ class PGMenu {
   }
   
   #setup_doc_button(pg, menu_el) { // Preview documentation
-    const el = btn('menu-button',
-                   "Generate and preview documentation (C-c D)",
-                   "&#128214;",
+    const el = btn('menu-button', "", "&#128214;",
                    () => { gen_doc_preview(pg).then(() => {})} ); // TODO: use "async () => { ... }" instead?
-    this.reg_binding("C-c S-d", () => { gen_doc_preview(pg).then(() => {}); });
+    this.keyed_title(el, "Generate and preview documentation", 'doc');
+    this.reg_binding('doc', () => { gen_doc_preview(pg).then(() => {}); });
     menu_el.appendChild(el);
   }
 
   #setup_debug_button(pg, menu_el) { // Debug
-    const el = btn('menu-button',
-                   "Debug code (C-c d)",
-                   "&#x1F41E;",
+    const el = btn('menu-button', "", "&#x1F41E;",
                    () => { debug(pg).then(() => {})} ); // TODO: use "async () => { ... }" instead?
-    this.reg_binding("C-c d", () => { debug(pg).then(() => {}); });
+    this.keyed_title(el, "Debug code", 'debug');
+    this.reg_binding('debug', () => { debug(pg).then(() => {}); });
     this.update_hooks.push({ el: el, hook: (el) => {
       el.style.display = ( pg.cell_data.file_def().debug_menu ? 'block' : 'none' );
     } });
@@ -2378,14 +2491,45 @@ class PGMenu {
 
   // ---------------------------------------------------------------------------
 
-  // Register a key binding (for future use in editor components)
-  reg_binding(key, action) {
-    this.key_bindings.push({ key: key, action: action });
+  // Register the keys `kb` (see keys_of) of a command (for future use in editor components)
+  reg_binding(kb, action) {
+    this.key_bindings.push({ kb: kb, action: action });
   }
 
   // Setup all registered key bindings in the editor
   add_bindings(editor) {
-    this.key_bindings.forEach( ({ key, action }) => editor.set_key(key, action) );
+    this.key_bindings.forEach( ({ kb, action }) => set_command_keys(editor, kb, action) );
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /** A dropdown menu of `items`, each shown with the keys of its `kb`
+   *  (see keys_of) in the set of key bindings in use, and with a mark if
+   *  `marked` is given and says so of its k */
+  keyed_dropdown(pg, menu_el, title, text_el, items, marked) {
+    const d = btn_dropdown_act(pg, menu_el, title, text_el, items);
+    d.btn_el.classList.add('menu-button');
+    d.btn_el.style.height = '100%';
+    const show = () => d.relabel((item) => {
+      const k = (item.kb === undefined) ? null : shown_key(item.kb);
+      return (marked === undefined ? '' : `<span class='dropdown-mark'>${marked(item.k) ? '&#10004;' : '&nbsp;'}</span> `) +
+        item.n + (k === null ? '' : `<span class='dropdown-key'>${k}</span>`);
+    });
+    show();
+    this.keys_hooks.push(show);
+    return d;
+  }
+
+  /** Give the button `el` the title `title`, with the keys of `kb` */
+  keyed_title(el, title, kb) {
+    const show = () => { el.title = title_with_key(title, kb); };
+    show();
+    this.keys_hooks.push(show);
+  }
+
+  /** Show the keys of the set of key bindings in use */
+  relabel_keys() {
+    this.keys_hooks.forEach((show) => show());
   }
 }
 
@@ -3014,26 +3158,26 @@ class Comint {
     if (this.with_prompt) {
       [ 
         ["UP", () => { this.#ring_up(); }], // Ring up (up arrow)
-        ["C-p", () => { this.#ring_up(); }], // Ring up (C-p)
+        ["C-p", () => { this.#ring_up(); }, 'emacs'], // Ring up (C-p)
         ["DOWN", () => { this.#ring_down(); }], // Ring down (down arrow)
-        ["C-n", () => { this.#ring_down(); }], // Ring down (C-n)
-        ["C-l", () => { this.clear_text_above(); }], // Clean screen (C-l)
-        ["C-a", () => { this.#treat_line_start(); }], // Move cursor to the beginning of line, avoid the prompt
+        ["C-n", () => { this.#ring_down(); }, 'emacs'], // Ring down (C-n)
+        ["C-l", () => { this.clear_text_above(); }, 'emacs'], // Clean screen (C-l)
+        ["C-a", () => { this.#treat_line_start(); }, 'emacs'], // Move cursor to the beginning of line, avoid the prompt
         ["LEFT", () => { this.#treat_left_arrow(); }], // Move left, avoid the prompt
         ["RET", () => { this.treat_enter().then(() => {}); }] // Treat the enter binding to run the written query (Enter)
-      ].forEach(([key, handler]) => this.editor.set_key(key, handler));
+      ].forEach(([key, handler, set]) => this.editor.set_key(key, handler, undefined, set));
       // Other playground commands
       this.pg.add_bindings_to_editor(this.editor);
     }
 
-    // Abort running query (C-c C-c)
-    this.editor.set_key("C-c C-c", () => {
+    // Abort running query (C-c C-c, or Esc with the keys of the system)
+    set_command_keys(this.editor, 'abort', () => {
       const cproc = this.pg.cproc;
       if (cproc.state === QueryState.RUNNING) {
-        this.display('C-c C-c\n');
+        this.display(shown_key('abort') + '\n');
         cproc.abort().then(() => {});
       }
-    });
+    }, '!suggestWidgetVisible && !findWidgetVisible');
   }
 
   /* ---------------------------------------------------------------------- */
@@ -3180,6 +3324,26 @@ function pers_get_code(pgCfg) {
 }
 
 /** The header and the menus were left hidden (see toggle_top) */
+/** The set of key bindings chosen (see use_key_bindings), for all the
+ *  pages of the site, so not under the storage_key of the playground */
+function pers_get_key_bindings() {
+  try {
+    const v = window.localStorage.getItem("ciao_playground.key_bindings");
+    if (v === 'emacs' || v === 'system') return v;
+  } catch (e) {
+    // (as not chosen)
+  }
+  return key_bindings_in_use(); // (that of the platform)
+}
+
+function pers_set_key_bindings(name) {
+  try {
+    window.localStorage.setItem("ciao_playground.key_bindings", name);
+  } catch (e) {
+    // Swallow up any security exceptions...
+  }
+}
+
 function pers_get_top_hidden(pgCfg) {
   const k = pgCfg.storage_key;
   if (k === null) return false;
@@ -3983,6 +4147,7 @@ window.onload = function () {
     var pgset = new PGSet();
     pgset.attach_main_doc(main_doc);
     const base_el = document.body;
+    use_key_bindings(pers_get_key_bindings()); // (before the editors are made)
     (async() => {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
         pgset.setup_runnable(base_el);

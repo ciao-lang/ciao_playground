@@ -749,5 +749,39 @@ section('messages with no lines, in the full playground');
      qs.map(([q]) => q), ['doc_cmd', 'doc_cmd']);
 }
 
+section('the keys of the commands, in each set of key bindings');
+{
+  const from = src.indexOf('const command_keys = {');
+  const ck = src.slice(from, src.indexOf('\n};', from) + 3);
+  let in_use = 'emacs';
+  const K = load(ck + '\n' + ['system_name', 'keys_of', 'key_label', 'shown_key', 'title_with_key'].map(fun).join('\n'),
+                 { key_bindings_in_use: () => in_use, navigator: { platform: 'MacIntel' } },
+                 ['command_keys', 'system_name', 'keys_of', 'key_label', 'shown_key', 'title_with_key']);
+  eq('the keys of the system are named after it',
+     [['MacIntel', ''], ['Win32', ''], ['Linux x86_64', 'Mozilla/5.0 (X11; Linux x86_64)'],
+      ['Linux x86_64', 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)'], ['Linux armv8l', 'Mozilla/5.0 (Linux; Android 14)'],
+      ['iPad', ''], ['', '']].map(([p, ua]) => K.system_name(p, ua)),
+     ['macOS', 'Windows', 'GNU/Linux', 'ChromeOS', 'Android', 'iOS', 'System']);
+  eq('an Emacs key is shown as in Emacs, a shifted letter in capitals',
+     ['C-c S-d', 'C-x C-s', 'M-g g', 'C-c i S-g'].map((k) => K.key_label(k, 'emacs')), ['C-c D', 'C-x C-s', 'M-g g', 'C-c i G']);
+  eq('a key of the system as on a Mac', ['Mod-S-RET', 'Mod-s', 'C-g', 'Mod-M-f', 'ESC'].map((k) => K.key_label(k, 'system', true)),
+     ['⇧⌘↩', '⌘S', '⌃G', '⌥⌘F', 'Esc']);
+  eq('and elsewhere', ['Mod-S-RET', 'Mod-h', 'C-g', 'ESC'].map((k) => K.key_label(k, 'system', false)),
+     ['Ctrl+Shift+Enter', 'Ctrl+H', 'Ctrl+G', 'Esc']);
+  eq('a key of the platform in the Emacs set is shown as such', K.key_label('Mod-S-z', 'emacs', true), '⇧⌘Z');
+  eq('a command has its keys in each set', K.keys_of('load'), { emacs: 'C-c l', system: 'Mod-RET' });
+  eq('a key alone is of the Emacs set only (as those of LPTP)', K.keys_of('C-c i s'), { emacs: 'C-c i s', system: null });
+  eq('every command says its key, or none, in both sets',
+     Object.values(K.command_keys).every((c) => 'emacs' in c && 'system' in c), true);
+  const clashes = (set) => { const ks = Object.values(K.command_keys).map((c) => c[set]).filter((k) => k !== null);
+                             return ks.filter((k, i) => ks.indexOf(k) !== i); };
+  eq('no two commands share a key in a set', [clashes('emacs'), clashes('system')], [[], []]);
+  eq('a title gives the key of the set in use', K.title_with_key('Load code', 'load'), 'Load code (C-c l)');
+  in_use = 'system';
+  eq('which changes with it', K.title_with_key('Load code', 'load'), 'Load code (⌘↩)');
+  eq('and says none if there is none', [K.title_with_key('Other area', 'other_area'), K.shown_key('C-c i s')],
+     ['Other area', null]);
+}
+
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

@@ -155,25 +155,27 @@ function insert_by_clause_at_cursor(editor, content) {
 
 // ---------------------------------------------------------------------------
 
-import { btn_dropdown_act } from './ui_aux.js';
 
 export function setup_lptp_buttons(menu, pg, menu_el) {
   const lptp_list = [];
   lptp_list.push({
     k: 'send_buffer',
-    n: 'Send buffer (C-c i s)',
+    n: 'Send buffer',
+    kb: "C-c i s",
     a: async () => await send_lptp_buffer(pg)});
   menu.reg_binding("C-c i s", () => { send_lptp_buffer(pg).then(() => {}); });
 
   lptp_list.push({
     k: 'get_buffer',
-    n: 'Get buffer (C-c i g)',
+    n: 'Get buffer',
+    kb: "C-c i g",
     a: async () => await get_lptp_buffer(pg)});
   menu.reg_binding("C-c i g", () => { get_lptp_buffer(pg).then(() => {}); });
 
   lptp_list.push({
     k: 'get_send_buffer',
-    n: 'Send and get buffer (C-c i G)',
+    n: 'Send and get buffer',
+    kb: "C-c i S-g",
     a: async () => {
       await send_lptp_buffer(pg);
       await get_lptp_buffer(pg);
@@ -198,41 +200,43 @@ export function setup_lptp_buttons(menu, pg, menu_el) {
   tactic_list.map(([tactic_name, shortcut]) => {
     lptp_list.push({
       k: `tactic_${tactic_name}`,
-      n: `Tactic: ${tactic_name} (${shortcut})`,
+      n: `Tactic: ${tactic_name}`,
+      kb: shortcut,
       a: async () => await lptp_tactic(pg, tactic_name)});
     menu.reg_binding(shortcut, () => { lptp_tactic(pg, tactic_name).then(() => {}); });
   });
 
   lptp_list.push({
     k: 'lptp_debug',
-    n: 'Debug (C-c i b)',
+    n: 'Debug',
+    kb: "C-c i b",
     a: async () => await lptp_tactic(pg, 'debug')});
   menu.reg_binding('C-c i b', () => { lptp_tactic(pg, 'debug').then(() => {}); });
 
   lptp_list.push({
     k: 'list_facts',
-    n: 'List facts (C-c i l)',
+    n: 'List facts',
+    kb: "C-c i l",
     a: async () => await list_lptp_facts(pg)});
   menu.reg_binding("C-c i l", () => { list_lptp_facts(pg).then(() => {}); });
 
   lptp_list.push({
     k: 'print_definition',
-    n: 'Print definition (C-c i d)',
+    n: 'Print definition',
+    kb: "C-c i d",
     a: async () => await print_lptp_definition(pg)});
   menu.reg_binding("C-c i d", () => { print_lptp_definition(pg).then(() => {}); });
 
   lptp_list.push({
     k: 'lptp_mark',
-    n: 'Mark formula (C-c i m)',
+    n: 'Mark formula',
+    kb: "C-c i m",
     a: async () => await lptp_mark(pg)});
   menu.reg_binding("C-c i m", () => { lptp_mark(pg).then(() => {}); });
 
-  const lptp_button = btn_dropdown_act(pg, menu_el,
-                                       "Lptp actions",
-                                       elem_from_str("<span>LPTP</span>"),
-                                       lptp_list);
-  lptp_button.btn_el.classList.add('menu-button');
-  lptp_button.btn_el.style.height = '100%';
+  // (shown with their keys, which are only in the Emacs set)
+  const lptp_button = menu.keyed_dropdown(pg, menu_el, "Lptp actions",
+                                          elem_from_str("<span>LPTP</span>"), lptp_list);
 
   menu.update_hooks.push({ el: lptp_button.btn_el, hook: (el) => {
     el.style.display = ( file_ext_def[pg.cell_data.ext].desc == 'code' ? 'block' : 'none' );

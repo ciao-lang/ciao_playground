@@ -310,15 +310,34 @@ Also, in modes that include the LPTP theorem prover:
 
 @section{Key bindings}
 
-Apart from the ones mentioned above, the playground supports other key
-bindings (including some of the most used in @apl{Emacs}). They are
-listed below, classified by functionality.
+The playground has two sets of key bindings, which can be chosen at
+the bottom of the @em{Edit} menu: @em{Emacs} key bindings, and the
+@em{OS} key bindings. The latter are those of the system the
+playground is running on, shown in the menu as @em{macOS},
+@em{Windows}, or @em{GNU/Linux} key bindings (e.g., @key{Cmd}-@key{c}
+and @key{Cmd}-@key{v} on a Mac, or @key{Ctrl}-@key{c} and
+@key{Ctrl}-@key{v} on Windows or GNU/Linux, to copy and paste). The
+Emacs ones are used by default on a Mac, where they do not get in the
+way of the OS ones, which use @key{Cmd}, and the OS ones
+elsewhere. The choice is kept by the browser, and also applies to the
+runnable code of the documents of the same site.
+
+The @em{Edit} menu has the most used editing commands, and the menus
+and buttons show the keys of their commands in the set in use. The
+rest are listed below, classified by functionality.
+
+On Windows or GNU/Linux, the Emacs key bindings use @key{Ctrl} for
+their @key{Ctrl} keys, so that the OS ones that use it (to copy,
+paste, etc.) are not available; and some of them, such as
+@key{Ctrl}-@key{n} or @key{Ctrl}-@key{w}, are kept by the browser for
+itself.
 
 @subsection{Editing key bindings}
 
-These commands and bindings are useful for editing and moving around in
-the editor area, top levels, etc. @key{Meta} is @key{Alt} (@key{Option}
-on a Mac).
+These commands and bindings, those of the Emacs set, are useful for
+editing and moving around in the editor area, top levels, etc. (with
+the OS key bindings, those of the system are used). @key{Meta} is
+@key{Alt} (@key{Option} on a Mac).
 
 Moving around:
 
@@ -333,6 +352,7 @@ Moving around:
   again, at the top; again, at the bottom.
 @item @key{Meta}-@key{g} + @key{g} - go to a line.
 @item @key{Ctrl}-@key{s}, @key{Ctrl}-@key{r} - search.
+@item @key{Meta}-@key{%} - search and replace.
 @end{itemize}
 
 The region:
@@ -379,17 +399,19 @@ Other editing:
   @key{Ctrl}-@key{l} - selected text to upper, lower case.
 @item @key{Meta}-@key{;} - comment/uncomment the current line or the selected lines.
 @item @key{Ctrl}-@key{/}, @key{Ctrl}-@key{_}, @key{Ctrl}-@key{x} + @key{u}, @key{Ctrl}-@key{z} - undo.
-@item @key{Ctrl}-@key{x} + @key{o} - move to another playground area.
 @end{itemize}
 
 @subsection{Code processing key bindings}
 
-These commands perform Ciao or filesystem-related actions: 
+These commands perform Ciao or filesystem-related actions, with the
+keys of the Emacs set and those of the OS set (with @key{Cmd} on a
+Mac, @key{Ctrl} elsewhere):
 
 @begin{itemize}
 
-@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{s} - save file (same as button).
-@item @key{Ctrl}-@key{c} + @key{l} - load code into top-level (same as button).
+@item @key{Ctrl}-@key{x} + @key{Ctrl}-@key{s}, or @key{Cmd}-@key{s} - save file (same as menu).
+@item @key{Ctrl}-@key{c} + @key{l}, or @key{Cmd}-@key{Enter} - load code into top-level (same as button).
+@item @key{Ctrl}-@key{x} + @key{o} - move to another playground area (Emacs set only).
 
 @end{itemize}
 
@@ -397,11 +419,11 @@ These commands perform actions on the source code:
 
 @begin{itemize}
 
-@item @key{Ctrl}-@key{c} + @key{d} - (un)debug source code (same as button). 
-@item @key{Ctrl}-@key{c} + @key{D} - preview documentation (same as button).
-@item @key{Ctrl}-@key{c} + @key{u} - run any tests in the source code (same as menu).
-@item @key{Ctrl}-@key{c} + @key{V} - analyze and check assertions in source code (same as menu).
-@item @key{Ctrl}-@key{c} + @key{O} - run specializer on source code (same as menu).
+@item @key{Ctrl}-@key{c} + @key{d}, or @key{Shift}-@key{Cmd}-@key{d} - (un)debug source code (same as button). 
+@item @key{Ctrl}-@key{c} + @key{D}, or @key{Shift}-@key{Cmd}-@key{Enter} - preview documentation (same as button).
+@item @key{Ctrl}-@key{c} + @key{u}, or @key{Shift}-@key{Cmd}-@key{e} - run any tests in the source code (same as menu).
+@item @key{Ctrl}-@key{c} + @key{V}, or @key{Shift}-@key{Cmd}-@key{a} - analyze and check assertions in source code (same as menu).
+@item @key{Ctrl}-@key{c} + @key{O}, or @key{Shift}-@key{Cmd}-@key{o} - run specializer on source code (same as menu).
 
 @end{itemize}
 
@@ -413,15 +435,15 @@ The top-level area includes some key bindings of its own:
 @begin{itemize}
 @item @tt{Up arrow} - previous query in history.
 @item @tt{Down arrow} - next query in history.
-@item @key{Ctrl}-@key{p} - previous query in history.
-@item @key{Ctrl}-@key{n} - next query in history.
-@item @key{Ctrl}-@key{c} - abort current query, if there is any
-running.
+@item @key{Ctrl}-@key{p} - previous query in history (Emacs set).
+@item @key{Ctrl}-@key{n} - next query in history (Emacs set).
+@item @key{Ctrl}-@key{c} + @key{Ctrl}-@key{c}, or @key{Esc} - abort
+the current query, if there is any running.
 @end{itemize}
 
 @begin{alert} 
 
-@key{Ctrl}-@key{c} fully terminates the Ciao worker executing the Ciao
+Aborting a query fully terminates the Ciao worker executing the Ciao
 process in the browser, so it may take some time to reload
 dependencies after aborting. The code present in the left (or top)
 window will be reloaded to the top-level.
@@ -429,6 +451,9 @@ window will be reloaded to the top-level.
 @end{alert}
 
 @section{Specific key bindings for LPTP}
+
+These are in the Emacs set only (with the OS key bindings, the
+commands are in the LPTP menu).
 
 @begin{itemize}
 

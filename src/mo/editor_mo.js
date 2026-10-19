@@ -63,8 +63,31 @@ class PGEditor {
   on_change_content(m) {
     this.ed.getModel().onDidChangeContent(m);
   }
-  set_key(k, m, when) { // (when: a further condition, as a context key expression)
-    this.ed.addCommandFocused(tr_key(k), m, when);
+  /** Do the editing command `name`, as from a menu: 'undo', 'redo', 'cut',
+   *  'copy', 'paste', 'select_all', 'find', 'replace', 'goto_line', or
+   *  'comment'; cut, copy and paste as their keys in the set in use do */
+  edit_command(name) {
+    this.ed.focus();
+    if (key_bindings === 'emacs' && name === 'cut') return this.kill_region();
+    if (key_bindings === 'emacs' && name === 'copy') return this.copy_region();
+    if (key_bindings === 'emacs' && name === 'paste') return this.yank();
+    if (name === 'paste') { // (from the clipboard, if the browser lets it be read, else what was last copied or cut here)
+      navigator.clipboard.readText().catch(() => kill_ring[0] ?? '').then((text) => {
+        if (text !== '') this.ed.trigger('menu', 'paste', { text: text });
+      });
+      return;
+    }
+    this.ed.trigger('menu', {
+      undo: 'undo', redo: 'redo',
+      cut: 'editor.action.clipboardCutAction', copy: 'editor.action.clipboardCopyAction',
+      paste: 'editor.action.clipboardPasteAction', select_all: 'editor.action.selectAll',
+      find: 'actions.find', replace: 'editor.action.startFindReplaceAction',
+      goto_line: 'editor.action.gotoLine', comment: 'editor.action.commentLine'
+    }[name], null);
+  }
+  set_key(k, m, when, set) { // (when: a further condition, as a context key expression;
+                              //  set: 'emacs' or 'system' if only in that set, see use_key_bindings)
+    this.ed.addCommandFocused(tr_key(k), m, when, set);
   }
   get_value() {
     return this.ed.getModel().getValue();
@@ -331,9 +354,31 @@ class PGEditor {
   }
 }
 
+// ---------------------------------------------------------------------------
+// * Sets of key bindings
+
+const is_mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+let key_bindings = is_mac ? 'emacs' : 'system'; // (see use_key_bindings)
+const key_bindings_ctxs = new Set(); // (of each editor, whether the Emacs set is in use)
+
+/** Use the set of key bindings `name` in the editors: 'emacs' (on a Mac
+ *  on top of those of the system, with Cmd, which they do not overlap)
+ *  or 'system' (those of the system, Monaco's) */
+export function use_key_bindings(name) {
+  key_bindings = name;
+  for (const c of key_bindings_ctxs) c.set(name === 'emacs');
+}
+export function key_bindings_in_use() {
+  return key_bindings;
+}
+
+// ---------------------------------------------------------------------------
+// * Key names (as in Emacs: C- is Ctrl, M- is Alt (Option), S- is Shift, and
+//   also Mod- for Cmd on a Mac and Ctrl elsewhere)
+
 var emacs_key_to_monaco = undefined;
 var emacs_modif_to_monaco = undefined;
-const emacs_shifted_key = { '<': ',', '>': '.', '_': '-', '@': '2' }; // (and the key they are on)
+const emacs_shifted_key = { '<': ',', '>': '.', '_': '-', '@': '2', '%': '5' }; // (and the key they are on)
 
 function ensure_init_key_tbl() {
   if (emacs_key_to_monaco !== undefined) return;
@@ -395,9 +440,10 @@ function ensure_init_key_tbl() {
     'F11': KC.F11,'F12': KC.F12
   };
   emacs_modif_to_monaco = {
-    'C': KM.WinCtrl,
+    'C': is_mac ? KM.WinCtrl : KM.CtrlCmd, // (WinCtrl is the Windows key elsewhere)
     'M': KM.Alt,
-    'S': KM.Shift
+    'S': KM.Shift,
+    'Mod': KM.CtrlCmd
   };
 }
 
@@ -518,11 +564,19 @@ export function create_pg_editor(container, text, kind, opts) {
   {
     // workaround regression in Monaco 0.32.0 https://github.com/microsoft/monaco-editor/issues/2947
     // This creates a context key that is enabled only when the editor is focused.
-    const focused_key_name = `__isEditorFocused-${pg_editor_num}`;
-    pg_editor_num++;
+    const n = pg_editor_num++;
+    const focused_key_name = `__isEditorFocused-${n}`;
     //
-    ed.addCommandFocused = (keybinding, handler, when) => {
-      return ed.addCommand(keybinding, handler, when === undefined ? focused_key_name : `${focused_key_name} && ${when}`);
+    // (and another one for the bindings of the Emacs set, on when it is in use)
+    const emacs_key_name = `__pgEmacsKeys-${n}`;
+    const emacs_ctx = ed.createContextKey(emacs_key_name, key_bindings === 'emacs');
+    key_bindings_ctxs.add(emacs_ctx);
+    ed.onDidDispose(() => key_bindings_ctxs.delete(emacs_ctx));
+    ed.addCommandFocused = (keybinding, handler, when, set) => {
+      let w = focused_key_name;
+      if (set !== undefined) w += (set === 'emacs' ? ' && ' : ' && !') + emacs_key_name;
+      if (when !== undefined) w += ` && ${when}`;
+      return ed.addCommand(keybinding, handler, w);
     };
     const ctxkey = ed.createContextKey(focused_key_name, false);
     ed.onDidBlurEditorWidget(() => ctxkey.set(false));
@@ -584,9 +638,10 @@ function editor_set_emacs_bindings(editor) {
     ["M-;", 'editor.action.commentLine'], // Comment line (M-;) // TODO: not the same as in emacs!
     ["M-g g", 'editor.action.gotoLine'], // Go to line (C-g, Monaco's, is Emacs' quit, see below)
     ["M-g M-g", 'editor.action.gotoLine'],
+    ["M-%", 'editor.action.startFindReplaceAction'], // Replace
   ].forEach(([key, handlerId]) => editor.set_key(key, () => {
     editor.ed.trigger('editor', handlerId);
-  }));
+  }, undefined, 'emacs'));
   editor_set_emacs_region_bindings(editor);
 }
 
@@ -615,8 +670,8 @@ function editor_set_emacs_region_bindings(editor) {
   const esc_when = `(${marked} || editorHasSelection) && !suggestWidgetVisible && !findWidgetVisible` +
         ' && !parameterHintsVisible && !renameInputVisible && !markersNavigationVisible';
   const key = (k, f, when) => {
-    editor.set_key(k, f, when);
-    if (k.startsWith('M-')) editor.set_key('ESC ' + k.slice(2), f, `${when} && ${esc_when}`); // (ESC as Meta)
+    editor.set_key(k, f, when, 'emacs');
+    if (k.startsWith('M-')) editor.set_key('ESC ' + k.slice(2), f, `${when} && ${esc_when}`, 'emacs'); // (ESC as Meta)
   };
   const trigger = (cmd) => ed.trigger('emacs', cmd);
   const collapse = () => {
@@ -688,6 +743,18 @@ function editor_set_emacs_region_bindings(editor) {
 
   // Kills and yanks
   const to_clipboard = (text) => { navigator.clipboard?.writeText(text).catch(() => {}); };
+  const push_kill = (text) => {
+    kill_ring.unshift(text);
+    if (kill_ring.length > kill_ring_max) kill_ring.pop();
+  };
+  // (also what is copied or cut otherwise, e.g., with Cmd-C, for a paste
+  // from the Edit menu when the browser does not let the clipboard be read)
+  const note_copy = () => {
+    const s = ed.getSelection();
+    if (s !== null && !s.isEmpty()) push_kill(ed.getModel().getValueInRange(s));
+  };
+  ed.getDomNode().addEventListener('copy', note_copy, true);
+  ed.getDomNode().addEventListener('cut', note_copy, true);
   // Replace `range` by `text` as one step to undo, with the cursor at the
   // end of what is put; returns its range
   const edit = (range, text) => {
@@ -709,8 +776,7 @@ function editor_set_emacs_region_bindings(editor) {
     if (follows && kill_ring.length > 0) {
       kill_ring[0] = backward ? text + kill_ring[0] : kill_ring[0] + text;
     } else {
-      kill_ring.unshift(text);
-      if (kill_ring.length > kill_ring_max) kill_ring.pop();
+      push_kill(text);
     }
     to_clipboard(kill_ring[0]);
     edit(range, '');
@@ -726,21 +792,22 @@ function editor_set_emacs_region_bindings(editor) {
     collapse();
     kill(monaco.Range.fromPositions(p, end), follows);
   }, writable);
-  key("C-w", () => { // kill the region
+  editor.kill_region = () => {
     const follows = (after_kill === now());
     const s = ed.getSelection();
     if (!s.isEmpty()) kill(s, follows, s.getDirection() === monaco.SelectionDirection.RTL);
-  }, writable);
-  key("M-w", () => { // copy the region
+  };
+  editor.copy_region = () => {
     const s = ed.getSelection();
     if (!s.isEmpty()) {
-      kill_ring.unshift(ed.getModel().getValueInRange(s));
-      if (kill_ring.length > kill_ring_max) kill_ring.pop();
+      push_kill(ed.getModel().getValueInRange(s));
       to_clipboard(kill_ring[0]);
     }
     deactivate();
     collapse();
-  }, text_focus);
+  };
+  key("C-w", editor.kill_region, writable);
+  key("M-w", editor.copy_region, text_focus);
   const kill_word = (cmd, backward) => {
     const follows = (after_kill === now());
     deactivate();
@@ -750,14 +817,15 @@ function editor_set_emacs_region_bindings(editor) {
   };
   key("M-d", () => kill_word('cursorWordEndRightSelect', false), writable);
   key("M-DEL", () => kill_word('cursorWordStartLeftSelect', true), writable);
-  key("C-y", () => { // yank the last kill (the mark is left where it starts)
-    if (kill_ring.length === 0) return;
+  editor.yank = () => { // yank the last kill (the mark is left where it starts)
+    if (kill_ring.length === 0 || ed.getOption(monaco.editor.EditorOption.readOnly)) return;
     deactivate();
     collapse();
     mark_pos = ed.getPosition();
     const range = edit(ed.getSelection(), kill_ring[0]);
     after_yank = { at: now(), range: range, i: 0 };
-  }, writable);
+  };
+  key("C-y", editor.yank, writable);
   key("M-y", () => { // replace what was just yanked by the kill before
     if (after_yank === null || after_yank.at !== now()) return;
     const i = (after_yank.i + 1) % kill_ring.length;
