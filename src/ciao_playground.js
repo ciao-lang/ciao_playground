@@ -4037,24 +4037,27 @@ cell_data_def.push({ // dynpreview regexp
   c: DynpreviewCellData
 });
 
+// In an exercise, the solution may come after other code (e.g., the
+// tests), which goes with the postamble (see exercise_postamble)
+
 cell_data_def.push({ //lptp exercises
   // This regex detects looks for a module declaration importing the package ciao_lptp and for the hint-soution structure similar to exfilter_exercise
-  e: /(.*?ciao_lptp\s*\(\s*ciao_lptp\s*\)[^)]*?\]\s*\)\..*?)^%![\s]*\\begin{hint}(.*?)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*?)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  e: /(.*?ciao_lptp\s*\(\s*ciao_lptp\s*\)[^)]*?\]\s*\)\..*?)^%![\s]*\\begin{hint}(.*?)^%![\s]*\\end{hint}(.*?)^%![\s]*\\begin{solution}(.*?)^%![\s]*\\end{solution}(.*)/sm,
   d: (m) => ({kind: 'exercise_lptp', ext: '.pl',
-	     preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4] ? m[4].trim() : ''}),
+	     preamble: m[1].trim(), focus: m[2].trim(), solution: m[4].trim(), postamble: exercise_postamble(m[3], m[5])}),
   c: DefaultCellData
 });
 
 cell_data_def.push({ // hint+solution
-  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}(.*?)^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}(.*)/sm,
   d: (m) => ({kind: 'exercise_runtests', ext: '.pl',
-      preamble: m[1].trim(), focus: m[2].trim(), solution: m[3].trim(), postamble: m[4].trim()}),
+      preamble: m[1].trim(), focus: m[2].trim(), solution: m[4].trim(), postamble: exercise_postamble(m[3], m[5])}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter exercises
-  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}[\s]*(.*)/sm,
+  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}(.*?)^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}(.*)/sm,
   d: (m) => ({kind: 'exercise_exfilter', ext: '.pl', opts: m[3].trim(),
-              preamble: m[1].trim(), focus: m[2].trim(), solution: m[4].trim(), postamble: m[5].trim()}),
+              preamble: m[1].trim(), focus: m[2].trim(), solution: m[5].trim(), postamble: exercise_postamble(m[4], m[6])}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter
@@ -4083,6 +4086,16 @@ cell_data_def.push({ // query regexp
   d: (m) => ({kind: 'query', query: m[1].trim()}),
   c: DefaultCellData
 });
+
+/**
+ * The postamble of an exercise: the code `between` its hint (or its
+ * options) and its solution, and the code `after` the solution, each
+ * without the blank lines around it, with a blank line between them.
+ * As cell/3 in lpdoc's autodoc_runnable.pl.
+ */
+function exercise_postamble(between, after) {
+  return [between, after].map((s) => s.trim()).filter((s) => s !== '').join('\n\n');
+}
 
 /**
  * Scan the attributes written after the language of a code block, as in

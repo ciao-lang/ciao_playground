@@ -277,6 +277,17 @@ eq('js without exec is not a jseval block', C.scan_dyncell('js', 'runnable', 'pg
 eq('exec in another language is not either', C.scan_dyncell('ciao', 'exec', PROG).kind, 'code');
 eq('an exercise is still recognized', cell('runnable', HINT).kind, 'exercise_runtests');
 eq('and keeps its options', cell('runnable filename=e.pl', HINT).attrs, { filename: 'e.pl' });
+const EXB = '%! \\begin{hint}\np(0).\n%! \\end{hint}\n\n:- test p(X) => (X = 1).\n\n%! \\begin{solution}\np(1).\n%! \\end{solution}\n\nq.\n';
+const exb = cell('runnable', EXB);
+eq('code between the hint and the solution (e.g., tests) still makes an exercise',
+   [exb.kind, exb.focus, exb.solution], ['exercise_runtests', 'p(0).', 'p(1).']);
+eq('that code goes with the rest of the cell, before what follows the solution',
+   exb.postamble, ':- test p(X) => (X = 1).\n\nq.');
+eq('the program its link loads is the one lpdoc links to in pdf (as in autodoc_runnable.test.pl)',
+   exb.complete_code('p(0).', true), 'p(0).\n\n% << end of focused code, next is postamble >>\n\n:- test p(X) => (X = 1).\n\nq.\n');
+const EXA = '%! \\begin{code}\np(a).\n%! \\end{code}\n%! \\begin{opts}\nV = shfr\n%! \\end{opts}\nr.\n%! \\begin{solution}\np(b).\n%! \\end{solution}\nq.\n';
+eq('likewise in an analysis exercise', [cell('runnable', EXA).kind, cell('runnable', EXA).postamble],
+   ['exercise_exfilter', 'r.\n\nq.']);
 eq('a block that starts with ?- is a query', cell('runnable', '?- app(X,Y,[1,2]).').kind, 'query');
 eq('after blank lines as well, as lpdoc does', cell('runnable', '\n  ?- p(X).\n').kind, 'query');
 eq('blanks and tabs before it too', cell('runnable', ' \t?- p(X).\n').kind, 'query');
