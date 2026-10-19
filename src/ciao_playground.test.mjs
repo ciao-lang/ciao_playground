@@ -804,7 +804,8 @@ section('help from the manuals (pg_doc.js)');
   // (a module of its own, read and loaded as the rest)
   const doc_src = readFileSync(join(dirname(SRC), 'pg_doc.js'), 'utf8').replace(/^export /gm, '');
   const D = load(doc_src, { urlPREFIX: '', fetch: null, DOMParser: null },
-                 ['index_entries', 'entries_for', 'completions', 'head_args', 'call_snippet', 'call_arity', 'first_sentence']);
+                 ['index_entries', 'entries_for', 'completions', 'head_args', 'call_snippet', 'call_arity', 'first_sentence',
+                  'code_blocks', 'code_at']);
   const manuals = [{ dir: 'ciao.html', index: { manual: 'ciao', fields: ['name', 'arity', 'kind', 'module', 'url', 'head', 'from'], entries: [
     ['append', 3, 'pred', 'classic_predicates', 'classic_predicates.html#append/3', null, 'lists'],
     ['append', 3, 'pred', 'lists', 'lists.html#append/3', 'append(Xs,Ys,Zs)', null],
@@ -842,6 +843,14 @@ section('help from the manuals (pg_doc.js)');
      ['Zs is Ys appended to Xs.', 'No end']);
   eq('a dot that does not end a sentence (e.g., in a number) is not its end',
      D.first_sentence('It is 3.14 or so. Then more.'), 'It is 3.14 or so.');
+  const DOC = ['\\title T', '', '```ciao {runnable}', 'p :- append(X, Y, Z).', '```', '', 'Text with append.', '',
+               '~~~', '```ciao', 'shown(as, text).', '```', '~~~', '', '```js', 'f();', '```', '', '```prolog', 'q.'];
+  eq('the blocks of Ciao code in a document: ``` ciao or prolog, with attributes or not, one not closed yet to the end',
+     D.code_blocks(DOC), [{ first: 4, last: 4 }, { first: 20, last: 20 }]);
+  eq('not those shown as text in a ~~~ block, nor those of other languages',
+     [D.code_at(DOC, 11), D.code_at(DOC, 16)], [null, null]);
+  eq('in a block, the code of all of them is given (for the names in it)', D.code_at(DOC, 4), 'p :- append(X, Y, Z).\nq.');
+  eq('not in the text, nor on a fence', [D.code_at(DOC, 7), D.code_at(DOC, 3)], [null, null]);
 }
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');

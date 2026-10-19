@@ -132,7 +132,7 @@ function splash_default_ext(pgCfg) {
 // * LPTP extension
 
 import { setup_lptp_buttons,  run_lptp_cell } from './pg_lptp.js';
-import { doc_index, completions, entries_for, call_snippet, call_arity, entry_doc } from './pg_doc.js';
+import { doc_index, completions, entries_for, call_snippet, call_arity, entry_doc, code_at } from './pg_doc.js';
 
 /* --------------------------------------------------------------------------- */
 
@@ -2128,6 +2128,7 @@ const doc_help = {
     return items;
   },
   resolve: async (entry) => doc_markdown(entry, await entry_doc(entry), []),
+  code_at: code_at,
   describe: async (name, rest) => {
     const es = await entries_of_call(name, rest);
     return (es.length === 0) ? null : doc_markdown(es[0], await entry_doc(es[0]), es.slice(1));

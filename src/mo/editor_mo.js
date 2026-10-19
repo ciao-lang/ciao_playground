@@ -608,11 +608,13 @@ let doc_providers = false; // (registered)
 
 /** Complete the names in the code and the toplevel, and describe them
  *  on hover, with `help`: completions(prefix, text) gives the names to
- *  offer for `prefix` in the text `text`, as {label, description,
+ *  offer for `prefix` in the code `text`, as {label, description,
  *  detail, insert (a snippet), kind, entry}; resolve(entry) the
  *  documentation of one (in Markdown); describe(name, rest) that of a
  *  name followed by the text `rest` (null if none). All of them give
- *  promises. */
+ *  promises. In a document, it is done in its code, as code_at(lines,
+ *  n) says: the code of the document (as text) if its line `n` is code,
+ *  null if not. */
 export function set_doc_help(help) {
   doc_help = help;
 }
@@ -622,12 +624,17 @@ function register_doc_providers() {
   doc_providers = true;
   const CK = monaco.languages.CompletionItemKind;
   const kinds = { pred: CK.Function, prop: CK.Property, regtype: CK.Class, decl: CK.Keyword, word: CK.Text };
-  for (const lang of ['ciao-prolog', 'toplevel']) {
+  // (the code of the text of a model, or null if `position` is not in it)
+  const code = (lang, model, position) =>
+        (lang === 'lpdoc-markdown') ? doc_help.code_at(model.getLinesContent(), position.lineNumber) : model.getValue();
+  for (const lang of ['ciao-prolog', 'toplevel', 'lpdoc-markdown']) {
     monaco.languages.registerCompletionItemProvider(lang, {
       provideCompletionItems: async (model, position) => {
+        const text = code(lang, model, position);
+        if (text === null) return { suggestions: [] };
         const w = model.getWordUntilPosition(position);
         const range = new monaco.Range(position.lineNumber, w.startColumn, position.lineNumber, w.endColumn);
-        const items = await doc_help.completions(w.word, model.getValue());
+        const items = await doc_help.completions(w.word, text);
         return { suggestions: items.map((it) => ({
           label: { label: it.label, description: it.description },
           kind: kinds[it.kind] ?? CK.Text, detail: it.detail, filterText: it.filter,
@@ -645,7 +652,7 @@ function register_doc_providers() {
     monaco.languages.registerHoverProvider(lang, {
       provideHover: async (model, position) => {
         const w = model.getWordAtPosition(position);
-        if (w === null) return null;
+        if (w === null || code(lang, model, position) === null) return null;
         const last = Math.min(model.getLineCount(), position.lineNumber + 20);
         const rest = model.getValueInRange(new monaco.Range(position.lineNumber, w.endColumn, last, model.getLineMaxColumn(last)));
         const md = await doc_help.describe(w.word, rest);

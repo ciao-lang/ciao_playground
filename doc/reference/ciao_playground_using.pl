@@ -406,7 +406,8 @@ Other editing:
 
 The elements that the manuals define (predicates, properties, regular
 types, declarations, libraries) are completed, and described, in the
-editor and in the top level:
+editor (when editing a document, in its blocks of Ciao code) and in
+the top level:
 
 @begin{itemize}
 @item Resting the mouse on a name shows its usage and a short

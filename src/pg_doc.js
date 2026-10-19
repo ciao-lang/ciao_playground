@@ -195,3 +195,37 @@ export function first_sentence(text) {
   const m = t.match(/^.*?[.!?](?=\s|$)/);
   return m === null ? t : m[0];
 }
+
+// ---------------------------------------------------------------------------
+// * Code in documents
+
+/** The blocks of Ciao code in the lines `lines` of a document
+ *  (lpdoc's Markdown), as {first, last}, the numbers (from 1) of
+ *  their first and last lines, without the fences. I.e., those fenced with
+ *  ``` and ciao or prolog as the language (e.g., ```ciao {runnable}). If
+ *  not closed yet (i.e., while being written) it goes to the end. The
+ *  lines of a block fenced with ~~~ are its text, as in the examples
+ *  of the manuals. */
+export function code_blocks(lines) {
+  const blocks = [];
+  let open = null; // ({fence, ciao, first})
+  lines.forEach((line, i) => {
+    const m = line.match(/^\s*(```|~~~)\s*([\w-]*)/);
+    if (open === null) {
+      if (m !== null) open = { fence: m[1], ciao: /^(ciao|prolog|ciao_runnable)$/.test(m[2]), first: i + 2 };
+    } else if (line.trim() === open.fence) {
+      if (open.ciao && i >= open.first) blocks.push({ first: open.first, last: i });
+      open = null;
+    }
+  });
+  if (open !== null && open.ciao && lines.length >= open.first) blocks.push({ first: open.first, last: lines.length });
+  return blocks;
+}
+
+/** If the line `n` of a document is in one of its blocks of Ciao code
+ *  (see code_blocks), the text of all of them; null if not */
+export function code_at(lines, n) {
+  const blocks = code_blocks(lines);
+  if (!blocks.some((b) => b.first <= n && n <= b.last)) return null;
+  return blocks.map((b) => lines.slice(b.first - 1, b.last).join('\n')).join('\n');
+}
