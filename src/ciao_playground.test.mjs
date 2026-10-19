@@ -776,11 +776,61 @@ section('the keys of the commands, in each set of key bindings');
   const clashes = (set) => { const ks = Object.values(K.command_keys).map((c) => c[set]).filter((k) => k !== null);
                              return ks.filter((k, i) => ks.indexOf(k) !== i); };
   eq('no two commands share a key in a set', [clashes('emacs'), clashes('system')], [[], []]);
+  // (the names that tr_key in editor_mo.js knows: a capital letter is S- and the letter)
+  const key_name = /^((C|M|S|Mod)-)*([a-z0-9]|[-=[\]\\;',./`<>_@%]|SPC|RET|LFD|ESC|DEL|BS|TAB|INS|HOME|END|PGUP|PGDN|LEFT|RIGHT|UP|DOWN|F[0-9]+)$/;
+  eq('every key is written with names that the editor knows',
+     Object.values(K.command_keys).flatMap((c) => [c.emacs, c.system]).filter((k) => k !== null)
+       .flatMap((k) => k.split(' ')).filter((part) => !key_name.test(part)), []);
   eq('a title gives the key of the set in use', K.title_with_key('Load code', 'load'), 'Load code (C-c l)');
   in_use = 'system';
   eq('which changes with it', K.title_with_key('Load code', 'load'), 'Load code (⌘↩)');
   eq('and says none if there is none', [K.title_with_key('Other area', 'other_area'), K.shown_key('C-c i s')],
      ['Other area', null]);
+}
+
+section('help from the manuals (pg_doc.js)');
+{
+  // (a module of its own, read and loaded as the rest)
+  const doc_src = readFileSync(join(dirname(SRC), 'pg_doc.js'), 'utf8').replace(/^export /gm, '');
+  const D = load(doc_src, { urlPREFIX: '', fetch: null, DOMParser: null },
+                 ['index_entries', 'entries_for', 'completions', 'head_args', 'call_snippet', 'call_arity', 'first_sentence']);
+  const manuals = [{ dir: 'ciao.html', index: { manual: 'ciao', fields: ['name', 'arity', 'kind', 'module', 'url', 'head', 'from'], entries: [
+    ['append', 3, 'pred', 'classic_predicates', 'classic_predicates.html#append/3', null, 'lists'],
+    ['append', 3, 'pred', 'lists', 'lists.html#append/3', 'append(Xs,Ys,Zs)', null],
+    ['append', 2, 'pred', 'llists', 'llists.html#append/2', null, null],
+    ['lists', null, 'lib', 'lists', 'lists.html', null, null],
+    ['apply', 2, 'pred', 'hiord', 'hiord.html#apply/2', 'apply(G,Args)', null]] } },
+                   { dir: 'lpdoc.html', index: { manual: 'lpdoc_ref_man', fields: ['name', 'arity', 'kind', 'module', 'url'], entries: [
+    ['doc', 2, 'decl', 'doccomments', 'doccomments.html#doc/2']] } }];
+  const es = D.index_entries(manuals, '/ciao/build/doc');
+  eq('the entries of the indices of the manuals, with their URLs made absolute, from the directory of each',
+     [es.length, es[1].url, es[1].manual, es[5].url], [6, '/ciao/build/doc/ciao.html/lists.html#append/3', 'ciao',
+                                                       '/ciao/build/doc/lpdoc.html/doccomments.html#doc/2']);
+  eq('which also names the manual (not its main module)', es[5].manual, 'lpdoc');
+  eq('a field that a manual does not give is null', [es[5].head, es[5].from], [null, null]);
+  eq('the entries for a name and arity, where it is defined before where it is reexported',
+     D.entries_for(es, 'append', 3).map((e) => e.module), ['lists', 'classic_predicates']);
+  eq('and of any arity', D.entries_for(es, 'append', null).map((e) => e.module), ['lists', 'llists', 'classic_predicates']);
+  const cs = D.completions(es, 'ap');
+  eq('completions: one for each name and arity of code, the best, with where else it is',
+     cs.map((c) => [c.name, c.arity, c.module, c.also]),
+     [['append', 3, 'lists', ['classic_predicates']], ['append', 2, 'llists', []], ['apply', 2, 'hiord', []]]);
+  eq('not libraries, which are not names in the code', D.completions(es, 'lis'), []);
+  eq('the arguments of a head', [D.head_args('append(Xs,Ys,Zs)'), D.head_args('f(g(A,B),[C,D])'), D.head_args('true')],
+     [['Xs', 'Ys', 'Zs'], ['g(A,B)', '[C,D]'], []]);
+  eq('what is inserted: the call, with its arguments to fill in',
+     D.call_snippet('append', 3, 'append(Xs,Ys,Zs)'), 'append(${1:Xs}, ${2:Ys}, ${3:Zs})');
+  eq('numbered if the head is not known, or does not agree with the arity',
+     [D.call_snippet('foo', 2, null), D.call_snippet('foo', 2, 'foo(X)')], ['foo(${1}, ${2})', 'foo(${1}, ${2})']);
+  eq('just the name for an atom', [D.call_snippet('nl', 0, null), D.call_snippet('lists', null, null)], ['nl', 'lists']);
+  eq('a $ or a } in an argument is escaped', D.call_snippet('f', 1, 'f($X})'), 'f(${1:\\$X\\}})');
+  eq('the arity of a call, from the text after the name',
+     ['(A, f(B, C), [D, E])', '(X)', '()', ' :- true', '(A, "a,b", \'c,d\', 0\',)', '(A, B'].map(D.call_arity),
+     [3, 1, 0, 0, 4, null]);
+  eq('the first sentence of a text', [D.first_sentence('Zs is Ys appended to Xs.  More here.'), D.first_sentence('No end')],
+     ['Zs is Ys appended to Xs.', 'No end']);
+  eq('a dot that does not end a sentence (e.g., in a number) is not its end',
+     D.first_sentence('It is 3.14 or so. Then more.'), 'It is 3.14 or so.');
 }
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');

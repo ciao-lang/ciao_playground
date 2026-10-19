@@ -117,7 +117,49 @@ site_build :-
     %   (it puts all resources together)
     site_copy_files,
     site_link_builddoc, % TODO: also done in ciao-serve, needed?
+    site_doc_index,
     site_link_npm_node_modules.
+
+:- use_module(ciaobld(config_common), [site_root_dir/1]).
+:- use_module(library(bundle/bundle_paths), [bundle_path/4]).
+:- use_module(library(pathnames), [path_concat/3]).
+:- use_module(library(system), [directory_files/2]).
+:- use_module(library(stream_utils), [file_to_string/2, string_to_file/2]).
+:- use_module(library(sort), [sort/2]).
+:- use_module(library(aggregates), [findall/3]).
+
+% What the manuals of the site define, for the completion of names and
+% the help in some of the editors: a list with the index.json of each
+% of them (written by lpdoc, see write_json_index/1 in
+% autodoc_html.pl), as {"dir": Dir, "index": Index}, with the
+% directory of the manual (named after its output, not after its main
+% module, as the index), as /playground/doc_index.json. The manuals
+% included are all those generated, as for the help of the Emacs mode.
+site_doc_index :-
+    DocDir = ~bundle_path(core, builddir, 'doc'),
+    ( file_exists(DocDir) -> directory_files(DocDir, Fs0) ; Fs0 = [] ),
+    sort(Fs0, Fs),
+    findall(Text, manual_index(DocDir, Fs, Text), Texts),
+    json_array(Texts, Index),
+    path_concat(~site_root_dir, 'playground/doc_index.json', File),
+    string_to_file(Index, File).
+
+manual_index(DocDir, Fs, Text) :-
+    member(F, Fs),
+    atom_concat(_, '.html', F),
+    path_concat(DocDir, F, Dir),
+    path_concat(Dir, 'index.json', File),
+    file_exists(File),
+    file_to_string(File, Index),
+    atom_codes(F, FS),
+    append("{\"dir\":\""||FS, "\",\"index\":"||Index1, Text),
+    append(Index, "}", Index1).
+
+json_array(Texts, "["||Index) :- json_items(Texts, Index).
+
+json_items([], "]").
+json_items([T], Index) :- !, append(T, "]", Index).
+json_items([T|Ts], Index) :- append(T, ","||Index0, Index), json_items(Ts, Index0).
 
 site_copy_files :-
     site_glob_cp(lpdoc, 'etc', '*.css', '/css'), % (for lpdoc.css) % TODO: better way?
@@ -182,7 +224,7 @@ site_copy_files :-
                  [cwd(~bundle_path(ciao_playground, 'src')), status(0)]).
 
 :- use_module(engine(messages_basic), [message/2]).
-:- use_module(library(lists), [append/3]).
+:- use_module(library(lists), [append/3, member/2]).
 
 % The code tested is kept to the syntax of node 14, the one in the CI
 % image (e.g., it has ?? and ?., but not ||=); an older one would only

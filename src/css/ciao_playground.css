@@ -315,3 +315,16 @@ body.pg-full {
 .dropdown-sep {
     border-top: 1px solid var(--border);
 }
+
+/* The manual entry of a name, in the preview (see show_doc_entry) */
+.pg-doc-help {
+    padding: 8px 12px;
+}
+.pg-doc-back {
+    font-size: 0.85em;
+}
+.pg-doc-from, .pg-doc-others {
+    font-size: 0.85em;
+    opacity: 0.75;
+    margin: 4px 0 8px 0;
+}

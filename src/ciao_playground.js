@@ -132,6 +132,7 @@ function splash_default_ext(pgCfg) {
 // * LPTP extension
 
 import { setup_lptp_buttons,  run_lptp_cell } from './pg_lptp.js';
+import { doc_index, completions, entries_for, call_snippet, call_arity, entry_doc } from './pg_doc.js';
 
 /* --------------------------------------------------------------------------- */
 
@@ -158,7 +159,7 @@ globalThis.ToplevelProc = ToplevelProc; // TODO: required by multi.html; remove 
 // * Editor component
 
 // (EDITOR defined in ciao_playground.hooks.pl)
-import { create_pg_editor, editor_update_theme, use_key_bindings, key_bindings_in_use } from 'EDITOR';
+import { create_pg_editor, editor_update_theme, use_key_bindings, key_bindings_in_use, set_doc_help } from 'EDITOR';
 
 // (COLLAB defined in ciao_playground.hooks.pl)
 import { can_do_collab } from 'COLLAB';
@@ -671,6 +672,7 @@ class PGCell {
 
   /** Close a pane (`k`: E, T or P), as unchecking it in the layout menu does */
   close_pane(k) {
+    if (k === 'P' && back_from_help(this)) return; // (a manual entry: back to what was there)
     const layout = this.vis.get('layout');
     const modif = (k !== 'P') ? k : (layout.p === 'tall') ? 'Pt' : (layout.p === 'wide') ? 'Pw' : 'P';
     layout.toggle(modif);
@@ -1025,6 +1027,9 @@ class PGCell {
     set_command_keys(editor, 'save', () => { this.download_file(); }); // like 'save' button
     // Go to the other window
     set_command_keys(editor, 'other_area', () => { this.change_focus(); });
+    // Complete a name, and its manual entry (see pg_doc.js)
+    set_command_keys(editor, 'complete', () => { editor.edit_command('complete'); });
+    set_command_keys(editor, 'help_name', () => { help_on_name(this, editor).then(() => {}); });
     // Other menu bindings
     this.menu.add_bindings(editor);
   }
@@ -2099,6 +2104,169 @@ async function fetch_from_local(p) {
 }
 
 // ---------------------------------------------------------------------------
+// * Help from the manuals (see pg_doc.js)
+
+const kind_text = { pred: 'predicate', prop: 'property', regtype: 'regular type',
+                    decl: 'declaration', modedef: 'mode', lib: 'library' };
+
+/** What the editors complete, and show on hover (see set_doc_help in
+ *  editor_mo.js) */
+const doc_help = {
+  completions: async (prefix, text) => {
+    const items = completions(await doc_index(), prefix).map((e) => ({
+      label: (e.arity === null) ? e.name : e.name + '/' + e.arity, description: e.module,
+      detail: entry_title(e), filter: e.name, insert: call_snippet(e.name, e.arity, e.head),
+      kind: e.kind, entry: e }));
+    // (and the names in the text, which Monaco offers on its own only
+    // when nothing else is offered)
+    const known = new Set(items.map((it) => it.filter));
+    for (const w of new Set(text.match(/\b[a-z][A-Za-z0-9_]*/g) ?? [])) {
+      if (w !== prefix && w.startsWith(prefix) && !known.has(w)) {
+        items.push({ label: w, description: '', detail: "in the text", filter: w, insert: w, kind: 'word' });
+      }
+    }
+    return items;
+  },
+  resolve: async (entry) => doc_markdown(entry, await entry_doc(entry), []),
+  describe: async (name, rest) => {
+    const es = await entries_of_call(name, rest);
+    return (es.length === 0) ? null : doc_markdown(es[0], await entry_doc(es[0]), es.slice(1));
+  }
+};
+
+/** What the entry `e` of the index is, and where it is documented */
+function entry_title(e) {
+  return (kind_text[e.kind] ?? e.kind) + ' in ' + e.module + (e.from === null ? '' : ' (from ' + e.from + ')');
+}
+
+/** The entries of the index for the name `name`, followed by the text
+ *  `rest` in the code: those with the arity of the call, if there are,
+ *  else those of any arity (e.g., the name of a library), the best first */
+async function entries_of_call(name, rest) {
+  const entries = await doc_index();
+  const arity = call_arity(rest);
+  const es = entries_for(entries, name, arity);
+  return (es.length > 0 || arity === null) ? es : entries_for(entries, name, null);
+}
+
+/** The documentation `doc` (see entry_doc) of the entry `e`, in
+ *  Markdown, with links to its manual page and to the `others` with the
+ *  same name */
+function doc_markdown(e, doc, others) {
+  const md_esc = (t) => t.replace(/[\\`*_[\]<>]/g, (c) => '\\' + c);
+  // (absolute: Monaco does not open a link that is only a path)
+  const link = (text, url) => '[' + md_esc(text) + '](' +
+        new URL(url, document.baseURI).href.replace(/[()]/g, (c) => encodeURIComponent(c)) + ')';
+  const heads = (doc.usages.length > 0) ? doc.usages
+        : [e.head ?? (e.arity === null ? e.name : e.name + '/' + e.arity)];
+  const md = [heads.map((h) => '`' + h.replace(/`/g, "'") + '`').join('  \n'),
+              '*' + (kind_text[e.kind] ?? e.kind) + '* in ' + link(e.module, e.url) +
+              (e.from === null ? '' : ', from `' + e.from + '`')];
+  if (doc.text !== '') md.push(md_esc(doc.text));
+  if (others.length > 0) {
+    md.push("Also: " + others.slice(0, 6).map((o) =>
+      link(((o.arity === null) ? o.name : o.name + '/' + o.arity) + ' in ' + o.module, o.url)).join(', '));
+  }
+  return md.join('\n\n');
+}
+
+/** Show in the preview the manual entry for the name at the cursor of
+ *  `editor` (asking for one if there is none) */
+async function help_on_name(pg, editor) {
+  const at = editor.name_at_cursor();
+  const name = at?.name ?? window.prompt("Manual entry for:");
+  if (name === null || name === '') return;
+  show_doc_entry(pg, name, await entries_of_call(name, at?.rest ?? ''), 0);
+}
+
+/** Show in the preview the manual entry `es[i]`, of the entries `es`
+ *  for the name `name`, with links to the others. What the preview
+ *  showed, if it was open, is kept, to go back to it (see
+ *  back_from_help) */
+async function show_doc_entry(pg, name, es, i) {
+  const preview = pg.preview_el;
+  if (!help_shown(pg)) {
+    pg.preview_back = (pg.vis.get('layout').p === false || preview.childNodes.length === 0) ? null
+      : { nodes: [...preview.childNodes], scroll: preview.scrollTop,
+          overflowX: preview.style.overflowX, overflowY: preview.style.overflowY };
+  }
+  pg.show_preview('tall');
+  preview.replaceChildren();
+  preview.style.overflowX = 'auto';
+  preview.style.overflowY = 'auto';
+  const main = elem_cn('div', 'lpdoc-main');
+  main.classList.add('pg-doc-help');
+  preview.appendChild(main);
+  pg.update_inner_layout();
+  if (!pg.preview_help_keys) { // (Esc, as the close button of the pane, see close_pane)
+    pg.preview_help_keys = true;
+    preview.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && help_shown(pg)) { ev.preventDefault(); pg.close_pane('P'); }
+    });
+  }
+  if (pg.close_els) {
+    pg.close_els['P'].title = (pg.preview_back === null) ? "Close the preview (it can be shown again from the layout menu)"
+      : "Back to what the preview showed";
+  }
+  const para = (cls, ...parts) => { // (text and links)
+    const p = elem_cn('div', cls);
+    for (const x of parts) p.append(x);
+    return p;
+  };
+  const link = (text, url) => { const a = elem_cn('a', ''); a.textContent = text; a.href = url; a.target = '_blank'; return a; };
+  if (es.length === 0) {
+    main.appendChild(para('pg-doc-from', 'No definition of ' + name + ' in the manuals.'));
+    return;
+  }
+  if (pg.preview_back !== null) {
+    const back = elem_cn('a', 'pg-doc-back');
+    back.textContent = "\u2190 Back";
+    back.title = "Back to what the preview showed (also Esc, or the close button of the pane)";
+    back.href = '#';
+    back.onclick = (ev) => { ev.preventDefault(); back_from_help(pg); };
+    main.appendChild(back);
+  }
+  const e = es[i];
+  main.appendChild(para('pg-doc-from', (kind_text[e.kind] ?? e.kind) + ' in ', link(e.module, e.url),
+                        ', in the ' + e.manual + ' manual' + (e.from === null ? '' : ' (reexported from ' + e.from + ')')));
+  const doc = await entry_doc(e);
+  main.appendChild(doc.block ?? para('', 'Its manual page could not be read: ', link(e.url, e.url)));
+  if (es.length > 1) {
+    const others = para('pg-doc-others', 'Other definitions of ' + name + ': ');
+    es.forEach((o, j) => {
+      if (j === i) return;
+      const a = link(((o.arity === null) ? o.name : o.name + '/' + o.arity) + ' in ' + o.module, o.url);
+      a.onclick = (ev) => { ev.preventDefault(); show_doc_entry(pg, name, es, j); };
+      others.append(a, ' ');
+    });
+    main.appendChild(others);
+  }
+}
+
+/** A manual entry is shown in the preview (see show_doc_entry) */
+function help_shown(pg) {
+  return pg.preview_el.querySelector(':scope > .pg-doc-help') !== null;
+}
+
+/** Leave the manual entry shown in the preview, for what the preview
+ *  showed before, if it showed something; false if there is nothing
+ *  to go back to (e.g., it was closed) */
+function back_from_help(pg) {
+  if (!help_shown(pg)) return false;
+  const back = pg.preview_back;
+  pg.preview_back = null;
+  if (back === null || back === undefined) return false;
+  const preview = pg.preview_el;
+  preview.replaceChildren(...back.nodes);
+  preview.style.overflowX = back.overflowX;
+  preview.style.overflowY = back.overflowY;
+  preview.scrollTop = back.scroll;
+  if (pg.close_els) pg.close_els['P'].title = "Close the preview (it can be shown again from the layout menu)";
+  pg.update_inner_layout();
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // * Sets of key bindings
 
 /** The keys of the playground's commands in each set of key bindings
@@ -2113,6 +2281,8 @@ const command_keys = {
   test:       { emacs: "C-c u",   system: "Mod-S-e" },
   acheck:     { emacs: "C-c S-v", system: "Mod-S-a" },
   spec:       { emacs: "C-c S-o", system: "Mod-S-o" },
+  complete:   { emacs: "C-h C-i", system: "C-SPC" },   // (Monaco's, in the system set)
+  help_name:  { emacs: "C-h S-s", system: "S-F1" },
   abort:      { emacs: "C-c C-c", system: "ESC" } // (in the toplevel)
 };
 
@@ -2344,6 +2514,10 @@ class PGMenu {
       k: k, n: n, kb: { emacs: emacs, system: system },
       a: async (pg) => { pg.edit_target().edit_command(k); }
     }));
+    items.push({ k:'complete', n:"Complete the name", kb:'complete',
+                 a: async (pg) => { pg.edit_target().edit_command('complete'); } });
+    items.push({ k:'help_name', n:"Manual entry for the name", kb:'help_name',
+                 a: async (pg) => { await help_on_name(pg, pg.edit_target()); } });
     items.push({ k:'keys_emacs', n:"Emacs key bindings",
                  a: async (pg) => { pg.set_key_bindings('emacs'); } });
     items.push({ k:'keys_system', n:`${system_name()} key bindings`,
@@ -3166,6 +3340,7 @@ class Comint {
         ["C-n", () => { this.#ring_down(); }, 'emacs'], // Ring down (C-n)
         ["C-l", () => { this.clear_text_above(); }, 'emacs'], // Clean screen (C-l)
         ["C-a", () => { this.#treat_line_start(); }, 'emacs'], // Move cursor to the beginning of line, avoid the prompt
+        ["C-c C-i", () => { this.editor.edit_command('complete'); }, 'emacs'], // Complete a name (as in Emacs)
         ["LEFT", () => { this.#treat_left_arrow(); }], // Move left, avoid the prompt
         ["RET", () => { this.treat_enter().then(() => {}); }] // Treat the enter binding to run the written query (Enter)
       ].forEach(([key, handler, set]) => this.editor.set_key(key, handler, undefined, set));
@@ -4151,6 +4326,7 @@ window.onload = function () {
     pgset.attach_main_doc(main_doc);
     const base_el = document.body;
     use_key_bindings(pers_get_key_bindings()); // (before the editors are made)
+    set_doc_help(doc_help);
     (async() => {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
         pgset.setup_runnable(base_el);

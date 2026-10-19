@@ -391,7 +391,8 @@ Mac). With a region, each of the @key{Meta} keys can also be typed as
 Other editing:
 
 @begin{itemize}
-@item @key{Ctrl}-@key{d}, @key{Ctrl}-@key{h} - delete the character to the right, to the left.
+@item @key{Ctrl}-@key{d} - delete the character to the right (@key{Ctrl}-@key{h} begins the
+  help commands, see below).
 @item @key{Ctrl}-@key{t} - transpose the characters around the cursor.
 @item @key{Ctrl}-@key{o} - insert a line after the current position.
 @item @key{Ctrl}-@key{m} - insert a line below.
@@ -400,6 +401,31 @@ Other editing:
 @item @key{Meta}-@key{;} - comment/uncomment the current line or the selected lines.
 @item @key{Ctrl}-@key{/}, @key{Ctrl}-@key{_}, @key{Ctrl}-@key{x} + @key{u}, @key{Ctrl}-@key{z} - undo.
 @end{itemize}
+
+@subsection{Help from the manuals}
+
+The elements that the manuals define (predicates, properties, regular
+types, declarations, libraries) are completed, and described, in the
+editor and in the top level:
+
+@begin{itemize}
+@item Resting the mouse on a name shows its usage and a short
+  description, with a link to its manual page. For a call, the
+  definition with its number of arguments is chosen.
+@item @key{Ctrl}-@key{h} + @key{Ctrl}-@key{i} (@key{Ctrl}-@key{c} +
+  @key{Ctrl}-@key{i} in the top level), or @key{Ctrl}-@key{Space} with
+  the OS key bindings, completes the name being written. Choosing a
+  predicate writes it with its arguments, to be filled in (with
+  @key{Tab} to go from one to the next).
+@item @key{Ctrl}-@key{h} + @key{S}, or @key{Shift}-@key{F1} with the OS
+  key bindings, shows in the preview the manual entry for the name at
+  the cursor, with links to the other definitions of the same name.
+  What the preview showed before comes back with the @em{Back} link at
+  the top, @key{Esc}, or the close button of the pane.
+@end{itemize}
+
+The last two are also in the @em{Edit} menu. The manuals are those of
+the site from which the playground is served.
 
 @subsection{Code processing key bindings}
 

@@ -82,8 +82,20 @@ class PGEditor {
       cut: 'editor.action.clipboardCutAction', copy: 'editor.action.clipboardCopyAction',
       paste: 'editor.action.clipboardPasteAction', select_all: 'editor.action.selectAll',
       find: 'actions.find', replace: 'editor.action.startFindReplaceAction',
-      goto_line: 'editor.action.gotoLine', comment: 'editor.action.commentLine'
+      goto_line: 'editor.action.gotoLine', comment: 'editor.action.commentLine',
+      complete: 'editor.action.triggerSuggest'
     }[name], null);
+  }
+  /** The name at the cursor, and the text that follows it (some lines,
+   *  to tell the arity of a call); null if there is none */
+  name_at_cursor() {
+    const model = this.ed.getModel();
+    const pos = this.ed.getPosition();
+    const w = model.getWordAtPosition(pos);
+    if (w === null) return null;
+    const last = Math.min(model.getLineCount(), pos.lineNumber + 20);
+    const rest = model.getValueInRange(new monaco.Range(pos.lineNumber, w.endColumn, last, model.getLineMaxColumn(last)));
+    return { name: w.word, rest: rest };
   }
   set_key(k, m, when, set) { // (when: a further condition, as a context key expression;
                               //  set: 'emacs' or 'system' if only in that set, see use_key_bindings)
@@ -584,7 +596,65 @@ export function create_pg_editor(container, text, kind, opts) {
   }
   let editor = new PGEditor(ed);
   editor_set_emacs_bindings(editor);
+  register_doc_providers();
   return editor;
+}
+
+// ---------------------------------------------------------------------------
+// * Completion and hover from the manuals (see pg_doc.js)
+
+let doc_help = null;
+let doc_providers = false; // (registered)
+
+/** Complete the names in the code and the toplevel, and describe them
+ *  on hover, with `help`: completions(prefix, text) gives the names to
+ *  offer for `prefix` in the text `text`, as {label, description,
+ *  detail, insert (a snippet), kind, entry}; resolve(entry) the
+ *  documentation of one (in Markdown); describe(name, rest) that of a
+ *  name followed by the text `rest` (null if none). All of them give
+ *  promises. */
+export function set_doc_help(help) {
+  doc_help = help;
+}
+
+function register_doc_providers() {
+  if (doc_providers || doc_help === null) return;
+  doc_providers = true;
+  const CK = monaco.languages.CompletionItemKind;
+  const kinds = { pred: CK.Function, prop: CK.Property, regtype: CK.Class, decl: CK.Keyword, word: CK.Text };
+  for (const lang of ['ciao-prolog', 'toplevel']) {
+    monaco.languages.registerCompletionItemProvider(lang, {
+      provideCompletionItems: async (model, position) => {
+        const w = model.getWordUntilPosition(position);
+        const range = new monaco.Range(position.lineNumber, w.startColumn, position.lineNumber, w.endColumn);
+        const items = await doc_help.completions(w.word, model.getValue());
+        return { suggestions: items.map((it) => ({
+          label: { label: it.label, description: it.description },
+          kind: kinds[it.kind] ?? CK.Text, detail: it.detail, filterText: it.filter,
+          insertText: it.insert, insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          range: range, entry: it.entry })) };
+      },
+      resolveCompletionItem: async (item) => {
+        if (item.entry !== undefined && item.documentation === undefined) {
+          const md = await doc_help.resolve(item.entry);
+          if (md !== null) item.documentation = { value: md };
+        }
+        return item;
+      }
+    });
+    monaco.languages.registerHoverProvider(lang, {
+      provideHover: async (model, position) => {
+        const w = model.getWordAtPosition(position);
+        if (w === null) return null;
+        const last = Math.min(model.getLineCount(), position.lineNumber + 20);
+        const rest = model.getValueInRange(new monaco.Range(position.lineNumber, w.endColumn, last, model.getLineMaxColumn(last)));
+        const md = await doc_help.describe(w.word, rest);
+        if (md === null) return null;
+        return { range: new monaco.Range(position.lineNumber, w.startColumn, position.lineNumber, w.endColumn),
+                 contents: [{ value: md }] };
+      }
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
