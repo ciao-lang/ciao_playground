@@ -403,6 +403,23 @@ by the previous one, so that @tt{\\\\setciaoplaygroundview\\{\\}}
 removes them. Links given with @tt{\\\\codelink} are left as they are.
 
 @item
+@begin{verbatim}
+\\begin{prolog}[runlink,autoload]
+@end{verbatim}
+
+The @tt{autoload} and @tt{autorun} options are accepted by all the
+commands and environments above, but have no effect on the LaTeX
+output: neither the listing nor the link changes. They are meant for
+the tools that convert a document into an LPdoc (HTML) one, where they
+become the attributes of the same names of its runnable code blocks.
+There, the code of a block marked @tt{autoload} is loaded when the
+page is loaded, and a query marked @tt{autorun} is run then, in the
+order of the page, so that each one can use what the blocks before it
+define (@tt{autoload} applies to code and @tt{autorun} to
+queries). Accepting them here allows a single source to carry
+them. Like @tt{runlink}, they can be given without a value.
+
+@item
 
 @begin{verbatim}
 \\begin{gencodelink}

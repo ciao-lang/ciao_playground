@@ -3,9 +3,15 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 2.4 - Oct 18 2026                                  }
+\typeout{ Version 2.5 - Oct 20 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.5 - Oct 20 2026 - MH - autoload and autorun are accepted as
+%               options (bare or =true/false) and ignored, so that e.g.
+%               \begin{ciao}[runlink,autoload] no longer stops with
+%               "keyval Error: autoload undefined".  They are for the
+%               HTML versions, where they become the attributes of the
+%               same names of runnable code blocks in lpdoc.
 % Version 2.4 - Oct 18 2026 - MH - Added \setciaoplaygroundview{<options>},
 %               which gives defaults for those options, for all the links
 %               generated after it.
@@ -1081,10 +1087,17 @@
 % (before the URL is built) by \ciaoplayscanopts, so here the keys only need
 % to be accepted and ignored.  runlink also gets a default value, so that it
 % can be given bare, without an `=', as in \begin{prolog}[runlink].
+% autoload and autorun are not used here at all: they are there for the
+% converters to HTML, where they become the attributes of the same names of
+% a runnable code block in lpdoc (the program is loaded, or the query run,
+% when the page is loaded).  Accepting them means a single source can carry
+% them; like runlink they can be given bare.
 \lst@Key{filename}{}{}
 \lst@Key{ext}{}{}
 \lst@Key{ciaoplaygroundext}{}{}   % long-form alias of ext, see the scanner
 \lst@Key{runlink}{}[t]{}
+\lst@Key{autoload}{}[t]{}         % for the HTML versions only, see above
+\lst@Key{autorun}{}[t]{}
 \lst@Key{layout}{}{}             % how the playground is shown, see the scanner
 \lst@Key{presentation}{}{}
 \lst@Key{menus}{}{}
