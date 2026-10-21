@@ -2,9 +2,83 @@
 
 ## [1.26.0] - Unreleased
 
-@begin{alert}
-TODO: changes since 1.25.0.
-@end{alert}
+### Added
+
+ - Collaborative editing: a collaboration button (👥) starts or joins
+   a shared session by its ID (green when connected, orange while
+   connecting; press again to disconnect); Share then gives a link to
+   the session, and a `?session=` URL parameter joins it. Code in a
+   session is not autosaved locally.
+ - Preliminary support for the LPTP theorem prover (Ciao port), based
+   on its Emacs mode: proof checking and interaction commands, with
+   menu and key bindings, also in active logic documents. Open it with
+   `playground/lptp.html`.
+ - "Open from URL" entry in the File menu; changing the `#...` part of
+   the URL reloads the code.
+ - Playground URLs can carry the file name of the code (`filename=`,
+   also the older `file=`): it is used by "Save locally", as module
+   name when the code declares none, and to pick the mode (a `.md`
+   name opens as an active logic document). Share and "Load in
+   playground" send it too, and `ext=md` and `ext=.md` are both
+   accepted.
+ - Documents: cells with the same `filename=` make up one file, loaded,
+   tested and opened in the playground as a whole; a cell that declares
+   a module starts a new version of the file. A cell may name its
+   module in its module declaration, and other cells and queries can
+   refer to it by that name.
+ - Code block attributes such as `ciao {runnable filename=append.pl}`
+   are parsed as words and `Key=Value` options; new language tags
+   `ciao {runnable}` (`ciao_runnable` is still accepted) and
+   `js {exec}` for JavaScript cells.
+ - `prologrun.sty` (LaTeX package for documents with links that run
+   code in the playground) greatly extended: configurable run buttons,
+   lstlisting-style options, file-based commands (`\prologinput`,
+   `\ciaoinput`, ...), `runlink`, `ext=` and `filename` options, a
+   faster link encoder; new tutorial (`prologrun_tutorial.tex`) and a
+   Beamer slide example with runnable code and an embedded notebook.
+ - An example document (`ald_cells_example.md`) with all kinds of
+   runnable cells.
+
+### Changed
+
+ - Cell buttons follow the cell contents: a cell without tests shows
+   a "play" mark and "Load"; a cell with tests (now also a plain code
+   block) shows the question mark and "Run tests and load".
+ - Printing from the playground switches to presentation mode, and
+   warns when DevTools is open (the PDF page width is then wrong).
+ - Generated URLs (Share, "Load in playground") are fully
+   percent-encoded, so they can be pasted in Markdown links; "Load in
+   playground" keeps the mode of the block and sends a whole document
+   for non-`.pl` blocks.
+ - Faster loading of documents: editors are created first and cells
+   are initialized afterwards.
+ - Manual: presentation mode, slides, new icons, LPTP, collaboration,
+   `#` in URLs, and the use of `prologrun.sty`.
+
+### Fixed
+
+ - Cells were marked as passed when loading, testing, documenting or
+   analyzing raised an exception (e.g., a misspelled package); they
+   are now marked as failed and show the message.
+ - Errors and warnings in cells that show only part of the program
+   (focused code, exercises) highlighted the wrong lines; messages now
+   use the editor line numbers, or say "hidden code".
+ - Code shown in an exercise could disappear when joined to the
+   preamble behind a comment.
+ - A `?-` anywhere in a block (e.g., in a comment) turned it into a
+   query cell; only blocks that start with `?-` are queries now.
+ - Queries such as `use_module(library(lists))` in query cells failed
+   without an answer.
+ - Cells without a module declaration gave a "Source used as module
+   without module declaration" error.
+ - Module names are now correctly quoted and read in any legal atom
+   form; file and module names are kept apart.
+ - Share links with a code already in the URL, or made after starting
+   a collaboration on a document loaded from a link; unknown
+   extensions in URLs are read as code.
+ - Printing from the playground, switching to slides twice, opening a
+   local file, deprecated `#...` links, and the mode not being saved
+   when it changed.
 
 ## [1.25.0] - 2025-6-21
 
