@@ -4,7 +4,8 @@
  * commands, written @cmd or \cmd, and their escapes), and without the
  * coloring of {...} attributes, which in lpdoc are arguments. Fenced
  * code blocks are highlighted in the language they name (e.g., ciao,
- * see ciao-language.js), as in Monaco's markdown.
+ * see ciao-language.js), as in Monaco's markdown, and so are those
+ * written as an environment (\begin{codeblock}{ciao} ... \end{codeblock}).
  */
 
 /*!-----------------------------------------------------------------------------
@@ -76,6 +77,9 @@ var language = {
       [/^\s*>+/, "comment"],
       [/^\s*([\*\-+:]|\d+\.)\s/, "keyword"],
       [/^(\t|[ ]{4})[^ ].*$/, "string"],
+      [/^\s*[@\\]begin\{codeblock\}\{((?:\w|[\/\-#])+)\}.*$/,
+       { token: "lpdoc-cmd", next: "@codeblockenvlang", nextEmbedded: "$1" }], // (lpdoc)
+      [/^\s*[@\\]begin\{codeblock\}.*$/, { token: "lpdoc-cmd", next: "@codeblockenv" }], // (lpdoc)
       [/^\s*~~~\s*((?:\w|[\/\-#])+)?\s*$/, { token: "string", next: "@codeblock" }],
       [
         /^\s*```\s*((?:\w|[\/\-#])+).*$/,
@@ -112,6 +116,15 @@ var language = {
     codeblockgh: [
       [/```\s*$/, { token: "string", next: "@pop", nextEmbedded: "@pop" }],
       [/[^`]+/, "variable.source"]
+    ],
+    // (lpdoc) a code block written as an environment, as the two above
+    codeblockenv: [
+      [/^\s*[@\\]end\{codeblock\}.*$/, { token: "lpdoc-cmd", next: "@pop" }],
+      [/.*$/, "variable.source"]
+    ],
+    codeblockenvlang: [
+      [/[@\\]end\{codeblock\}.*$/, { token: "lpdoc-cmd", next: "@pop", nextEmbedded: "@pop" }],
+      [/[^@\\]+/, "variable.source"]
     ],
     linecontent: [
       // lpdoc: escapes, formatting commands (shown as what they do in

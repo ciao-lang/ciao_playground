@@ -202,18 +202,22 @@ export function first_sentence(text) {
 /** The blocks of Ciao code in the lines `lines` of a document
  *  (lpdoc's Markdown), as {first, last}, the numbers (from 1) of
  *  their first and last lines, without the fences. I.e., those fenced with
- *  ``` and ciao or prolog as the language (e.g., ```ciao {runnable}). If
- *  not closed yet (i.e., while being written) it goes to the end. The
- *  lines of a block fenced with ~~~ are its text, as in the examples
- *  of the manuals. */
+ *  ``` and ciao or prolog as the language (e.g., ```ciao {runnable}), or
+ *  written as an environment with it (\begin{codeblock}{ciao} ...
+ *  \end{codeblock}, also with @). If not closed yet (i.e., while being
+ *  written) it goes to the end. The lines of a block fenced with ~~~
+ *  are its text, as in the examples of the manuals. */
 export function code_blocks(lines) {
   const blocks = [];
-  let open = null; // ({fence, ciao, first})
+  let open = null; // ({ends, ciao, first}), ends(line) if line closes it
+  const ciao = (lang) => /^(ciao|prolog|ciao_runnable)$/.test(lang);
   lines.forEach((line, i) => {
-    const m = line.match(/^\s*(```|~~~)\s*([\w-]*)/);
     if (open === null) {
-      if (m !== null) open = { fence: m[1], ciao: /^(ciao|prolog|ciao_runnable)$/.test(m[2]), first: i + 2 };
-    } else if (line.trim() === open.fence) {
+      const f = line.match(/^\s*(```|~~~)\s*([\w-]*)/);
+      const e = line.match(/^\s*[@\\]begin\{codeblock\}(?:\{([\w-]*)\})?/);
+      if (f !== null) open = { ends: (l) => l.trim() === f[1], ciao: ciao(f[2]), first: i + 2 };
+      else if (e !== null) open = { ends: (l) => /^\s*[@\\]end\{codeblock\}/.test(l), ciao: ciao(e[1] ?? ''), first: i + 2 };
+    } else if (open.ends(line)) {
       if (open.ciao && i >= open.first) blocks.push({ first: open.first, last: i });
       open = null;
     }
