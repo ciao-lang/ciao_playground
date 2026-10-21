@@ -851,6 +851,12 @@ section('help from the manuals (pg_doc.js)');
      [D.code_at(DOC, 11), D.code_at(DOC, 16)], [null, null]);
   eq('in a block, the code of all of them is given (for the names in it)', D.code_at(DOC, 4), 'p :- append(X, Y, Z).\nq.');
   eq('not in the text, nor on a fence', [D.code_at(DOC, 7), D.code_at(DOC, 3)], [null, null]);
+  const DOC2 = ['Text.', '\\begin{codeblock}{ciao}{runnable}', 'p :- q.', '\\end{codeblock}', '',
+                '@begin{codeblock}{c}', 'f();', '@end{codeblock}', '',
+                '~~~', '\\begin{codeblock}{ciao}', 'shown.', '\\end{codeblock}', '~~~', '',
+                '  @begin{codeblock}{prolog}', '  r.'];
+  eq('also those written as a codeblock environment, with \\ or @ (indented or not), one not closed yet to the end',
+     D.code_blocks(DOC2), [{ first: 3, last: 3 }, { first: 17, last: 17 }]);
 }
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
