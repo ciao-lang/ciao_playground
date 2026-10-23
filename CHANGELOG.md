@@ -26,10 +26,10 @@
    a module starts a new version of the file. A cell may name its
    module in its module declaration, and other cells and queries can
    refer to it by that name.
- - Code block attributes such as `ciao {runnable filename=append.pl}`
+ - Code block attributes such as `ciao @{runnable filename=append.pl@}`
    are parsed as words and `Key=Value` options; new language tags
-   `ciao {runnable}` (`ciao_runnable` is still accepted) and
-   `js {exec}` for JavaScript cells.
+   `ciao @{runnable@}` (`ciao_runnable` is still accepted) and
+   `js @{exec@}` for JavaScript cells.
  - `prologrun.sty` (LaTeX package for documents with links that run
    code in the playground) greatly extended: configurable run buttons,
    lstlisting-style options, file-based commands (`\prologinput`,
