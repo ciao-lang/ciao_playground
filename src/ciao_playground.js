@@ -268,6 +268,7 @@ class PGCell {
     if (this.is_R) {
       base_el.classList.add("lpdoc-runnable-container");
       base_el.replaceChildren();
+      this.cell_el = base_el;
     }
     //
     this.cell_data.custom_pg_setup(this, base_el);
@@ -1111,16 +1112,46 @@ class PGCell {
 
   async with_response(f, opts = {}) { /* pre: this.is_R */
     if (!this.cproc.check_not_running()) return;
+    this.set_busy(true);
     await this.enable_response({noprompt: true, autoresize:true, noshrink: true});
     await this.cproc.ensure_started(this.toplevel);
     //
     this.toplevel.clear_output(); // TODO: customize?
     await f(this, opts);
+    this.set_busy(false);
     this.toplevel.fit_output();
     this.toplevel.reveal_first(); // TODO: customize?
     if (!this.pgCfg.runnable_keep_alive) {
       this.cproc.shutdown();
     }
+  }
+
+  /** While a cell runs (it boots, loads, tests, or runs a query), a spinner
+      replaces the mark of its run button and, after 1.5 s (a test run
+      takes about 1 s), if its output is hidden, its control line (what
+      runs, and Abort) shows over the bottom of the cell */
+  set_busy(on) {
+    const b = this.menu.run_btn_el;
+    if (!this.is_R || b === null) return;
+    b.classList.toggle('lpdoc-runnable-busy', on);
+    clearTimeout(this.busy_timer);
+    if (on) {
+      this.busy_timer = setTimeout(() => { this.cell_el.classList.add('lpdoc-runnable-running'); }, 1500);
+    } else {
+      this.cell_el.classList.remove('lpdoc-runnable-running');
+    }
+  }
+
+  /** The running query was aborted (see ToplevelProc.abort_query): if the
+      cell hides its output, show it, for the message */
+  query_aborted(with_msg) {
+    this.set_busy(false);
+    if (!this.is_R || !with_msg) return;
+    if (this.toplevel_el.classList.contains('comint-echo-hidden')) {
+      this.toplevel_el.className = '';
+      this.set_code_status('unknown');
+    }
+    this.toplevel.fit_output();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1472,7 +1503,7 @@ async function run_tests(pg, opts = {}) {
   await pg.toplevel.do_query("use_module(" + quote_atom(mod) + ")", {no_treat_outerr: true}); // TODO: this should not be needed, but sometimes (when there is some ':- test') code is not available anymore after run_tests_in_module/1, why? // (do a muted query so that code status is not affected, run_tests_in_modules does use module also
   pg.cproc.muted = pmuted;
   // await pg.cproc.muted_query_dumpout("use_module(library(unittest))"); // (done by special_query.depends)
-  await pg.toplevel.do_query("run_tests_in_module(" + quote_atom(mod) + ")", {msg:'Testing'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
+  await pg.toplevel.do_query("run_tests_in_module(" + quote_atom(mod) + ")", {msg:'Running tests'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
   pg.set_auto_action('test');
 }
 
@@ -2417,10 +2448,12 @@ class PGMenu {
   #setup_menu_R(pg, base_el) {
     const menu_el = elem_cn('div', 'lpdoc-runnable-buttons');
     this.status_el = null; // TODO: set status_el to null before
+    this.run_btn_el = null; // (see set_busy)
     if (pg.cell_data.is_query()) { // menu for running queries
-      menu_el.appendChild(btn('lpdoc-runnable-button', "Run query", "<span>&#9654;</span>", (() => {
+      this.run_btn_el = btn('lpdoc-runnable-button', "Run query", "<span>&#9654;</span>", (() => {
         pg.toplevel.treat_enter().then(() => {});
-      })));
+      }));
+      menu_el.appendChild(this.run_btn_el);
     } else if (pg.cell_data.has_code()) {
       let lab_action = pg.cell_data.get_code_action();
       // process (action) button
@@ -2431,6 +2464,7 @@ class PGMenu {
         this.status_el = elem_cn('span', 'lpdoc-runnable-statusmark');
         btn_el.appendChild(this.status_el);
         menu_el.appendChild(btn_el);
+        this.run_btn_el = btn_el;
       }
       // load in playground button
       menu_el.appendChild(btn('lpdoc-runnable-button', "Load in playground", "<span>&#8599;</span>", (() => {
@@ -3181,6 +3215,12 @@ class Comint {
     }
   }
 
+  /* The query was aborted, and it does not return (see ToplevelProc.abort_query) */
+  query_aborted(with_msg) {
+    this.set_log('');
+    this.pg.query_aborted(with_msg);
+  }
+
   /* ---------------------------------------------------------------------- */
   /* Command ring (input) */
 
@@ -3297,7 +3337,9 @@ class Comint {
         this.reveal_end();
       }
     }
+    this.pg.set_busy(true);
     await this.#treat_enter_(text);
+    this.pg.set_busy(false);
   }
 
   async #treat_enter_(text) {
