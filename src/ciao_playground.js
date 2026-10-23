@@ -202,10 +202,8 @@ class PGCell {
   async on_cproc_start() {
     this.#cancel_autosave();
     if (this.is_R) {
-      if (this.get_auto_action() === 'load') {
-        if (this.pgset !== null) await this.pgset.reset_all_code();
-        //this.cproc.comint = this.toplevel; // (re)attach to this pg comint // TODO: remove this line if everything is OK
-      }
+      // (nothing is loaded in a new process)
+      if (this.pgset !== null) await this.pgset.reset_all_code();
     } else {
       await process_code(this); 
     }
@@ -356,6 +354,7 @@ class PGCell {
       this.editor = create_pg_editor(this.editor_el, this.cell_data.focus, kind, {autoresize: true});
       this.editor.on_change_content(e => {
         this.set_code_status('unknown');
+        this.aborted = false; // (see PGSet.autoload)
         if (this.cell_data.attrs.filename !== undefined) this.pgset?.number_lines(); // (it may move the lines of others)
       });
       this.set_code_status('unknown'); // set code status (if applicable)
@@ -1119,6 +1118,7 @@ class PGCell {
     this.toplevel.clear_output(); // TODO: customize?
     await f(this, opts);
     this.set_busy(false);
+    this.aborted = false; // (see PGSet.autoload)
     this.toplevel.fit_output();
     this.toplevel.reveal_first(); // TODO: customize?
     if (!this.pgCfg.runnable_keep_alive) {
@@ -1143,15 +1143,21 @@ class PGCell {
   }
 
   /** The running query was aborted (see ToplevelProc.abort_query): if the
-      cell hides its output, show it, for the message */
+      cell hides its output, show it, for the message. What the page loads
+      and runs by itself is done again, since the process was restarted,
+      but not this cell (see PGSet.autoload) */
   query_aborted(with_msg) {
     this.set_busy(false);
-    if (!this.is_R || !with_msg) return;
-    if (this.toplevel_el.classList.contains('comint-echo-hidden')) {
-      this.toplevel_el.className = '';
-      this.set_code_status('unknown');
+    if (!this.is_R) return;
+    this.aborted = true;
+    if (with_msg) {
+      if (this.toplevel_el.classList.contains('comint-echo-hidden')) {
+        this.toplevel_el.className = '';
+        this.set_code_status('unknown');
+      }
+      this.toplevel.fit_output();
     }
-    this.toplevel.fit_output();
+    this.pgset?.autoload().then(() => {});
   }
 
   /* ---------------------------------------------------------------------- */
@@ -3340,6 +3346,7 @@ class Comint {
     this.pg.set_busy(true);
     await this.#treat_enter_(text);
     this.pg.set_busy(false);
+    this.pg.aborted = false; // (see PGSet.autoload)
   }
 
   async #treat_enter_(text) {
@@ -3759,11 +3766,15 @@ class PGSet {
   // errors, so that the page does not move as they load. A query left
   // waiting for more solutions does not hold up the cells after it:
   // when one of them needs the process, the solution is accepted (see
-  // treat_enter).
+  // treat_enter). This is done again after a query is aborted (see
+  // query_aborted), but without the cells whose run was aborted, until
+  // they are edited or run to the end, so that they cannot abort it in
+  // a loop.
   async autoload() {
     const loaded = new Set(); // (the first piece of each file loaded)
     for (const x of this.cells) {
       const d = x.cell_data;
+      if (x.file_cells().some((c) => c.aborted)) continue; // (also its other pieces)
       if (d.has_attr_word('autoload')) {
         const action = d.autoload_action();
         if (action === null) {
