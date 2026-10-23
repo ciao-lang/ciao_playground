@@ -92,7 +92,10 @@ export class Modal {
 // TODO: move to lpdoc.js?
 export function btn_dropdown_act(pg, menu, title, btn_text_el, items) {
   let do_action = {};
-  for (let x of items) { do_action[x.k] = x.a; }
+  for (let x of items) {
+    do_action[x.k] = x.a;
+    for (let y of x.sub ?? []) { do_action[y.k] = y.a; } // (submenu items)
+  }
   return new DropdownButton(menu, title, btn_text_el, items,
                             value => {
                               (async() => {

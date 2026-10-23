@@ -263,7 +263,7 @@ adding a @tt{timeout(0)} global property, e.g.:
 @section{Additionally}
 
 In addition, in the @key{...} pull-down the following can be
-selected:
+selected (in document mode, only the query time limit):
 
 @begin{description}
 
@@ -294,6 +294,15 @@ selected:
  assertion checking, and optimization.
   @cindex{analysis options}
   @cindex{verification options}
+
+@item{@key{Query time limit}} Provides choices for how long a query
+ may run before it is aborted. The choice is remembered, for all the pages of
+ the site. When a query is aborted the top level is restarted, so that
+ the code has to be loaded again. A runnable cell in a document can
+ give its queries a time limit of their own (with @tt{timeout=}, see
+ the LPdoc manual).
+  @cindex{time limit of queries}
+  @cindex{query time limit}
 @end{description}
 
 Also, in modes that include the LPTP theorem prover: 

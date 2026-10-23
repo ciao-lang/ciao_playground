@@ -1818,15 +1818,28 @@ function setup_advanced_buttons(menu, pg, menu_el) {
   if (pg.pgCfg.has_browse_analysis_opts_button) {
     adv_list.push({ k:'browse_analysis_opts', n:'Browse analysis/checking/optimizing options', a:browse_analysis_opts });
   }
-  if (adv_list.length > 0) {
+  const has_actions = adv_list.length > 0;
+  if (has_actions) { // (the time limit of queries, apart, see pers_get_query_timeout)
+    adv_list.push({ k:'time', n:"Query time limit",
+                    sub: query_time_limits.map(([t, n]) => ({
+                      k:'time_' + t, n:n,
+                      a: async (pg) => { pers_set_query_timeout(t); menu.relabel_keys(); } })) });
+  }
+  if (has_actions) {
     const adv_button = menu.keyed_dropdown(pg, menu_el, "Advanced actions",
                                            elem_from_str("<span>&#x22EF;</span>"), // "More..."
-                                           adv_list);
-    if (adv_list.length > 1 && adv_list[adv_list.length - 1].k === 'browse_analysis_opts') { // (the options, apart)
+                                           adv_list,
+                                           (k) => k === 'time_' + globalThis.toplevelCfg.query_timeout);
+    if (adv_list.some((i) => i.k === 'browse_analysis_opts')) { // (the options, apart)
       adv_button.get_item('browse_analysis_opts').el.classList.add('dropdown-sep');
     }
-    menu.update_hooks.push({ el: adv_button.btn_el, hook: (el) => {
-      el.style.display = ( pg.cell_data.file_def().more_menu ? 'block' : 'none' );
+    adv_button.btn_el.style.display = 'block';
+    // In document mode only the time limit is shown
+    const code_els = adv_list.filter((i) => i.k !== 'time').map((i) => adv_button.get_item(i.k).el);
+    menu.update_hooks.push({ el: adv_button.get_item('time').el, hook: (el) => {
+      const code = pg.cell_data.file_def().more_menu;
+      for (const e of code_els) e.style.display = code ? '' : 'none';
+      el.classList.toggle('dropdown-sep', code);
     } });
   }
 }
@@ -3308,7 +3321,7 @@ class Comint {
           this.display_status_new_prompt('silent');
         } else {
           let q = text.slice(0, -1);
-          await cproc.run_query(this, q, {});
+          await cproc.run_query(this, q, this.#with_time_limit({}));
         }
       }
     }
@@ -3430,7 +3443,14 @@ class Comint {
     await this.#ensure_no_pending_query();
     //
     if (this.with_prompt && !cproc.muted) this.#add_query(q);
-    await cproc.run_query(this, q, opts);
+    await cproc.run_query(this, q, this.#with_time_limit(opts));
+  }
+
+  /* The query options `opts`, with the time limit of the cell (its
+     timeout= attribute) if it has one */
+  #with_time_limit(opts) {
+    const t = attr_time_limit(this.pg.cell_data?.attrs ?? {});
+    return t === null ? opts : {...opts, timeout: t};
   }
 
   /**
@@ -3513,6 +3533,34 @@ function pers_get_key_bindings() {
     // (as not chosen)
   }
   return key_bindings_in_use(); // (that of the platform)
+}
+
+/** The time limits of queries that can be chosen (in seconds, 0 for none),
+ *  and how the menu names them */
+const query_time_limits = [[10, "10 s"], [60, "1 min"], [200, "200 s (default)"],
+                           [600, "10 min"], [0, "None"]];
+
+/** The time limit of queries chosen (see query_time_limits), for all the
+ *  pages of the site, as the key bindings; null if none was */
+function pers_get_query_timeout() {
+  try {
+    const v = Number(window.localStorage.getItem("ciao_playground.query_timeout") ?? NaN);
+    if (query_time_limits.some(([t]) => t === v)) return v;
+  } catch (e) {
+    // (as not chosen)
+  }
+  return null;
+}
+
+/** Choose `t` as the time limit of queries (see toplevelCfg in
+ *  ciao-prolog.js, which a cell's timeout= overrides) */
+function pers_set_query_timeout(t) {
+  globalThis.toplevelCfg.query_timeout = t;
+  try {
+    window.localStorage.setItem("ciao_playground.query_timeout", String(t));
+  } catch (e) {
+    // Swallow up any security exceptions...
+  }
 }
 
 function pers_set_key_bindings(name) {
@@ -4115,6 +4163,14 @@ function scan_attrs(attr) {
   return {words: words, opts: opts};
 }
 
+/** The time limit of queries given by the options `opts` of a block (see
+ *  scan_attrs), its timeout= in seconds (0 for none); null if none is
+ *  given, or it is not a number */
+function attr_time_limit(opts) {
+  const t = opts.timeout;
+  return (t !== undefined && /^\d+(\.\d+)?$/.test(t)) ? Number(t) : null;
+}
+
 function scan_dyncell(lang, attr, text) {
   // TODO: ugly regexp based solution, syntax is fixed
   const attrs = scan_attrs(attr);
@@ -4340,6 +4396,8 @@ window.onload = function () {
     pgset.attach_main_doc(main_doc);
     const base_el = document.body;
     use_key_bindings(pers_get_key_bindings()); // (before the editors are made)
+    const query_timeout = pers_get_query_timeout();
+    if (query_timeout !== null) globalThis.toplevelCfg.query_timeout = query_timeout;
     set_doc_help(doc_help);
     (async() => {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code

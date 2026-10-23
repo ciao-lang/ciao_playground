@@ -1,4 +1,4 @@
-// Definition of file extensions
+// Definition of file extensions (more_menu: the code actions in the "..." menu)
 export const file_ext_def = {};
 file_ext_def[''] = { // TODO: introduce "unknown" file kind
   desc:'code', button_text:'.pl', action:'none', kind:'prolog',

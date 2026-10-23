@@ -313,7 +313,7 @@ body.pg-full {
     opacity: 0.6;
 }
 .dropdown-sep {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--dropdown-sep);
 }
 
 /* The manual entry of a name, in the preview (see show_doc_entry) */

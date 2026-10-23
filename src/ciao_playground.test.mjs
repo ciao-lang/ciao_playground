@@ -242,7 +242,7 @@ const C = load(['norm_ext', 'get_file_extension', 'editor_lines', 'shift_msg_lin
                { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
                  load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
                  run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
-               ['scan_attrs', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text']);
+               ['scan_attrs', 'attr_time_limit', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text']);
 
 const PROG = 'app([],Y,Y).\n';
 const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
@@ -260,6 +260,12 @@ eq('the first of a repeated option wins, as attr_value/3 and URLSearchParams.get
    C.scan_attrs('f=a f=b').opts, { f: 'a' });
 eq('a value may hold =', C.scan_attrs('q=a=b').opts, { q: 'a=b' });
 eq('a leading = is not an option', C.scan_attrs('=x').opts, {});
+eq('the time limit of the queries of a cell, in seconds (0 for none)',
+   ['runnable timeout=600', 'runnable timeout=0', 'runnable timeout=1.5'].map((a) => C.attr_time_limit(C.scan_attrs(a).opts)),
+   [600, 0, 1.5]);
+eq('none if not given, or not a number (then the one chosen in the playground applies)',
+   ['runnable', 'runnable timeout=', 'runnable timeout=10s', 'runnable timeout=-1'].map((a) => C.attr_time_limit(C.scan_attrs(a).opts)),
+   [null, null, null, null]);
 eq('an empty value is kept', C.scan_attrs('filename=').opts, { filename: '' });
 eq('a path as a value', C.scan_attrs('filename=examples/append.pl').opts, { filename: 'examples/append.pl' });
 
