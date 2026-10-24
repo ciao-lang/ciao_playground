@@ -1017,6 +1017,7 @@ class PGCell {
     }
     let file = this.curr_file_path();
     await this.cproc.w.writeFile(file, code);
+    if (this.is_R) await this.pgset?.written(this, file, code);
   }
 
   /* ---------------------------------------------------------------------- */
@@ -1119,6 +1120,7 @@ class PGCell {
     await f(this, opts);
     this.set_busy(false);
     this.aborted = false; // (see PGSet.autoload)
+    if (f === load_code || f === run_tests) this.pgset?.imported_now(this);
     this.toplevel.fit_output();
     this.toplevel.reveal_first(); // TODO: customize?
     if (!this.pgCfg.runnable_keep_alive) {
@@ -3314,6 +3316,7 @@ class Comint {
       // Deal with previously running queries (not in this comint)
       await this.#ensure_no_pending_query();
     }
+    const new_query = !cproc.is_waiting_for_line();
     let text;
     if (cproc.is_waiting_for_line()) {
       text = this.#current_inputVal();
@@ -3344,6 +3347,7 @@ class Comint {
       }
     }
     this.pg.set_busy(true);
+    if (new_query && this.pg.is_R && this.pg.cell_data.is_query()) await this.pg.pgset?.scope_query(this.pg);
     await this.#treat_enter_(text);
     this.pg.set_busy(false);
     this.pg.aborted = false; // (see PGSet.autoload)
@@ -3685,10 +3689,93 @@ function pers_remove_code(pgCfg) {
 //
 // All cells share the same toplevel process
 
+/**
+ * Before a query at position `qpos` of a page can run, it should see
+ * (the toplevel must load) that it sees, for each file, the nearest
+ * version above the query that was loaded (see
+ * PGSet.scope_query). `loaded` has, for each version loaded since the
+ * process started, its position, its file, the number of its last
+ * import (they grow), and whether it is the version of its file now
+ * in the process. The later import of a name wins, so the versions
+ * are right as they are if they are in the process and were imported
+ * in the order of the page, after any other version in it. Otherwise
+ * they are given, in the order of the page, to be imported again,
+ * with `reload` if they must be written and loaded again; null if
+ * nothing is to be done.
+ */
+function query_scope_plan(loaded, qpos) {
+  const nearest = new Map(); // file -> its version nearest above
+  for (const v of loaded) {
+    if (v.pos > qpos) continue;
+    const w = nearest.get(v.file);
+    if (w === undefined || w.pos < v.pos) nearest.set(v.file, v);
+  }
+  const needed = [...nearest.values()].sort((a, b) => a.pos - b.pos);
+  const first = Math.min(...needed.map((v) => v.n));
+  const ok = needed.every((v, i) => v.current && (i === 0 || needed[i - 1].n < v.n)) &&
+             loaded.every((v) => !v.current || needed.includes(v) || v.n < first);
+  return ok ? null : needed.map((v) => ({ ...v, reload: !v.current }));
+}
+
 class PGSet {
   constructor() {
     this.cells = [];
     this.cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined); // (shared)
+    this.#forget_versions();
+  }
+
+  // The versions of the files of the cells that are in the process (see
+  // scope_query). A version is named by its first cell (see file_cells).
+  #forget_versions() {
+    this.in_process = new Map(); // file -> the version written to it
+    this.version_code = new Map(); // version -> its code, as last written
+    this.imported = new Map(); // loaded version -> the number of its last import
+    this.import_count = 0;
+  }
+
+  /** The code of `cell` was written to `file`. A different code is a new
+      version, which Ciao would not compile if its file was compiled in the
+      same second (timestamps are in seconds), so its compiled files are
+      removed */
+  async written(cell, file, code) {
+    const prev = this.in_process.get(file);
+    if (prev !== undefined && this.version_code.get(prev) !== code) {
+      const base = file.replace(/\.pl$/, '');
+      await this.cproc.muted_query_dumpout(['.po', '.itf'].map((e) => `catch(delete_file(${quote_atom(base + e)}),_,true)`).join(', '));
+    }
+    const v = cell.file_cells()[0];
+    this.in_process.set(file, v);
+    this.version_code.set(v, code);
+  }
+
+  /** The version of `cell` was just loaded into the toplevel */
+  imported_now(cell) {
+    const v = cell.file_cells()[0];
+    if (this.in_process.get(v.curr_file_path()) !== v) return; // (not written, e.g., not Prolog code)
+    this.imported.set(v, ++this.import_count);
+  }
+
+  /** Make the toplevel see, for query cell `q`, the code above it: for each
+      file, the nearest version above it that was loaded (as the page is
+      read), imported again, or first written and loaded again if another
+      version of the file is in the process. Nothing is done if the toplevel
+      already sees them (e.g., when the cells were loaded in the order of
+      the page). */
+  async scope_query(q) {
+    const pos = new Map(this.cells.map((c, i) => [c, i]));
+    const loaded = [...this.imported].map(([v, n]) => ({ cell: v, pos: pos.get(v), file: v.curr_file_path(), n: n,
+                                                         current: this.in_process.get(v.curr_file_path()) === v }));
+    const plan = query_scope_plan(loaded, pos.get(q));
+    if (plan === null) return;
+    for (const x of plan) {
+      if (x.reload) {
+        const code = this.version_code.get(x.cell);
+        await this.cproc.w.writeFile(x.file, code);
+        await this.written(x.cell, x.file, code);
+      }
+    }
+    await this.cproc.muted_query_dumpout(plan.map((x) => `use_module(${quote_atom(x.file)})`).join(', '));
+    for (const x of plan) this.imported.set(x.cell, ++this.import_count);
   }
 
   attach_main_doc(main_doc) {
@@ -3811,6 +3898,7 @@ class PGSet {
   }
 
   async reset_all_code() {
+    this.#forget_versions(); // (in a new process)
     for (const x of this.cells) {
       if (x.cell_data !== undefined && x.cell_data.needs_reset()) {
         x.set_code_status('unknown');

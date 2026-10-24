@@ -539,7 +539,7 @@ const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_ato
                '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
                                         'cell_decl_mod', 'mark_errs', 'editor_lines_in_output', 'upload_code_to_worker'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
-const doc = { cells: [] };
+const doc = { cells: [], written: async () => {} };
 const mk = (name, program, opts = {}) => {
   const c = { ...G, is_R: true, pgset: doc, status: null, marks: null, shown: null, pgCfg: { amend_on_save: true },
     cell_data: { has_code: () => opts.query !== true, attrs: name === undefined ? {} : { filename: name },
@@ -863,6 +863,25 @@ section('help from the manuals (pg_doc.js)');
                 '  @begin{codeblock}{prolog}', '  r.'];
   eq('also those written as a codeblock environment, with \\ or @ (indented or not), one not closed yet to the end',
      D.code_blocks(DOC2), [{ first: 3, last: 3 }, { first: 17, last: 17 }]);
+}
+
+section('what a query of a page sees: the nearest version above it of each file');
+{
+  const { query_scope_plan } = load(fun('query_scope_plan'), {}, ['query_scope_plan']);
+  const v = (pos, file, n, current = true) => ({ pos, file, n, current });
+  const plan = (loaded, qpos) => query_scope_plan(loaded, qpos)?.map((x) => [x.pos, x.reload]) ?? null;
+  eq('loaded in the order of the page: nothing to do', plan([v(0, '/a.pl', 1), v(2, '/b.pl', 2)], 3), null);
+  eq('nothing loaded above the query: nothing to do', plan([v(2, '/b.pl', 1)], 1), null);
+  eq('a cell below was loaded after the one above: the one above is imported again',
+     plan([v(0, '/a.pl', 1), v(2, '/b.pl', 2)], 1), [[0, false]]);
+  eq('and then that is right as it is', plan([v(0, '/a.pl', 3), v(2, '/b.pl', 2)], 1), null);
+  eq('those above, imported out of the order of the page: again, in its order',
+     plan([v(0, '/a.pl', 2), v(1, '/b.pl', 1)], 2), [[0, false], [1, false]]);
+  eq('a later version of the file is in the process: the one above is loaded again',
+     plan([v(0, '/app.pl', 1, false), v(2, '/app.pl', 2)], 1), [[0, true]]);
+  eq('below both versions, the later one is seen', plan([v(0, '/app.pl', 1, false), v(2, '/app.pl', 2)], 3), null);
+  eq('of the versions above, only the nearest one',
+     plan([v(0, '/app.pl', 3), v(1, '/app.pl', 2, false), v(3, '/b.pl', 1)], 2), [[1, true]]);
 }
 
 console.log('\n' + (n - bad) + '/' + n + ' passed');
