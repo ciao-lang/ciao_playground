@@ -1659,7 +1659,6 @@ function show_version_in_footer(el) {
 }
 
 // Show LPdoc generated element d in preview (experimental: update lpdoc runnable code)
-// TODO: mathjax (if enabled)
 async function show_lpdoc_html(pg, d) {
   pg.show_preview('tall'); // use tall preview
   var preview = pg.preview_el; // TODO: do not change style dynamically for this preview_el
@@ -1683,6 +1682,12 @@ async function show_lpdoc_html(pg, d) {
   const footer = d.querySelector('.lpdoc-footer');
   if (footer !== null) show_version_in_footer(footer);
   preview.appendChild(d); // lpdoc-main div
+  // What lpdoc.js does for the page of an lpdoc document when it loads,
+  // for this one: the lines with an @hfill, and the formulas (these not
+  // waited for: MathJax may have to be loaded first, and nothing else
+  // depends on them)
+  if (typeof layout_hfills === 'function') layout_hfills(d);
+  typeset_math(d).then(() => {});
   // save preview_doc position/mode
   let prev_pos = null;
   if (pg.preview_doc) prev_pos = pg.preview_doc.get_pos();
@@ -4342,9 +4347,26 @@ function scan_dyncell(lang, attr, text) {
 
 // TODO: integrate or move closer to lpdoc.js?
 
-function setup_mathjax() {
+/** Resolved once the MathJax loaded by setup_mathjax has started (null
+ *  if it has not loaded one) */
+let mathjax_started = null;
+
+/** Load MathJax, unless the page has one already. With `typeset` (the
+ *  default), it typesets the page when it starts, as for an lpdoc page in
+ *  runnable mode; without it, only what typeset_math gives it (the page
+ *  of the playground is mostly code, which is not to be read for
+ *  formulas). */
+function setup_mathjax(typeset = true) {
   if (window.MathJax !== undefined) return;
+  // MathJax 4, in the sans-serif font Fira Math, as in lpdoc's html (its
+  // mathjax_font setting). The -nofont component leaves out MathJax's
+  // default font, which would otherwise be loaded as well.
   window.MathJax = {
+    loader: {
+      paths: { 'mathjax-fira': urlPREFIX+'/node_modules/@mathjax/mathjax-fira-font' }
+    },
+    output: { font: 'mathjax-fira' },
+    startup: { typeset: typeset },
     tex: {
       inlineMath: [['$', '$']],
       macros: {
@@ -4354,7 +4376,10 @@ function setup_mathjax() {
     },
     options: {
       renderActions: {
-        /* add a new named action not to override the original 'find' action */
+        /* add a new named action not to override the original 'find' action
+           (it only finds formulas in a page: with nothing to do for one
+           formula, and nothing at all when one is converted, as in
+           typeset_math) */
         find_script_mathtex: [10, function (doc) {
           for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
             const display = !!node.type.match(/; *mode=display/);
@@ -4365,17 +4390,52 @@ function setup_mathjax() {
             math.end = { node: text, delim: '', n: 0 };
             doc.math.push(math);
           }
-        }, '']
+        }, function (math, doc) {}, false]
       }
     }
   };
   
-  (function() {
+  mathjax_started = new Promise((resolve, reject) => {
     let script = document.createElement('script');
-    script.src = urlPREFIX+'/node_modules/mathjax/es5/tex-svg.js';
+    script.src = urlPREFIX+'/node_modules/mathjax/tex-svg-nofont.js';
     script.async = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('MathJax could not be loaded'));
     document.head.appendChild(script);
-  })();
+  }).then(() => window.MathJax.startup.promise);
+}
+
+/** Typeset the formulas of `el`, an lpdoc output shown in the playground
+ *  (see show_lpdoc_html), as the page of an lpdoc document does when it
+ *  loads. lpdoc writes each one as a <script type="math/tex"> (or
+ *  "math/tex; mode=display"), which is replaced by the formula. Only
+ *  those: lpdoc's markdown has made its $..$ into them already, so a $
+ *  left in the text is a dollar. MathJax is loaded the first time a
+ *  document has a formula. */
+async function typeset_math(el) {
+  const scripts = el.querySelectorAll('script[type^="math/tex"]');
+  if (scripts.length === 0) return;
+  setup_mathjax(false);
+  try {
+    if (mathjax_started !== null) await mathjax_started;
+    else await window.MathJax?.startup?.promise; // (the page's own)
+  } catch (e) {
+    console.log(e.message); // (the formulas stay as they are: not shown)
+    return;
+  }
+  const MJ = window.MathJax;
+  const convert = MJ?.tex2svgPromise ?? MJ?.tex2chtmlPromise;
+  if (convert === undefined) return; // (a MathJax 2 of the page)
+  // In order, since a formula can define a command (@defmathcmd) for those
+  // that follow
+  for (const node of scripts) {
+    const display = /; *mode=display/.test(node.type);
+    node.replaceWith(await convert(node.textContent, { display: display }));
+  }
+  // MathJax's stylesheet, which formulas converted one by one do not add
+  // (without it, e.g., a displayed formula is not centered)
+  MJ.startup.document.clear();
+  MJ.startup.document.updateDocument();
 }
 // TODO: turn into a proper module
 globalThis.setup_mathjax = setup_mathjax; // re-initialize

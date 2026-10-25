@@ -44,8 +44,10 @@ m_bundle_foreign_dep(ciao_playground, npm, 'y-codemirror.next', 'Y.Text bindings
 m_bundle_foreign_dep(ciao_playground, npm, 'y-monaco', 'Y.Text bindings for Monaco').
 :- endif.
 :- endif.
-% (optional extension)
-m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@3', 'https://www.mathjax.org').
+% (optional extension) MathJax 4, with the font Fira Math (sans-serif), as
+% lpdoc's html (see its mathjax_font setting)
+m_bundle_foreign_dep(ciao_playground, npm, 'mathjax@4', 'https://www.mathjax.org').
+m_bundle_foreign_dep(ciao_playground, npm, '@mathjax/mathjax-fira-font@4', 'https://www.mathjax.org').
 
 bundle_alias(Bundle) := ~atom_concat('--alias:@', ~atom_concat(Bundle, ~atom_concat('=', ~bundle_path(Bundle, '.')))).
 

@@ -4,6 +4,10 @@
 
 ### Added
 
+ - Documents opened in the playground show their formulas (they were
+   left out), typeset by MathJax in Fira Math as in lpdoc's html;
+   MathJax is loaded the first time a document has one. Their lines
+   with an `@@hfill` are laid out as in lpdoc's html too.
  - Collaborative editing: a collaboration button (👥) starts or joins
    a shared session by its ID (green when connected, orange while
    connecting; press again to disconnect); Share then gives a link to
@@ -41,6 +45,9 @@
 
 ### Changed
 
+ - Formulas are typeset by MathJax 4 (was 3), in the sans-serif font
+   Fira Math, as in lpdoc's html (`mathjax@@4` and
+   `@@mathjax/mathjax-fira-font@@4` from npm).
  - Cell buttons follow the cell contents: a cell without tests shows
    a "play" mark and "Load"; a cell with tests (now also a plain code
    block) shows the question mark and "Run tests and load".
