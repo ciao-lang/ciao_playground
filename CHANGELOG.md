@@ -36,8 +36,8 @@
    `js @{exec@}` for JavaScript cells.
  - `prologrun.sty` (LaTeX package for documents with links that run
    code in the playground) greatly extended: configurable run buttons,
-   lstlisting-style options, file-based commands (`\prologinput`,
-   `\ciaoinput`, ...), `runlink`, `ext=` and `filename` options, a
+   lstlisting-style options, file-based commands (`\\prologinput`,
+   `\\ciaoinput`, ...), `runlink`, `ext=` and `filename` options, a
    faster link encoder; new tutorial (`prologrun_tutorial.tex`) and a
    Beamer slide example with runnable code and an embedded notebook.
  - An example document (`ald_cells_example.md`) with all kinds of
