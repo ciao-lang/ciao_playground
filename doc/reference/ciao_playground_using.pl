@@ -166,8 +166,14 @@ configurable):
   presentation mode}, where each document section is presented as a
   separate slide.
 
-  @item To exit slides presentation mode use the @key{ESC} key.
-  @end{itemize}
+  @item In slides presentation mode, @key{Right arrow}, @key{Space} or
+  @key{N} go forward (to the next step of the slide, or to the next
+  slide), @key{Left arrow} or @key{P} go back; @key{,} and @key{.} go
+  to the first and the last slide; finally, @key{ESC} exits
+  slides mode.  Note that while the cursor is in an editor or a
+  toplevel the key strokes go there. To issue the commands to move
+  through slides click first any part of the slide outside an editor
+  or toplevel.  @end{itemize}
 
 @comment{↻}
 @item{@key{⚡} (Toggle on-the-fly mode)} If turned on, documents are
