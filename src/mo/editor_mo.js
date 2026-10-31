@@ -101,6 +101,79 @@ class PGEditor {
                               //  set: 'emacs' or 'system' if only in that set, see use_key_bindings)
     this.ed.addCommandFocused(tr_key(k), m, when, set);
   }
+  /** Call up() for the up arrow on the first line, and down() for the
+   *  down arrow on the last line (also C-p and C-n with the Emacs keys);
+   *  the cursor moves as usual if they return false. Not while a list of
+   *  suggestions or the parameter hints are shown, nor with the mark
+   *  active (the arrows then extend the region) */
+  on_edge_keys(up, down) {
+    const ed = this.ed;
+    const n = edge_key_num++;
+    const first = ed.createContextKey(`__pgFirstLine-${n}`, false);
+    const last = ed.createContextKey(`__pgLastLine-${n}`, false);
+    const update = () => {
+      const l = ed.getPosition()?.lineNumber;
+      first.set(l === 1);
+      last.set(l === ed.getModel().getLineCount());
+    };
+    ed.onDidChangeCursorPosition(update);
+    ed.onDidChangeModelContent(update); // (the last line may change with the cursor in place)
+    update();
+    const when = `editorTextFocus && !suggestWidgetVisible && !parameterHintsVisible && !${this.mark_key}`;
+    const on_edge_row = (dir) => { // (the first or last row of a wrapped line)
+      const p = ed.getPosition();
+      const c = dir < 0 ? 1 : ed.getModel().getLineMaxColumn(p.lineNumber);
+      return ed.getTopForPosition(p.lineNumber, p.column) === ed.getTopForPosition(p.lineNumber, c);
+    };
+    const go_up = () => { if (!(on_edge_row(-1) && up())) ed.trigger('keyboard', 'cursorUp'); };
+    const go_down = () => { if (!(on_edge_row(1) && down())) ed.trigger('keyboard', 'cursorDown'); };
+    this.set_key("UP", go_up, `${when} && __pgFirstLine-${n}`);
+    this.set_key("DOWN", go_down, `${when} && __pgLastLine-${n}`);
+    this.set_key("C-p", go_up, `${when} && __pgFirstLine-${n}`, 'emacs');
+    this.set_key("C-n", go_down, `${when} && __pgLastLine-${n}`, 'emacs');
+  }
+  /** Call f() for Alt (Option) and the key `code` (e.g., 'KeyN') when the
+   *  browser takes it as a dead key, which no key binding sees (e.g.,
+   *  Option-n on a Mac, the start of a tilde) */
+  on_dead_key(code, f) {
+    const ed = this.ed;
+    const dom = ed.getDomNode();
+    let after = null; // (the text and cursor as f() left them, while the accent may start)
+    dom.addEventListener('keydown', (e) => {
+      if (e.code === code && e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'Dead' || e.keyCode === 229)) {
+        e.preventDefault();
+        e.stopPropagation();
+        f();
+        after = { text: ed.getValue(), pos: ed.getPosition() };
+        setTimeout(() => { after = null; }, 500);
+      }
+    }, true);
+    // The browser starts the accent anyway (an IME composition): end it by
+    // moving the focus away and back, and drop what it typed (in Chrome;
+    // in Safari it stays)
+    dom.addEventListener('compositionstart', (e) => {
+      const a = after;
+      if (a === null) return;
+      after = null;
+      setTimeout(() => {
+        e.target.blur();
+        ed.focus();
+        setTimeout(() => {
+          if (ed.getValue() !== a.text) ed.executeEdits('dead_key', [{ range: ed.getModel().getFullModelRange(), text: a.text }]);
+          ed.setPosition(a.pos);
+        });
+      });
+    }, true);
+  }
+  /** Move the cursor down to the last row of its line, if it wraps */
+  to_last_row() {
+    const ed = this.ed;
+    const p = ed.getPosition();
+    const end = ed.getModel().getLineMaxColumn(p.lineNumber);
+    const h = ed.getOption(monaco.editor.EditorOption.lineHeight);
+    const rows = Math.round((ed.getTopForPosition(p.lineNumber, end) - ed.getTopForPosition(p.lineNumber, p.column)) / h);
+    for (let i = 0; i < rows; i++) ed.trigger('keyboard', 'cursorDown');
+  }
   get_value() {
     return this.ed.getModel().getValue();
   }
@@ -495,6 +568,7 @@ import { do_setup_ydoc, do_destroy_ydoc } from 'COLLAB';
 // ===========================================================================
 
 var pg_editor_num = 0;
+var edge_key_num = 0; // (see on_edge_keys)
 
 /* Create a playground editor component (file or toplevel). If
    opts.autoresize==true then the size will dynamically change with
@@ -742,6 +816,7 @@ function editor_set_emacs_region_bindings(editor) {
   const ed = editor.ed;
   const marked = `__emacsMark-${emacs_mark_num++}`; // (the mark is active)
   const mark = ed.createContextKey(marked, false);
+  editor.mark_key = marked; // (see on_edge_keys)
   const text_focus = 'editorTextFocus';
   const writable = 'editorTextFocus && !editorReadonly';
   const esc_when = `(${marked} || editorHasSelection) && !suggestWidgetVisible && !findWidgetVisible` +

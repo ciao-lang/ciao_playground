@@ -884,5 +884,45 @@ section('what a query of a page sees: the nearest version above it of each file'
      plan([v(0, '/app.pl', 3), v(1, '/app.pl', 2, false), v(3, '/b.pl', 1)], 2), [[1, true]]);
 }
 
+section('moving between cells with the arrows');
+{
+  const M = load(fun('is_seen') + '\nconst methods = {' + method('move_to_cell') + ',\n' + method('arrows_target') + '};',
+                 {}, ['methods']).methods;
+  let focused = null;
+  const editor = (c, lines) => ({ get_position: () => ({ col: c.at?.[0] ?? 1, row: c.at?.[1] ?? 1 }),
+                                  get_line_count: () => lines.length, get_line_length: (r) => lines[r - 1].length,
+                                  set_position: (col, row) => { c.at = [col, row]; }, to_last_row: () => {}, reveal_line: () => {},
+                                  set_focus: () => { focused = c.name; } });
+  const cell = (name, lines, seen = true, query = false) => {
+    const c = { name: name, at: null, cell_data: { is_query: () => query } };
+    const ed = editor(c, lines);
+    const el = { checkVisibility: () => seen, scrollIntoView: () => {} };
+    if (query) Object.assign(c, { editor: null, toplevel: { editor: ed, prompt: '?- ' }, toplevel_el: el });
+    else Object.assign(c, { editor: ed, editor_el: el, toplevel: null });
+    c.arrows_target = M.arrows_target;
+    return c;
+  };
+  const A = cell('A', ['p(X) :-', '    q(X).']);
+  const H = cell('H', ['h.'], false);            // (e.g., on another slide)
+  const N = { arrows_target: () => null };       // (nothing to edit)
+  const B = cell('B', ['r.', 's.']);
+  const set = { cells: [A, H, N, B] };
+  A.at = [7, 2];
+  eq('down from the last line: to the first line of the next cell seen, the column within it',
+     [M.move_to_cell.call(set, A, 1), focused, B.at], [true, 'B', [3, 1]]);
+  B.at = [2, 1];
+  eq('up from the first line: to the last line of the one before, at the same column',
+     [M.move_to_cell.call(set, B, -1), focused, A.at], [true, 'A', [2, 2]]);
+  focused = null;
+  eq('none above the first, nor below the last',
+     [M.move_to_cell.call(set, A, -1), M.move_to_cell.call(set, B, 1), focused], [false, false, null]);
+  const Q = cell('Q', ['?- p(X,', '     Y).', '', 'X = a ?'], true, true);
+  set.cells = [A, Q, B];
+  A.at = [1, 2];
+  B.at = [6, 1];
+  eq('into a query: from above to its first line, not in the prompt; from below to the last line of its answers',
+     [M.move_to_cell.call(set, A, 1), Q.at, M.move_to_cell.call(set, B, -1), Q.at], [true, [4, 1], true, [6, 4]]);
+}
+
 console.log('\n' + (n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

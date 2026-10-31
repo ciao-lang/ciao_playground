@@ -46,9 +46,18 @@
    Beamer slide example with runnable code and an embedded notebook.
  - An example document (`ald_cells_example.md`) with all kinds of
    runnable cells.
+ - Documents: the up and down arrows (C-p and C-n with the Emacs keys)
+   go on from the first or last line of a cell to the cell above or
+   below that is shown (also in query cells, through their answers).
+ - Top level: M-p and M-n go through the previous queries, as in
+   Emacs (also Option-n on a Mac, where it starts a tilde, and, with
+   the Emacs keys, ESC p and ESC n).
 
 ### Changed
 
+ - Top level: with the Emacs keys, the arrows and C-p and C-n move
+   the cursor, as in Emacs (they went through the previous queries,
+   which M-p and M-n do now).
  - Formulas are typeset by MathJax 4 (was 3), in the sans-serif font
    Fira Math, as in lpdoc's html (`mathjax@@4` and
    `@@mathjax/mathjax-fira-font@@4` from npm).

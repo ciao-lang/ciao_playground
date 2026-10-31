@@ -352,6 +352,9 @@ class PGCell {
     if (this.is_R) {
       this.editor_el = elem_cn('div', 'lpdoc-runnable-editor-container');
       this.editor = create_pg_editor(this.editor_el, this.cell_data.focus, kind, {autoresize: true});
+      // (the arrows go on to the cell above or below from the first or last line)
+      this.editor.on_edge_keys(() => this.pgset?.move_to_cell(this, -1) ?? false,
+                               () => this.pgset?.move_to_cell(this, 1) ?? false);
       this.editor.on_change_content(e => {
         this.set_code_status('unknown');
         this.aborted = false; // (see PGSet.autoload)
@@ -623,6 +626,16 @@ class PGCell {
       e.style.marginTop = '5px';
       this.toplevel = new Comint(e, this, opts);
     }
+  }
+
+  /** Where the arrows go into this cell from the cell above or below (see
+   *  PGSet.move_to_cell): the editor of its code, or the toplevel of a
+   *  query, the element holding it, and the length of the prompt on its
+   *  first line (`prompt`); null if none */
+  arrows_target() {
+    if (this.editor !== null) return { ed: this.editor, el: this.editor_el, prompt: 0 };
+    if (this.toplevel !== null && this.cell_data.is_query()) return { ed: this.toplevel.editor, el: this.toplevel_el, prompt: this.toplevel.prompt.length };
+    return null;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -3430,11 +3443,27 @@ class Comint {
   /* Emacs key bindings and custom for comint */
   set_keymap() {
     if (this.with_prompt) {
-      [ 
-        ["UP", () => { this.#ring_up(); }], // Ring up (up arrow)
-        ["C-p", () => { this.#ring_up(); }, 'emacs'], // Ring up (C-p)
-        ["DOWN", () => { this.#ring_down(); }], // Ring down (down arrow)
-        ["C-n", () => { this.#ring_down(); }, 'emacs'], // Ring down (C-n)
+      if (this.pg.is_R && this.pg.cell_data.is_query()) {
+        // (in a document the arrows go on to the cell above or below, as
+        // from a code cell, see PGSet.move_to_cell)
+        this.editor.on_edge_keys(() => this.pg.pgset?.move_to_cell(this.pg, -1) ?? false,
+                                 () => this.pg.pgset?.move_to_cell(this.pg, 1) ?? false);
+      } else { // (with the Emacs keys the arrows move the cursor, as C-p and C-n)
+        [
+          ["UP", () => { this.#ring_up(); }, 'system'], // Ring up (up arrow)
+          ["DOWN", () => { this.#ring_down(); }, 'system'], // Ring down (down arrow)
+        ].forEach(([key, handler, set]) => this.editor.set_key(key, handler, undefined, set));
+      }
+      // (ESC as Meta, as in Emacs)
+      const no_widget = '!suggestWidgetVisible && !findWidgetVisible && !parameterHintsVisible';
+      this.editor.set_key("ESC p", () => { this.#ring_up(); }, no_widget, 'emacs');
+      this.editor.set_key("ESC n", () => { this.#ring_down(); }, no_widget, 'emacs');
+      // (M-n is a dead key on a Mac, the start of a tilde)
+      this.editor.on_dead_key('KeyP', () => { this.#ring_up(); });
+      this.editor.on_dead_key('KeyN', () => { this.#ring_down(); });
+      [
+        ["M-p", () => { this.#ring_up(); }], // Ring up (M-p, as in Emacs)
+        ["M-n", () => { this.#ring_down(); }], // Ring down (M-n, as in Emacs)
         ["C-l", () => { this.clear_text_above(); }, 'emacs'], // Clean screen (C-l)
         ["C-a", () => { this.#treat_line_start(); }, 'emacs'], // Move cursor to the beginning of line, avoid the prompt
         ["C-c C-i", () => { this.editor.edit_command('complete'); }, 'emacs'], // Complete a name (as in Emacs)
@@ -3798,6 +3827,13 @@ function query_scope_plan(loaded, qpos) {
   return ok ? null : needed.map((v) => ({ ...v, reload: !v.current }));
 }
 
+// The element is in the page and not hidden, with display or visibility
+// (lpdoc hides the steps of a slide not revealed yet with the latter)
+function is_seen(el) {
+  if (el.checkVisibility !== undefined) return el.checkVisibility({visibilityProperty: true});
+  return el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
+}
+
 class PGSet {
   constructor() {
     this.cells = [];
@@ -3967,6 +4003,29 @@ class PGSet {
   has_focus() {
     for (const x of this.cells) {
       if (x.has_focus()) return true;
+    }
+    return false;
+  }
+
+  // Move the cursor from `cell` to the nearest cell before it (dir = -1)
+  // or after it (dir = 1) that can be seen (e.g., not on another slide,
+  // or in a step not revealed yet): to the last or first line of its
+  // code, or of its query and answers, at the same column if the line is
+  // that long (and not in the prompt); false if there is none
+  move_to_cell(cell, dir) {
+    const col = cell.arrows_target().ed.get_position().col;
+    for (let i = this.cells.indexOf(cell) + dir; i >= 0 && i < this.cells.length; i += dir) {
+      const t = this.cells[i].arrows_target();
+      if (t === null || !is_seen(t.el)) continue;
+      const row = dir < 0 ? t.ed.get_line_count() : 1;
+      const start = row === 1 ? t.prompt + 1 : 1;
+      const end = t.ed.get_line_length(row) + 1;
+      t.ed.set_position(Math.max(start, Math.min(col, end)), row);
+      if (dir < 0) t.ed.to_last_row(); // (of a line that wraps)
+      t.ed.reveal_line(row);
+      t.ed.set_focus();
+      t.el.scrollIntoView({block: 'nearest'}); // (shows that line, also when the editor does not fit)
+      return true;
     }
     return false;
   }

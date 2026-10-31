@@ -475,10 +475,14 @@ These commands perform actions on the source code:
 The top-level area includes some key bindings of its own:
 
 @begin{itemize}
-@item @tt{Up arrow} - previous query in history.
-@item @tt{Down arrow} - next query in history.
-@item @key{Ctrl}-@key{p} - previous query in history (Emacs set).
-@item @key{Ctrl}-@key{n} - next query in history (Emacs set).
+@item @key{Meta}-@key{p}, @key{Meta}-@key{n} - previous, next query in
+history (with the Emacs key bindings, also @key{Esc} + @key{p},
+@key{Esc} + @key{n}, as in Emacs).
+@item @tt{Up arrow}, @tt{Down arrow} - previous, next query in history,
+with the OS key bindings. With the Emacs ones they move the cursor, as
+@key{Ctrl}-@key{p} and @key{Ctrl}-@key{n} do, as in Emacs. In the
+query cells of documents they also move the cursor, and go on to the
+cells above and below.
 @item @key{Ctrl}-@key{c} + @key{Ctrl}-@key{c}, or @key{Esc} - abort
 the current query, if there is any running.
 @end{itemize}
