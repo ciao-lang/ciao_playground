@@ -1520,11 +1520,19 @@ async function run_tests(pg, opts = {}) {
   }
   const mod = pg.curr_file_path();
   // await pg.upload_code_to_worker(); // TODO: do not load, just save to fs
-  const pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
-  await pg.toplevel.do_query("use_module(" + quote_atom(mod) + ")", {no_treat_outerr: true}); // TODO: this should not be needed, but sometimes (when there is some ':- test') code is not available anymore after run_tests_in_module/1, why? // (do a muted query so that code status is not affected, run_tests_in_modules does use module also
-  pg.cproc.muted = pmuted;
+  const load = async () => {
+    const pmuted = pg.cproc.set_muted(true); // TODO: mute in on_the_fly; make it optional?
+    await pg.toplevel.do_query("use_module(" + quote_atom(mod) + ")", {no_treat_outerr: true}); // TODO: this should not be needed, but sometimes (when there is some ':- test') code is not available anymore after run_tests_in_module/1, why? // (do a muted query so that code status is not affected, run_tests_in_modules does use module also
+    pg.cproc.muted = pmuted;
+  };
+  await load();
   // await pg.cproc.muted_query_dumpout("use_module(library(unittest))"); // (done by special_query.depends)
   await pg.toplevel.do_query("run_tests_in_module(" + quote_atom(mod) + ")", {msg:'Running tests'}); // TODO: this last 'await' here should not be needed but it does not work otherwise... WHY? A problem with CiaoPromiseProxy? (JFMC)
+  // TODO: the tests run in the same process here, through a module that
+  // uses this one, which is reloaded for it (its file was written again
+  // for the query), and a module reloaded for another one is no longer
+  // imported into the toplevel (a bug in core); load it again
+  await load();
   pg.set_auto_action('test');
 }
 

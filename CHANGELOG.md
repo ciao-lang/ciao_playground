@@ -99,6 +99,8 @@
  - Printing from the playground, switching to slides twice, opening a
    local file, deprecated `#...` links, and the mode not being saved
    when it changed.
+ - After running the tests of a cell, a query on its code could fail
+   with an existence error (e.g., an `autorun` query below it).
 
 ## [1.25.0] - 2025-6-21
 
