@@ -842,14 +842,15 @@ function editor_set_emacs_region_bindings(editor) {
   let after_yank = null; // ({at, range, i}: the text yanked, from kill_ring[i])
   let after_recenter = null; // ({at, n})
 
-  // Movement, which extends the selection while the mark is active
+  // Movement, which extends the selection while the mark is active (the
+  // C- keys are also Monaco's, but only on a Mac)
   [
-    ["C-f", 'cursorRight', false], ["RIGHT", 'cursorRight', false],
-    ["C-b", 'cursorLeft', false], ["LEFT", 'cursorLeft', false],
-    ["C-n", 'cursorDown', false], ["DOWN", 'cursorDown', false],
-    ["C-p", 'cursorUp', false], ["UP", 'cursorUp', false],
-    ["C-a", 'cursorLineStart', false], ["HOME", 'cursorLineStart', false],
-    ["C-e", 'cursorLineEnd', false], ["END", 'cursorLineEnd', false],
+    ["C-f", 'cursorRight', true], ["RIGHT", 'cursorRight', false],
+    ["C-b", 'cursorLeft', true], ["LEFT", 'cursorLeft', false],
+    ["C-n", 'cursorDown', true], ["DOWN", 'cursorDown', false],
+    ["C-p", 'cursorUp', true], ["UP", 'cursorUp', false],
+    ["C-a", 'cursorLineStart', true], ["HOME", 'cursorLineStart', false],
+    ["C-e", 'cursorLineEnd', true], ["END", 'cursorLineEnd', false],
     ["M-f", 'cursorWordEndRight', true],
     ["M-b", 'cursorWordStartLeft', true],
     ["M-<", 'cursorTop', true],
@@ -857,9 +858,17 @@ function editor_set_emacs_region_bindings(editor) {
     ["C-v", 'cursorPageDown', true],
     ["M-v", 'cursorPageUp', true],
   ].forEach(([k, cmd, always]) => {
-    // (else Monaco's own, e.g., C-f on a Mac; and those of the suggestions, when shown)
+    // (else Monaco's own, e.g., the arrows; and those of the suggestions, when shown)
     if (always) key(k, () => trigger(cmd), text_focus);
     key(k, () => trigger(cmd + 'Select'), `${text_focus} && ${marked} && !suggestWidgetVisible`);
+  });
+  // (C-n and C-p go through the list of suggestions and the parameter hints, as on a Mac)
+  [
+    ["C-n", 'selectNextSuggestion', 'showNextParameterHint'],
+    ["C-p", 'selectPrevSuggestion', 'showPrevParameterHint'],
+  ].forEach(([k, suggestion, hint]) => {
+    key(k, () => trigger(suggestion), `${text_focus} && suggestWidgetVisible`);
+    key(k, () => trigger(hint), `${text_focus} && parameterHintsVisible && !suggestWidgetVisible`);
   });
 
   // Mark and region
@@ -934,6 +943,7 @@ function editor_set_emacs_region_bindings(editor) {
     edit(range, '');
     after_kill = now();
   };
+  key("C-d", () => trigger('deleteRight'), writable); // (Monaco's only on a Mac)
   key("C-k", () => { // kill the rest of the line, or the end of the line if nothing is left but blanks
     const follows = (after_kill === now());
     const model = ed.getModel();

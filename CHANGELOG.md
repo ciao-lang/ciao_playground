@@ -101,6 +101,10 @@
    when it changed.
  - After running the tests of a cell, a query on its code could fail
    with an existence error (e.g., an `autorun` query below it).
+ - With the Emacs keys on Windows and GNU/Linux, C-f, C-b, C-n, C-p,
+   C-a, C-e and C-d did not move or delete as in Emacs (they were
+   Monaco's own, only on a Mac); C-n is still kept by the browser
+   there.
 
 ## [1.25.0] - 2025-6-21
 
