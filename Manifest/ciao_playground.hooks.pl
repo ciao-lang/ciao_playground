@@ -6,7 +6,7 @@
 :- compilation_fact(use_yjs). % collaborative edition
 
 % (hook)
-'$builder_hook'(custom_run(fetch_externals, [])) :- !,
+custom_run(fetch_externals, []) :- !,
     third_party_custom_install(ciao_playground).
 
 % (also dependencies of ciaowasm, but needed here by prepare_build_bin)
@@ -73,7 +73,8 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 
 % TODO: move to builder?
 
-'$builder_hook'(prepare_build_bin) :-
+% (hook)
+prepare_build_bin :-
     third_party_custom_ensure(ciao_playground),
     generate_grammar,
     build_ciao_playground_js.
@@ -111,7 +112,7 @@ generate_grammar.
 :- use_module(ciaobld(site_aux)).
 
 % (hook)
-'$builder_hook'(custom_run(dist, [])) :- !,
+custom_run(dist, []) :- !,
     site_build.
 
 site_build :-
@@ -197,7 +198,8 @@ site_copy_files :-
 
 % (hook)
 % List bundles that have a playground/ directory
-'$builder_hook'(custom_run(list_playgrounds, [])) :- !,
+% (hook)
+custom_run(list_playgrounds, []) :- !,
     ( % (failure-driven loop)
       '$bundle_id'(Bndl),
         bundle_path(Bndl, 'playground', PG),
@@ -209,7 +211,8 @@ site_copy_files :-
 
 % (hook)
 % Site copy playground/ directory
-'$builder_hook'(custom_run(dist_playground, [Bndl])) :- !,
+% (hook)
+custom_run(dist_playground, [Bndl]) :- !,
     site_glob_cp(Bndl, 'playground', '*.html', '/playground'),
     site_glob_cp(Bndl, 'playground', '*.js', '/playground/js').
 
@@ -220,7 +223,8 @@ site_copy_files :-
 % (hook)
 % The tests of the JavaScript of the playground (they only need node,
 % not the bundle built)
-'$builder_hook'(test) :- !,
+% (hook)
+test :- !,
     check_node_version(14),
     process_call(path(node), ['ciao_playground.test.mjs'],
                  [cwd(~bundle_path(ciao_playground, 'src')), status(0)]).
