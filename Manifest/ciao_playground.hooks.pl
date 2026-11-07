@@ -1,13 +1,13 @@
 :- module(_, [], [ciaobld(bundlehooks)]).
 
-:- use_module(ciaobld(third_party_custom)).
+:- use_module(ciaobld(foreign_custom)).
 
 % :- compilation_fact(use_codemirror). % base for editor component
 :- compilation_fact(use_yjs). % collaborative edition
 
 % (hook)
 custom_run(fetch_externals, []) :- !,
-    third_party_custom_install(ciao_playground).
+    foreign_custom_install(ciao_playground).
 
 % (also dependencies of ciaowasm, but needed here by prepare_build_bin)
 % (hook)
@@ -76,7 +76,7 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 
 % (hook)
 prepare_build_bin :-
-    third_party_custom_ensure(ciao_playground),
+    foreign_custom_ensure(ciao_playground),
     generate_grammar,
     build_ciao_playground_js.
 
@@ -90,7 +90,7 @@ build_ciao_playground_js :-
 
 % ---------------------------------------------------------------------------
 
-:- use_module(ciaobld(third_party_custom), [third_party_custom_path/2]).
+:- use_module(ciaobld(foreign_custom), [foreign_custom_path/2]).
 :- use_module(library(process)).
 :- use_module(library(pathnames)).
 :- use_module(library(bundle/bundle_paths), [bundle_path/3]).
@@ -98,7 +98,7 @@ build_ciao_playground_js :-
 :- if(defined(use_codemirror)).
 % Generate lezer (codemirror) grammar for syntax highlight, etc.
 generate_grammar :-
-    NodePath = ~third_party_custom_path(node_modules),
+    NodePath = ~foreign_custom_path(node_modules),
     Gen = ~path_concat(NodePath, '.bin/lezer-generator'),
     SrcDir = ~bundle_path(ciao_playground, 'src/cm'),
     process_call(Gen, ['ciao-prolog.grammar', '-o', 'ciao-prolog.grammar.js'], [cwd(SrcDir)]),
