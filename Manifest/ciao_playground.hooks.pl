@@ -1,54 +1,53 @@
 :- module(_, [], [ciaobld(bundlehooks)]).
 
-:- use_module(ciaobld(foreign_custom)).
-
 % :- compilation_fact(use_codemirror). % base for editor component
 :- compilation_fact(use_yjs). % collaborative edition
 
-% (hook)
-custom_run(fetch_externals, []) :- !,
-    foreign_custom_install(ciao_playground).
-
 % (also dependencies of ciaowasm, but needed here by prepare_build_bin)
-% (hook)
-foreign_dep(cmd, 'node', 'Node (http://nodejs.org)').
-foreign_dep(cmd, 'npm', 'NPM (http://www.npmjs.com)').
+foreign_dep(node) {
+    cmd(node).
+    comment("Node (http://nodejs.org)").
+}.
+foreign_dep(npm_packages) {
+    build_system(npm).
+}.
+
 % (bundler)
-foreign_dep(npm, 'esbuild', 'ESBuild (https://esbuild.github.io/)').
+foreign_dep(npm_packages).package(esbuild). % ESBuild (https://esbuild.github.io/)
 
 % (split.js for resizable splits)
-foreign_dep(npm, 'split.js', 'Split.js https://split.js.org/').
+foreign_dep(npm_packages).package('split.js'). % Split.js https://split.js.org/
 % (editor component)
 :- if(defined(use_codemirror)).
-foreign_dep(npm, '@codemirror/state', 'CodeMirror6 (state)').
-foreign_dep(npm, '@codemirror/view', 'CodeMirror6 (view)').
-foreign_dep(npm, '@codemirror/commands', 'CodeMirror6 (commands)').
-foreign_dep(npm, '@codemirror/language', 'CodeMirror6 (language)').
-foreign_dep(npm, '@codemirror/autocomplete', 'CodeMirror6 (autocomplete)').
-foreign_dep(npm, '@codemirror/search', 'CodeMirror6 (search)').
-foreign_dep(npm, '@lezer/highlight', 'Lezer (for CodeMirror6)').
-foreign_dep(npm, '@lezer/generator', 'Lezer (generator)'). % (dev dependency)
+foreign_dep(npm_packages).package('@codemirror/state'). % CodeMirror6 (state)
+foreign_dep(npm_packages).package('@codemirror/view'). % CodeMirror6 (view)
+foreign_dep(npm_packages).package('@codemirror/commands'). % CodeMirror6 (commands)
+foreign_dep(npm_packages).package('@codemirror/language'). % CodeMirror6 (language)
+foreign_dep(npm_packages).package('@codemirror/autocomplete'). % CodeMirror6 (autocomplete)
+foreign_dep(npm_packages).package('@codemirror/search'). % CodeMirror6 (search)
+foreign_dep(npm_packages).package('@lezer/highlight'). % Lezer (for CodeMirror6)
+foreign_dep(npm_packages).package('@lezer/generator'). % Lezer (generator); (dev dependency)
 % (optional for default emacs bindings)
 %% TODO: not very useful?
-%% foreign_dep(npm, '@replit/codemirror-emacs', 'Emacs bindings for CodeMirror6').
+%% npm_package('@replit/codemirror-emacs'). % Emacs bindings for CodeMirror6
 :- else. % monaco
-foreign_dep(npm, 'monaco-editor@0.38', 'https://microsoft.github.io/monaco-editor/index.html').
+foreign_dep(npm_packages).package('monaco-editor@0.38'). % https://microsoft.github.io/monaco-editor/index.html
 :- endif.
 % (optional for sharing)
 :- if(defined(use_yjs)).
-%foreign_dep(npm, 'y-webrtc', 'WebRTC connector for Yjs').
-foreign_dep(npm, 'y-websocket', 'Websocket connector for Yjs').
-foreign_dep(npm, '@y/websocket-server', 'Websocket server for Yjs (development)').
+%foreign_dep(npm_packages).package('y-webrtc'). % WebRTC connector for Yjs
+foreign_dep(npm_packages).package('y-websocket'). % Websocket connector for Yjs
+foreign_dep(npm_packages).package('@y/websocket-server'). % Websocket server for Yjs (development)
 :- if(defined(use_codemirror)).
-foreign_dep(npm, 'y-codemirror.next', 'Y.Text bindings for CodeMirror6').
+foreign_dep(npm_packages).package('y-codemirror.next'). % Y.Text bindings for CodeMirror6
 :- else. % monaco
-foreign_dep(npm, 'y-monaco', 'Y.Text bindings for Monaco').
+foreign_dep(npm_packages).package('y-monaco'). % Y.Text bindings for Monaco
 :- endif.
 :- endif.
 % (optional extension) MathJax 4, with the font Fira Math (sans-serif), as
 % lpdoc's html (see its mathjax_font setting)
-foreign_dep(npm, 'mathjax@4', 'https://www.mathjax.org').
-foreign_dep(npm, '@mathjax/mathjax-fira-font@4', 'https://www.mathjax.org').
+foreign_dep(npm_packages).package('mathjax@4'). % https://www.mathjax.org
+foreign_dep(npm_packages).package('@mathjax/mathjax-fira-font@4'). % https://www.mathjax.org
 
 bundle_alias(Bundle) := ~atom_concat('--alias:@', ~atom_concat(Bundle, ~atom_concat('=', ~bundle_path(Bundle, '.')))).
 
@@ -76,7 +75,7 @@ collab_alias := '--alias:COLLAB=./collab_none.js'. % both, disabled
 
 % (hook)
 prepare_build_bin :-
-    foreign_custom_ensure(ciao_playground),
+    % (its npm packages are installed before, by the builder)
     generate_grammar,
     build_ciao_playground_js.
 

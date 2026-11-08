@@ -26,9 +26,9 @@ Steps to build this bundle and prepare a working playground in your
 
 The installation **automatically** performs the following steps:
 
- - Install external dependencies (using `ciao custom_run
-   ciao_playground fetch_externals` (which use
-   [NPM](https://www.npmjs.com/)).
+ - Install external dependencies (its npm packages, with
+   [NPM](https://www.npmjs.com/); `ciao foreign:install
+   ciao_playground` installs them alone).
  - Prepare and pack bundles at the `build/site/` area (using `ciao
    install --grade=wasm BUNDLE` for the `ciaowasm`, `core`, `builder`,
    and other bundles).
