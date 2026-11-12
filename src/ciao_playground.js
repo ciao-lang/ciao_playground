@@ -302,7 +302,10 @@ class PGCell {
     }
     // Editor
     if (this.cell_data.origin === undefined) this.cell_data.origin = 'runnable'; // TODO: fill origin, right? needed? 
-    if (this.cell_data.has_code()) {
+    if (this.cell_data.shows_nothing()) {
+      this.editor_el = null; // (loaded by itself, see PGSet.autoload)
+      base_el.classList.add('lpdoc-runnable-nothing-shown');
+    } else if (this.cell_data.has_code()) {
       this.#setup_editor();
       this.set_def_auto_action();
       this.menu.update_buttons(this); // TODO: why only here? (JF)
@@ -803,7 +806,7 @@ class PGCell {
   editor_span() {
     if (!this.is_R || !this.cell_data.has_code()) return {offset: 0, n: Infinity}; // (nothing hidden)
     return {offset: this.cell_data.focus_line_offset(),
-            n: this.get_editor_value().split('\n').length};
+            n: this.editor === null ? 0 : this.get_editor_value().split('\n').length};
   }
 
   /** Toplevel output with the lines of the messages about this cell given
@@ -860,7 +863,7 @@ class PGCell {
       }
       any_errs = any_errs || has_errs;
       p.cell.set_code_status(has_errs ? 'failed' : not_loaded ? 'unknown' : 'checked');
-      p.cell.editor.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
+      p.cell.editor?.set_markers(file, shift_msg_lines(msgs, p.offset, p.n));
     }
     // show toplevel only on errors, also of the other cells of the file,
     // whose messages are only printed here
@@ -895,6 +898,7 @@ class PGCell {
 
   /* Get editor value (text) */
   get_editor_value() {
+    if (this.editor === null) return this.cell_data.focus; // (see shows_nothing)
     return this.editor.get_value();
   }
   /* Set editor value (text) and file extension */
@@ -2488,7 +2492,7 @@ class PGMenu {
         pg.toplevel.treat_enter().then(() => {});
       }));
       menu_el.appendChild(this.run_btn_el);
-    } else if (pg.cell_data.has_code()) {
+    } else if (pg.cell_data.has_code() && !pg.cell_data.shows_nothing()) {
       let lab_action = pg.cell_data.get_code_action();
       // process (action) button
       if (lab_action !== null) {
@@ -3970,8 +3974,9 @@ class PGSet {
     }
   }
 
-  // Do in the cells marked `autoload` what their button does, and run
-  // the queries marked `autorun`, in the order of the page, so that
+  // Do in the cells marked `autoload`, and in those that show nothing
+  // (see shows_nothing), what their button does, and run the queries
+  // marked `autorun`, in the order of the page, so that
   // each one can use what is defined by the cells before it. The parts
   // of a file (see file_cells) are loaded together, so each version of
   // a file is loaded once. The output of a load is only shown on
@@ -3987,7 +3992,7 @@ class PGSet {
     for (const x of this.cells) {
       const d = x.cell_data;
       if (x.file_cells().some((c) => c.aborted)) continue; // (also its other pieces)
-      if (d.has_attr_word('autoload')) {
+      if (d.has_attr_word('autoload') || d.shows_nothing()) {
         const action = d.autoload_action();
         if (action === null) {
           console.warn(d.is_query() ? `'autoload' ignored in ${d.modname}: a query is run with autorun`
@@ -4164,6 +4169,16 @@ class DefaultCellData {
   }
   is_query() {
     return this.kind === 'query';
+  }
+  /** Prolog code with nothing to show but code to load: all of it is
+   *  hidden, or its focus block is empty. The cell has no editor nor
+   *  buttons, and is loaded by itself, as with `autoload`. As
+   *  runnable_cell/4 in lpdoc's autodoc_runnable.pl, where it is shown
+   *  as `none`. */
+  shows_nothing() {
+    return this.kind === 'code' && (this.attr_ext() ?? this.ext) === '.pl' &&
+           (this.focus ?? '').trim() === '' &&
+           ((this.preamble ?? '') + (this.postamble ?? '')).trim() !== '';
   }
   /** The code of the cell has unit tests (`:- test` or `:- texec`) */
   has_tests() {

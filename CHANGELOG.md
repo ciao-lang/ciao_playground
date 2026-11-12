@@ -52,6 +52,9 @@
  - Documents: the code between `%! \\begin@{hide@}` and
    `%! \\end@{hide@}` at the start or at the end of a code cell is
    loaded but not shown (the opposite of focus).
+ - Documents: a code cell with nothing to show (all its code hidden,
+   or an empty focus block) is not shown, not even as an empty editor,
+   and its code is loaded with the page, as with `autoload`.
  - Top level: M-p and M-n go through the previous queries, as in
    Emacs (also Option-n on a Mac, where it starts a tilde, and, with
    the Emacs keys, ESC p and ESC n).

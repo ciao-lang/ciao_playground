@@ -343,6 +343,21 @@ eq('only the first focus block is used; the others are loaded with the rest',
 eq('likewise the first hint of an exercise',
    split('%! \\begin{hint}\np(0).\n%! \\end{hint}\n%! \\begin{hint}\np(2).\n%! \\end{hint}\n%! \\begin{solution}\np(1).\n%! \\end{solution}\n'),
    ['exercise_runtests', 'p(0).', 'p(0).\n\n% << end of focused code, next is postamble >>\n\n%! \\begin{hint}\np(2).\n%! \\end{hint}\n']);
+const ALL_HIDDEN = '%! \\begin{hide}\n:- module(_, _).\nq(a).\n%! \\end{hide}\n';
+eq('a cell with all its code hidden shows nothing, not even an empty editor',
+   cell('runnable', ALL_HIDDEN).shows_nothing(), true);
+eq('but loads it, by itself (see PGSet.autoload)',
+   [cell('runnable', ALL_HIDDEN).autoload_action(), cell('runnable', ALL_HIDDEN).preamble],
+   ['load_code', ':- module(_, _).\nq(a).']);
+eq('nor does one whose focus block is empty',
+   cell('runnable', 'a.\n%! \\begin{focus}\n%! \\end{focus}\n').shows_nothing(), true);
+eq('a cell with nothing to load either is an empty editor', cell('runnable', '\n\n').shows_nothing(), false);
+eq('so is an exercise with an empty hint, where the student writes',
+   cell('runnable', '%! \\begin{hint}\n%! \\end{hint}\nr.\n%! \\begin{solution}\np(1).\n%! \\end{solution}\n').shows_nothing(), false);
+eq('a document is shown whole, also with only hide markers',
+   cell('runnable ext=.md', ALL_HIDDEN).shows_nothing(), false);
+eq('neither code that is shown nor a query show nothing',
+   [cell('runnable', PROG).shows_nothing(), cell('runnable', '?- p(X).\n').shows_nothing()], [false, false]);
 
 section('the mode of the link of a block');
 eq('no attributes give none', cell('runnable').attr_ext(), null);
@@ -405,9 +420,9 @@ eq('autorun is one of the words too', cell('runnable autorun', '?- p(X).').has_a
   const ran = [], warned = [];
   const saved_warn = console.warn;
   console.warn = (m) => warned.push(m);
-  const mk = (name, words, action, file, query = false) => {
+  const mk = (name, words, action, file, query = false, nothing = false) => {
     const c = { cell_data: { modname: name, has_attr_word: (w) => words.includes(w), autoload_action: () => action,
-                             is_query: () => query },
+                             is_query: () => query, shows_nothing: () => nothing },
                 with_response: async (a, o) => { ran.push([name, a, o]); },
                 toplevel: { treat_enter: async () => { ran.push([name, 'query']); } } };
     c.file_cells = () => file ?? [c];
@@ -427,12 +442,15 @@ eq('autorun is one of the words too', cell('runnable autorun', '?- p(X).').has_a
                  f1, f2, v2,
                  mk('code_8', ['runnable'], null, undefined, true),
                  mk('code_9', ['runnable', 'autorun'], 'load_code'),
-                 mk('code_10', ['runnable', 'autoload'], null, undefined, true)];
+                 mk('code_10', ['runnable', 'autoload'], null, undefined, true),
+                 mk('code_11', ['runnable'], 'load_code', undefined, false, true)];
   await A.autoload.call({ cells });
   console.warn = saved_warn;
   eq('the marked cells run in the order of the page, code quietly, queries as their button',
      ran, [['code_1', 'run_tests', { quiet: true }], ['code_3', 'load_code', { quiet: true }],
-           ['code_7', 'query'], ['code_4', 'load_code', { quiet: true }], ['code_6', 'load_code', { quiet: true }]]);
+           ['code_7', 'query'], ['code_4', 'load_code', { quiet: true }], ['code_6', 'load_code', { quiet: true }],
+           ['code_11', 'load_code', { quiet: true }]]);
+  eq('a cell that shows nothing is loaded without autoload', ran.some((r) => r[0] === 'code_11'), true);
   eq('a file in pieces is loaded once', ran.filter((r) => r[0] === 'code_5'), []);
   eq('a query not marked autorun is not run', ran.filter((r) => r[0] === 'code_8'), []);
   eq('a cell where a word does not apply is skipped with a warning naming it',
@@ -662,6 +680,20 @@ eq('a failed test is not a file that did not load: the others stay loaded',
   doc.cells.push({ editor: null, cell_data: { has_code: () => false } }); // (a query cell)
   NL.number_lines.call({ cells: doc.cells });
   eq('the editors of the pieces are numbered one after the other', first, [1, 5, 8]);
+  doc.cells = save;
+}
+{
+  const save = doc.cells;
+  doc.cells = [];
+  mk('h.pl', ':- module(h, [a/1]).\na(1).\n');
+  const H2 = mk('h.pl', 'b(X).\n', { hidden: 1 });
+  H2.editor = null; // (it shows nothing, see shows_nothing)
+  const H3 = mk('h.pl', 'a(2).\n');
+  eq('a piece that shows nothing takes no lines of the numbering',
+     H3.file_layout().map((p) => [p.base, p.n]), [[0, 2], [2, 0], [2, 1]]);
+  eq('and all its lines are hidden code', C.lines_for_cell(3, 3, H3.file_layout(), H3), 'lns 3-3, hidden code');
+  H3.mark_errs('', '{Reading /h.pl\nWARNING: (lns 3-3) [X] - singleton variables in b/1\n}\n', false);
+  eq('a message about it fails it, with no editor to mark', [H2.status, H3.status], ['failed', 'checked']);
   doc.cells = save;
 }
 let written = null;
