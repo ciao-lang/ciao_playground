@@ -49,6 +49,9 @@
  - Documents: the up and down arrows (C-p and C-n with the Emacs keys)
    go on from the first or last line of a cell to the cell above or
    below that is shown (also in query cells, through their answers).
+ - Documents: the code between `%! \\begin@{hide@}` and
+   `%! \\end@{hide@}` at the start or at the end of a code cell is
+   loaded but not shown (the opposite of focus).
  - Top level: M-p and M-n go through the previous queries, as in
    Emacs (also Option-n on a Mac, where it starts a tilde, and, with
    the Emacs keys, ESC p and ESC n).
@@ -105,6 +108,9 @@
    C-a, C-e and C-d did not move or delete as in Emacs (they were
    Monaco's own, only on a Mac); C-n is still kept by the browser
    there.
+ - A cell with more than one focus block (or hint, solution, etc.)
+   used the last one, while lpdoc's pdf and info used the first; both
+   use the first one now.
 
 ## [1.25.0] - 2025-6-21
 

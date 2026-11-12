@@ -310,6 +310,40 @@ eq('a focus block is still split', cell('runnable', FOCUS).focus, 'foo.');
 eq('a block keeps its own text', cell('runnable', PROG).text, PROG);
 eq('markers and all', cell('runnable', FOCUS).text, FOCUS);
 
+section('hidden code, and repeated blocks (as in autodoc_runnable.test.pl)');
+// (the kind of cell, the code shown, and the program its link loads)
+const split = (text) => { const c = cell('runnable', text); return [c.kind, c.focus, c.complete_code(c.focus, true)]; };
+eq('hidden code at the start is loaded before the code shown',
+   split('%! \\begin{hide}\n:- module(_, _).\n%! \\end{hide}\n\np(a).\n'),
+   ['code', 'p(a).', ':- module(_, _).\n\n% << end of preamble, next is focused code >>\n\np(a).\n']);
+eq('hidden code at the end is loaded after it',
+   split('p(X) :- q(X).\n\n%! \\begin{hide}\nq(a).\n%! \\end{hide}\n'),
+   ['code', 'p(X) :- q(X).', 'p(X) :- q(X).\n\n% << end of focused code, next is postamble >>\n\nq(a).\n']);
+eq('code can be hidden at both ends',
+   split('%! \\begin{hide}\n:- module(_, [p/1]).\n%! \\end{hide}\np(X) :- q(X).\n%! \\begin{hide}\nq(a).\n%! \\end{hide}\n'),
+   ['code', 'p(X) :- q(X).', ':- module(_, [p/1]).\n\n% << end of preamble, next is focused code >>\n\np(X) :- q(X).\n\n% << end of focused code, next is postamble >>\n\nq(a).\n']);
+eq('several hide blocks with only blank lines between them are hidden together, a blank line apart',
+   split('%! \\begin{hide}\n:- module(_, _).\n%! \\end{hide}\n\n%! \\begin{hide}\n% Title\n%! \\end{hide}\np.\n'),
+   ['code', 'p.', ':- module(_, _).\n\n% Title\n\n% << end of preamble, next is focused code >>\n\np.\n']);
+const MIDDLE = 'a.\n%! \\begin{hide}\nb.\n%! \\end{hide}\nc.\n';
+eq('a hide block between code that is shown is not supported: the cell is shown whole',
+   [cell('runnable', MIDDLE).focus, cell('runnable', MIDDLE).preamble], [MIDDLE, '']);
+const MIDDLE2 = '%! \\begin{hide}\na.\n%! \\end{hide}\nb.\n%! \\begin{hide}\nc.\n%! \\end{hide}\nd.\n';
+eq('also when another one is at the start',
+   [cell('runnable', MIDDLE2).focus, cell('runnable', MIDDLE2).preamble], [MIDDLE2, '']);
+eq('a focus block decides the cell: hide blocks outside it are hidden with the rest',
+   split('%! \\begin{hide}\n:- module(_, _).\n%! \\end{hide}\n%! \\begin{focus}\np.\n%! \\end{focus}\n'),
+   ['code', 'p.', '%! \\begin{hide}\n:- module(_, _).\n%! \\end{hide}\n\n% << end of preamble, next is focused code >>\n\np.\n']);
+eq('but one inside it is shown',
+   cell('runnable', '%! \\begin{focus}\np.\n%! \\begin{hide}\nq.\n%! \\end{hide}\n%! \\end{focus}\n').focus,
+   'p.\n%! \\begin{hide}\nq.\n%! \\end{hide}');
+eq('only the first focus block is used; the others are loaded with the rest',
+   split('a.\n%! \\begin{focus}\nb.\n%! \\end{focus}\nc.\n%! \\begin{focus}\nd.\n%! \\end{focus}\ne.\n'),
+   ['code', 'b.', 'a.\n\n% << end of preamble, next is focused code >>\n\nb.\n\n% << end of focused code, next is postamble >>\n\nc.\n%! \\begin{focus}\nd.\n%! \\end{focus}\ne.\n']);
+eq('likewise the first hint of an exercise',
+   split('%! \\begin{hint}\np(0).\n%! \\end{hint}\n%! \\begin{hint}\np(2).\n%! \\end{hint}\n%! \\begin{solution}\np(1).\n%! \\end{solution}\n'),
+   ['exercise_runtests', 'p(0).', 'p(0).\n\n% << end of focused code, next is postamble >>\n\n%! \\begin{hint}\np(2).\n%! \\end{hint}\n']);
+
 section('the mode of the link of a block');
 eq('no attributes give none', cell('runnable').attr_ext(), null);
 eq('ext= gives it', cell('runnable ext=.md').attr_ext(), '.md');

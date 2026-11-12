@@ -4361,6 +4361,8 @@ class DynpreviewCellData extends DefaultCellData {
   }
 }
 // TODO: hint vs focus vs code? unify
+// (each takes the first block of its kind, as cell/4 in lpdoc's
+// autodoc_runnable.pl, which warns about the others)
 cell_data_def.push({ // "js {exec}" blocks
   // e: /(.*)^%![\s]*\\begin{jseval}(.*)^%![\s]*\\end{jseval}[\s]*(.*)/sm,
   // d: (m) => ({jscode: m[2].trim()}),
@@ -4370,7 +4372,7 @@ cell_data_def.push({ // "js {exec}" blocks
   c: JSEvalCellData
 });
 cell_data_def.push({ // dynpreview regexp
-  e: /(.*)^%![\s]*\\begin{dynpreview}(.*)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{dynpreview}(.*?)^%![\s]*\\end{dynpreview}[\s]*(.*)/sm,
   d: (m) => ({dynpreview_opts: JSON.parse(m[2].trim())}),
   c: DynpreviewCellData
 });
@@ -4387,31 +4389,31 @@ cell_data_def.push({ //lptp exercises
 });
 
 cell_data_def.push({ // hint+solution
-  e: /(.*)^%![\s]*\\begin{hint}(.*)^%![\s]*\\end{hint}(.*?)^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{hint}(.*?)^%![\s]*\\end{hint}(.*?)^%![\s]*\\begin{solution}(.*?)^%![\s]*\\end{solution}(.*)/sm,
   d: (m) => ({kind: 'exercise_runtests', ext: '.pl',
       preamble: m[1].trim(), focus: m[2].trim(), solution: m[4].trim(), postamble: exercise_postamble(m[3], m[5])}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter exercises
-  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}(.*?)^%![\s]*\\begin{solution}(.*)^%![\s]*\\end{solution}(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{code}(.*?)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*?)^%![\s]*\\end{opts}(.*?)^%![\s]*\\begin{solution}(.*?)^%![\s]*\\end{solution}(.*)/sm,
   d: (m) => ({kind: 'exercise_exfilter', ext: '.pl', opts: m[3].trim(),
               preamble: m[1].trim(), focus: m[2].trim(), solution: m[5].trim(), postamble: exercise_postamble(m[4], m[6])}),
   c: DefaultCellData
 });
 cell_data_def.push({ // exfilter
-  e: /(.*)^%![\s]*\\begin{code}(.*)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*)^%![\s]*\\end{opts}[\s]*(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{code}(.*?)^%![\s]*\\end{code}[\s]*^%![\s]*\\begin{opts}(.*?)^%![\s]*\\end{opts}[\s]*(.*)/sm,
   d: (m) => ({kind: 'exfilter', ext: '.pl', opts: m[3].trim(),
               preamble: m[1].trim(), focus: m[2].trim(), postamble: m[4].trim()}),
   c: DefaultCellData
 });
 cell_data_def.push({ // focus (code)
-  e: /(.*)^%![\s]*\\begin{focus}(.*)^%![\s]*\\end{focus}[\s]*(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{focus}(.*?)^%![\s]*\\end{focus}[\s]*(.*)/sm,
   d: (m) => ({kind: 'code', ext: '.pl',
               preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim() }),
   c: DefaultCellData
 });
 cell_data_def.push({ // miniplayground regexp
-  e: /(.*)^%![\s]*\\begin{miniplayground}(.*)^%![\s]*\\end{miniplayground}[\s]*(.*)/sm,
+  e: /(.*?)^%![\s]*\\begin{miniplayground}(.*?)^%![\s]*\\end{miniplayground}[\s]*(.*)/sm,
   d: (m) => ({is_mini: true, ext: '.pl', preamble: m[1].trim(), focus: m[2].trim(), postamble: m[3].trim()}),
   c: FullCellData
 });
@@ -4424,15 +4426,68 @@ cell_data_def.push({ // query regexp
   d: (m) => ({kind: 'query', query: m[1].trim()}),
   c: DefaultCellData
 });
+cell_data_def.push({ // hide (code)
+  m: scan_hide,
+  c: DefaultCellData
+});
 
 /**
  * The postamble of an exercise: the code `between` its hint (or its
- * options) and its solution, and the code `after` the solution, each
- * without the blank lines around it, with a blank line between them.
- * As cell/3 in lpdoc's autodoc_runnable.pl.
+ * options) and its solution, and the code `after` the solution.
  */
 function exercise_postamble(between, after) {
-  return [between, after].map((s) => s.trim()).filter((s) => s !== '').join('\n\n');
+  return joined_blocks([between, after]);
+}
+
+/**
+ * The `blocks` of code, each without the blank lines around it, with a
+ * blank line between them. As joined_blocks/2 in lpdoc's
+ * autodoc_runnable.pl.
+ */
+function joined_blocks(blocks) {
+  return blocks.map((s) => s.trim()).filter((s) => s !== '').join('\n\n');
+}
+
+/**
+ * A code cell with hidden code: the blocks between `%! \begin{hide}` and
+ * `%! \end{hide}` at the start of the `text`, separated by blank lines
+ * only, are its preamble, and those at its end its postamble. Null if it
+ * has none, or if hide markers are left in the code between them (which
+ * is then shown whole, as a cell without markers). As cell/4 in lpdoc's
+ * autodoc_runnable.pl.
+ */
+function scan_hide(text) {
+  const marker = (l) => {
+    const m = /^%![ \t\r]*\\(begin|end)\{([^}]*)\}/.exec(l);
+    return m === null ? null : {dir: m[1], name: m[2]};
+  };
+  const is_mark = (l, dir) => { const m = marker(l); return m !== null && m.dir === dir && m.name === 'hide'; };
+  // The bodies of the hide blocks at the start of `ls`, and what comes
+  // after them (`begin` and `end` swapped for the reverse of a text)
+  const hidden_start = (ls, begin, end) => {
+    const bodies = [];
+    let i = 0;
+    for (;;) {
+      let j = i;
+      while (j < ls.length && /^[ \t\r]*$/.test(ls[j])) j++;
+      if (j === ls.length || !is_mark(ls[j], begin)) break;
+      let k = j + 1;
+      while (k < ls.length && !is_mark(ls[k], end)) k++;
+      if (k === ls.length) break;
+      bodies.push(ls.slice(j + 1, k));
+      i = k + 1;
+    }
+    return {bodies: bodies, rest: ls.slice(i)};
+  };
+  const pre = hidden_start(text.split('\n'), 'begin', 'end');
+  const post = hidden_start(pre.rest.reverse(), 'end', 'begin');
+  if (pre.bodies.length === 0 && post.bodies.length === 0) return null;
+  const shown = post.rest.reverse();
+  if (shown.some((l) => marker(l)?.name === 'hide')) return null;
+  return {kind: 'code', ext: '.pl',
+          preamble: joined_blocks(pre.bodies.map((b) => b.join('\n'))),
+          focus: shown.join('\n').trim(),
+          postamble: joined_blocks(post.bodies.reverse().map((b) => b.reverse().join('\n')))};
 }
 
 /**
@@ -4475,6 +4530,11 @@ function scan_dyncell(lang, attr, text) {
       let match = s.e.exec(text);
       if (match !== null) {
         return new s.c({...s.d(match), attrs: attrs.opts, attr_words: attrs.words, text: text});
+      }
+    } else if (s.m !== undefined) { /* try to match, with a function (data or null) */
+      const data = s.m(text);
+      if (data !== null) {
+        return new s.c({...data, attrs: attrs.opts, attr_words: attrs.words, text: text});
       }
     } else { /* no match needed, pass all text */
       return new s.c({...s.d(text), attrs: attrs.opts, attr_words: attrs.words, text: text});
