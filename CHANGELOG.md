@@ -128,6 +128,13 @@
    others did not load their code. Each mini playground now has a
    Ciao process of its own, as the playground does, so that its
    debugger, aborts and code do not reach the other cells of the page.
+ - Documents: the code of a mini playground before its
+   `%! \\begin@{miniplayground@}` and after its
+   `%! \\end@{miniplayground@}` was dropped; it is now loaded but not
+   shown, as in the other cells. Messages and the debugger mark the
+   lines of the editor, and a message about the hidden code is marked
+   as one with no line, saying so. Code put in the editor from a menu
+   (e.g., an example) replaces the hidden code too.
 
 ## [1.25.0] - 2025-6-21
 

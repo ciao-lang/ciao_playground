@@ -212,6 +212,10 @@ class PGCell {
 
   /** Set code and process */
   async set_code_and_process(code) {
+    if (!this.is_R) { // (a whole program, e.g., an example: nothing hidden goes with it)
+      this.cell_data.preamble = '';
+      this.cell_data.postamble = '';
+    }
     this.set_editor_value(code);
     this.set_def_auto_action();
     this.menu.update_buttons(this); // (just in case ext changes)
@@ -802,10 +806,17 @@ class PGCell {
     }
   }
 
+  /** The editor may show only part of the program loaded: in a cell of
+   *  a document, and in a mini playground with hidden code (otherwise,
+   *  the playground loads what it shows) */
+  shows_part() {
+    return this.is_R || this.cell_data.has_hidden_code();
+  }
+
   /**  Where the code of the editor is located in the loaded file:
    *   `offset` lines after the beginning, `n` lines long */
   editor_span() {
-    if (!this.is_R || !this.cell_data.has_code()) return {offset: 0, n: Infinity}; // (nothing hidden)
+    if (!this.shows_part() || !this.cell_data.has_code()) return {offset: 0, n: Infinity}; // (nothing hidden)
     return {offset: this.cell_data.focus_line_offset(),
             n: this.editor === null ? 0 : this.get_editor_value().split('\n').length};
   }
@@ -813,7 +824,7 @@ class PGCell {
   /** Toplevel output with the lines of the messages about this cell given
    *  as lines of its editor */
   editor_lines_in_output(str) {
-    if (!this.is_R || !this.cell_data.has_code()) return str; // (e.g., a query cell: no editor)
+    if (!this.shows_part() || !this.cell_data.has_code()) return str; // (e.g., a query cell: no editor)
     const layout = this.file_layout();
     const text = this.file_code();
     return relabel_lines_in_text(str, this.curr_file_path(),
@@ -823,14 +834,16 @@ class PGCell {
   /** Post-process warning/error messages after load */ // TODO: generalize
   mark_errs(out, err, exc) { // (exc: the query raised an exception)
     if (this.is_R && !this.cell_data.has_code()) return; // (a query cell: nothing to mark, and its output stays)
-    const text = this.is_R ? this.file_code() : this.get_editor_value();
+    const text = this.shows_part() ? this.file_code() : this.get_editor_value();
     let msgs = trim_msgs_lines(text, parse_error_msg(err)); // obtain object with parsed errors
     let file = this.curr_file_path();
     //
-    if (!this.is_R) { // (nothing hidden in the full playground)
-      // (making a message with no lines: at the point of typing when
-      // on the fly, else the whole file)
-      this.editor.set_markers(file, msgs, this.cproc.muted ? 'cursor' : 'top');
+    if (!this.is_R) {
+      // (making a message with no lines, or one about hidden code, which
+      // a mini playground may have: at the point of typing when on the
+      // fly, else the whole file)
+      const span = this.editor_span();
+      this.editor.set_markers(file, shift_msg_lines(msgs, span.offset, span.n, true), this.cproc.muted ? 'cursor' : 'top');
       // ... but the toplevel of a document (see mode_layout), where lpdoc
       // prints its errors, some of them on no line to be marked
       if (this.cell_data.is_doc() && !this.cproc.muted &&
@@ -876,7 +889,9 @@ class PGCell {
   /* Note: based on ciao-debugger.el:ciao-debug-display-line */
   mark_srcdbg_info(info) {
     if (this.editor === null) return; // (print_prompt may call it without an editor)
-    if (info !== null && info.src === this.curr_file_path()) {
+    const span = this.editor_span();
+    const lines = (info === null) ? null : editor_lines(info.ln0, info.ln1, span.offset, span.n); // (null in hidden code)
+    if (info !== null && info.src === this.curr_file_path() && lines !== null) {
       var cl;
       switch(info.port) {
       case '  Call: ': cl = 'ciao-face-debug-call'; break;
@@ -888,7 +903,7 @@ class PGCell {
       // see debugger_lib.pl
       // TODO: ciao-face-debug-expansion is used differently
       // TODO: missing ciao-face-debug-breakpoint
-      this.editor.mark_srcdbg_info(cl, info);
+      this.editor.mark_srcdbg_info(cl, {...info, ln0: lines[0], ln1: lines[1]});
     } else {
       this.editor.unmark_srcdbg_info();
     }
@@ -920,6 +935,7 @@ class PGCell {
     if (this.is_R) {
       code = this.cell_data.complete_code(code, prettify);
     } else {
+      if (this.cell_data.has_hidden_code()) code = this.cell_data.complete_code(code, prettify);
       if (this.pgCfg.amend_on_save) {
         // Do not insert module for non .pl files
         if (this.cell_data.ext == '.pl') { 
@@ -951,7 +967,13 @@ class PGCell {
       const stem = file_stem(given);
       if (stem !== '') return stem;
     }
-    return decl_mod_name(this.get_editor_value()) ?? 'draft';
+    return decl_mod_name(this.editor_program()) ?? 'draft';
+  }
+  /** The code of the editor, with the code hidden around it, if any (see
+   *  has_hidden_code) */
+  editor_program() {
+    const code = this.get_editor_value();
+    return this.cell_data.has_hidden_code() ? this.cell_data.complete_code(code, false) : code;
   }
   curr_file_name() { // name and extension (the one of the current mode)
     return this.curr_file_stem()+this.cell_data.ext;
@@ -971,7 +993,7 @@ class PGCell {
       if (!this.cell_data.has_code()) return this.curr_file_stem();
       return decl_mod_name(this.file_code()) ?? this.curr_file_stem();
     }
-    return decl_mod_name(this.get_editor_value()) ?? this.curr_file_stem();
+    return decl_mod_name(this.editor_program()) ?? this.curr_file_stem();
   }
   /** The module declared by the program of a cell, which may be in its
    *  hidden part; null if none (and for a cell without code) */
@@ -2868,13 +2890,17 @@ function editor_lines(l0, l1, offset, n) {
 }
 
 /** The messages of `parse_error_msg` expressed with the line numbers
- *  of the editor; if they point to code not shown they are left out */
-function shift_msg_lines(msgs, offset, n) {
+ *  of the editor; if they point to code not shown they are left out,
+ *  or, with `keep`, left without lines and marked as `hidden` */
+function shift_msg_lines(msgs, offset, n, keep = false) {
   const shift = (es) => es.flatMap((e) => {
     if (e.lines === undefined) return [e];
     const [l0, l1] = e.lines.split('-').map((l) => parseInt(l));
     const ls = editor_lines(l0, l1, offset, n);
-    return (ls === null) ? [] : [{...e, lines: ls[0] + '-' + ls[1]}];
+    if (ls !== null) return [{...e, lines: ls[0] + '-' + ls[1]}];
+    if (!keep) return [];
+    const {lines, ...rest} = e;
+    return [{...rest, hidden: true}];
   });
   return {errors: shift(msgs.errors), warnings: shift(msgs.warnings)};
 }
@@ -4093,6 +4119,12 @@ class DefaultCellData {
    *  debugger, aborts, and code do not reach the other cells) */
   has_own_process() {
     return this.kind === 'full';
+  }
+  /** Code that is not shown is loaded before or after that of the
+   *  editor: in a mini playground, the code outside its markers (a cell
+   *  of a document always goes through complete_code) */
+  has_hidden_code() {
+    return (this.preamble ?? '') !== '' || (this.postamble ?? '') !== '';
   }
   is_doc() {
     return file_ext_is_doc(this.ext);

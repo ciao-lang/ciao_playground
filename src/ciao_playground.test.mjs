@@ -242,7 +242,8 @@ const C = load(['norm_ext', 'get_file_extension', 'editor_lines', 'shift_msg_lin
                { file_ext_def, file_ext_is_doc, btn: () => null, elem_cn: () => null,
                  load_code: 'load_code', run_tests: 'run_tests', run_exfilter: 'run_exfilter',
                  run_exfilter_exercise: 'run_exfilter_exercise', run_lptp_cell: 'run_lptp_cell' },
-               ['scan_attrs', 'attr_time_limit', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text']);
+               ['scan_attrs', 'attr_time_limit', 'scan_dyncell', 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text',
+                'FullCellData']);
 
 const PROG = 'app([],Y,Y).\n';
 const HINT = '%! \\begin{hint}\np(a).\n%! \\end{hint}\n%! \\begin{solution}\np(a).\n%! \\end{solution}\n';
@@ -514,6 +515,10 @@ eq('otherwise they move up, and those in hidden code go',
    C.shift_msg_lines(MS, 5, 3).errors.map((e) => e.lines + ' ' + e.msg),
    ['1-2 in the code', '1-1 across', 'undefined no lines']);
 eq('warnings too', C.shift_msg_lines(MS, 5, 3).warnings.map((e) => e.lines), ['3-3']);
+eq('or they are kept, without lines and marked as hidden (for a mini playground, which has no other place for them)',
+   C.shift_msg_lines(MS, 5, 3, true).errors.map((e) => [e.lines, e.msg, e.hidden ?? false]),
+   [['1-2', 'in the code', false], [undefined, 'in the preamble', true], ['1-1', 'across', false],
+    [undefined, 'in the postamble', true], [undefined, 'no lines', false]]);
 eq('the messages themselves are not changed', MS.errors[0].lines, '6-7');
 
 section('messages printed with the lines of the editor');
@@ -551,7 +556,7 @@ eq('with nothing hidden the text is unchanged',
 
 section('the output of a cell, according to what the cell is');
 const M = load(['editor_lines', 'lines_for_cell', 'relabel_lines_in_text', 'has_module_decl', 'trim_msg_lines'].map(fun).join('\n') +
-               '\nconst methods = {' + ['editor_span', 'editor_lines_in_output', 'file_cells', 'file_layout', 'file_code'].map(method).join(',\n') + '};',
+               '\nconst methods = {' + ['shows_part', 'editor_span', 'editor_lines_in_output', 'file_cells', 'file_layout', 'file_code'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const no_editor = () => { throw new Error('there is no editor'); };
 const attempt = (f) => { try { return f(); } catch (e) { return 'threw: ' + e.message; } };
@@ -560,7 +565,7 @@ const query_cell = { ...M, is_R: true, curr_file_path: () => '/code_1.pl', get_e
 const code_cell = { ...M, is_R: true, curr_file_path: () => '/code_5.pl', get_editor_value: () => 'a\nb\nc',
                     complete_code: () => 'h1\nh2\nh3\nh4\nh5\na\nb\nc\n',
                     cell_data: { has_code: () => true, focus_line_offset: () => 5, attrs: {} } };
-const playground = { ...M, is_R: false, get_editor_value: no_editor };
+const playground = { ...M, is_R: false, get_editor_value: no_editor, cell_data: { has_hidden_code: () => false } };
 const ERR = '{ERROR: user:p/0 - existence error: procedure:user:p/0 does not exist}\n';
 eq('a query cell, which has no editor, prints its output as it is',
    attempt(() => query_cell.editor_lines_in_output(ERR)), ERR);
@@ -573,7 +578,7 @@ eq('the full playground prints its output as it is', playground.editor_lines_in_
 
 section('the file and module of a cell, and of the full playground');
 const N = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl'].map(fun).join('\n') +
-               '\nconst methods = {' + ['curr_file_stem', 'curr_mod_name', 'cell_decl_mod', 'file_cells', 'file_code'].map(method).join(',\n') + '};',
+               '\nconst methods = {' + ['curr_file_stem', 'editor_program', 'curr_mod_name', 'cell_decl_mod', 'file_cells', 'file_code'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const cell_with = (code, i) => ({ ...N, is_R: true, complete_code: () => code,
                                   cell_data: { has_code: () => true, modname: 'code_' + i, attrs: {} } });
@@ -589,7 +594,7 @@ const query_cell2 = { ...N, is_R: true, complete_code: no_editor,
                       cell_data: { has_code: () => false, modname: 'code_1', attrs: {} } };
 eq('a cell without code keeps its name, without looking for code', attempt(() => query_cell2.curr_file_stem()), 'code_1');
 const pg_named = (code, filename) => ({ ...N, is_R: false, get_editor_value: () => code,
-                                        cell_data: { attrs: filename === undefined ? {} : { filename } } });
+                                        cell_data: { attrs: filename === undefined ? {} : { filename }, has_hidden_code: () => false } });
 eq('the full playground still takes the name it came with first',
    pg_named(':- module(foo, _).\n', 'append.pl').curr_file_stem(), 'append');
 eq('and its module from the declaration', pg_named(':- module(foo, _).\n', 'append.pl').curr_mod_name(), 'foo');
@@ -600,7 +605,7 @@ section('a file made of several cells');
 const G = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl', 'with_module_decl',
                 'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg',
                 'trim_msg_lines', 'trim_msgs_lines'].map(fun).join('\n') +
-               '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'editor_span', 'curr_file_stem',
+               '\nconst methods = {' + ['file_cells', 'file_code', 'file_layout', 'shows_part', 'editor_span', 'curr_file_stem',
                                         'cell_decl_mod', 'mark_errs', 'editor_lines_in_output', 'upload_code_to_worker'].map(method).join(',\n') + '};',
                {}, ['methods']).methods;
 const doc = { cells: [], written: async () => {} };
@@ -791,7 +796,7 @@ section('the panes for the mode of the code');
 
   const full = (ext, muted) => {
     const c = { ...G, is_R: false, shown: false, cproc: { muted: muted },
-      cell_data: { ext: ext, is_doc() { return this.ext === '.md'; } },
+      cell_data: { ext: ext, is_doc() { return this.ext === '.md'; }, has_hidden_code: () => false },
       get_editor_value: () => '\\title T\n\n@include{missing.lpdoc}\n',
       curr_file_path: () => '/draft' + ext, editor: { set_markers() {} },
       show_toplevel(m) { this.shown = m; }, update_inner_layout() {} };
@@ -816,7 +821,7 @@ section('messages with no lines, in the full playground');
 {
   const full = (muted) => {
     const c = { ...G, is_R: false, lineless: null, cproc: { muted: muted },
-      cell_data: { ext: '.md', is_doc: () => true },
+      cell_data: { ext: '.md', is_doc: () => true, has_hidden_code: () => false },
       get_editor_value: () => '\\title T\n', curr_file_path: () => '/draft.md',
       editor: { set_markers(file, msgs, lineless) { c.lineless = lineless; } },
       show_toplevel() {}, update_inner_layout() {} };
@@ -842,6 +847,60 @@ section('messages with no lines, in the full playground');
   eq('(which is the last query)', qs[qs.length - 1][1], false);
   eq('a program of the same name is left alone: lpdoc documents the file named, draft.md',
      qs.map(([q]) => q), ['doc_cmd', 'doc_cmd']);
+}
+
+section('a mini playground with code outside its markers, which is hidden');
+{
+  const HID = ':- module(qs, [qsort/2]).\n%! \\begin{miniplayground}\nqsort([], []).\nqsort(X, Y) :- foo(X, Y).\n' +
+              '%! \\end{miniplayground}\nfoo(X, X).\n';
+  const SHOWN = 'qsort([], []).\nqsort(X, Y) :- foo(X, Y).';
+  eq('the code outside the markers is hidden code', [cell('runnable', HID).has_hidden_code(), cell('runnable', MINI).has_hidden_code()],
+     [true, false]);
+  eq('the playground itself has none (it shows all it loads)', new C.FullCellData({ focus: SHOWN, ext: '.pl' }).has_hidden_code(), false);
+  const H = load(['get_file_extension', 'file_basename', 'file_stem', 'unquote_atom', 'decl_mod_name', 'has_module_decl', 'with_module_decl',
+                  'editor_lines', 'shift_msg_lines', 'lines_for_cell', 'relabel_lines_in_text', 'parse_error_msg',
+                  'trim_msg_lines', 'trim_msgs_lines'].map(fun).join('\n') +
+                 '\nconst methods = {' + ['complete_code', 'editor_program', 'curr_file_stem', 'curr_file_name', 'curr_file_path',
+                                          'curr_mod_name', 'file_cells', 'file_code', 'file_layout', 'shows_part', 'editor_span',
+                                          'mark_errs', 'mark_srcdbg_info', 'editor_lines_in_output'].map(method).join(',\n') + '};',
+                 {}, ['methods']).methods;
+  const mini = (text, code) => {
+    const c = { ...H, is_R: false, marks: null, dbg: undefined, cproc: { muted: true }, pgCfg: { amend_on_save: true },
+      cell_data: cell('runnable', text), get_editor_value: () => code };
+    c.editor = { set_markers(file, msgs) { c.marks = msgs; },
+                 mark_srcdbg_info(cl, info) { c.dbg = [info.ln0, info.ln1]; }, unmark_srcdbg_info() { c.dbg = null; } };
+    return c;
+  };
+  const m = mini(HID, SHOWN);
+  eq('it is loaded around the code of the editor',
+     m.file_code(), ':- module(qs, [qsort/2]).\n' + SHOWN + '\nfoo(X, X).\n');
+  eq('so the module it declares names the file and the module', [m.curr_file_path(), m.curr_mod_name()], ['/qs.pl', 'qs']);
+  eq('and the code of the editor starts after it', m.editor_span(), { offset: 1, n: 2 });
+  m.mark_errs('', '{In /qs.pl\nWARNING: (lns 3-3) [Y] - singleton variables in qsort/2\n}\n' +
+                  '{In /qs.pl\nERROR: (lns 4-4) something in the hidden code\n}\n', false);
+  eq('a message on the code of the editor is marked on its line', m.marks.warnings.map((w) => w.lines), ['2-2']);
+  eq('one on the hidden code is marked as one without lines, saying it is hidden',
+     m.marks.errors.map((e) => [e.lines, e.hidden]), [[undefined, true]]);
+  eq('the output gives the lines of the editor too',
+     m.editor_lines_in_output('{In /qs.pl\nWARNING: (lns 3-3) x\nERROR: (lns 4-4) y\n}').split('\n').slice(1, 3),
+     ['WARNING: (lns 2-2) x', 'ERROR: (lns 4-4, hidden code) y']);
+  m.mark_srcdbg_info({ port: '  Call: ', pred: 'foo', src: '/qs.pl', ln0: 3, ln1: 3, num: 1 });
+  eq('the debugger marks a goal on the line of the editor it is on', m.dbg, [2, 2]);
+  m.mark_srcdbg_info({ port: '  Call: ', pred: 'foo', src: '/qs.pl', ln0: 4, ln1: 4, num: 1 });
+  eq('and nothing for one in the hidden code', m.dbg, null);
+  const plain = mini(MINI, 'app([],Y,Y).');
+  eq('with nothing hidden, the program is the code of the editor, as in the playground',
+     [plain.file_code(), plain.editor_span(), plain.curr_file_path()], [':- module(_,_). app([],Y,Y).', { offset: 0, n: null }, '/draft.pl']);
+  plain.mark_srcdbg_info({ port: '  Exit: ', pred: 'app', src: '/draft.pl', ln0: 1, ln1: 1, num: 1 });
+  eq('and the debugger marks the lines it gives', plain.dbg, [1, 1]);
+  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n}',
+                     { process_code: async () => {} }, ['T']);
+  const pg = Object.assign(new T(), { is_R: false, cell_data: cell('runnable', HID),
+    set_editor_value() {}, set_def_auto_action() {}, pers_save() {}, update_inner_layout() {}, set_window_layout() {},
+    mode_layout() { return []; }, menu: { update_buttons() {}, update_layout_sel_button_marks() {} } });
+  await pg.set_code_and_process({ str: 'p.', ext: '.pl' });
+  eq('code put in the editor (e.g., an example) is a whole program: the hidden code goes',
+     [pg.cell_data.has_hidden_code(), pg.cell_data.preamble, pg.cell_data.postamble], [false, '', '']);
 }
 
 section('the keys of the commands, in each set of key bindings');

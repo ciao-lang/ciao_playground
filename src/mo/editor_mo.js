@@ -276,7 +276,7 @@ class PGEditor {
         }
         marked.set(key, t);
         const line = model.getDecorationRange(t.id).startLineNumber;
-        markers.push({ severity: severity, message: e.msg + '\n(no line given: ' + t.note + ')',
+        markers.push({ severity: severity, message: e.msg + '\n(' + (e.hidden ? 'in code not shown' : 'no line given') + ': ' + t.note + ')',
                        startLineNumber: line, startColumn: 1,
                        endLineNumber: line, endColumn: model.getLineMaxColumn(line) });
       }
