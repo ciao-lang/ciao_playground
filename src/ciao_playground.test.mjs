@@ -955,6 +955,19 @@ section('mini playgrounds start when first used, and at most three run at once')
   log.length = 0;
   await page.proc_ready(); await page.start();
   eq('the other cells of a page start with it, as before', log, ['start page cell']);
+  const m5 = mk_mini('m5');
+  let fail = true;
+  const boot = m5.cproc.ensure_started;
+  m5.cproc.ensure_started = async function () { if (fail) { await null; throw new Error('404'); } return boot.call(this); };
+  set.max_minis = 10;
+  log.length = 0;
+  let failed = null;
+  await m5.proc_ready().catch((e) => { failed = e.message; });
+  await null;
+  eq('a mini playground whose start fails fails what used it', [failed, m5.proc_start], ['404', null]);
+  fail = false;
+  await m5.proc_ready();
+  eq('and starts when used again', log, ['boot m5']);
 }
 
 section('the page says what Ciao is loading, if it takes a while');
@@ -1034,6 +1047,44 @@ section('the page says what Ciao is loading, if it takes a while');
   const [fresh, used] = [tl(true), tl(false)];
   fresh.loading('Ciao'); used.loading('Ciao');
   eq('a toplevel with no output yet says it too', [fresh.out, used.out, said], ['{Loading Ciao ...}', '?- ', ['Ciao', 'Ciao']]);
+  const errs = [];
+  const F = load('const methods = {' + method('load_failed') + '};', { page_status: { error(t) { errs.push(t); } } },
+                 ['methods']).methods;
+  const tl2 = (clean, out) => {
+    const t = { ...F, needs_clean_output: clean, out: out, set_note(x) { t.out = '{' + x + '}'; },
+                display(x) { t.out += x; }, reveal_end() {} };
+    t.editor = { get_value: () => t.out };
+    return t;
+  };
+  const [fresh2, at_prompt, after_query] = [tl2(true, '{...}'), tl2(false, '?- '), tl2(false, '?- analyze.\n')];
+  fresh2.load_failed('Ciao', new Error('Failed to fetch'));
+  at_prompt.load_failed('Ciao', new Error('Failed to fetch'));
+  after_query.load_failed('ciaopp', new Error('Failed to fetch'));
+  eq('what could not be loaded is said in the page, and in place of the output or after it, on a line of its own',
+     [errs, fresh2.out, at_prompt.out, after_query.out],
+     [['Could not load Ciao: Failed to fetch', 'Could not load Ciao: Failed to fetch', 'Could not load ciaopp: Failed to fetch'],
+      '{Could not load Ciao: Failed to fetch}', '?- \n{Could not load Ciao: Failed to fetch}\n\n',
+      '?- analyze.\n{Could not load ciaopp: Failed to fetch}\n\n']);
+}
+
+section('a request to the Ciao worker that fails is a promise rejected (ciao-worker.js)');
+{
+  const w_lines = readFileSync(join(dirname(SRC), '../../ciaowasm/src/ciao-worker.js'), 'utf8').split('\n');
+  const from = w_lines.findIndex((l) => /^class CiaoPromiseProxy \{/.test(l));
+  const to = w_lines.findIndex((l, i) => i > from && /^\}\s*$/.test(l));
+  const { CiaoPromiseProxy } = load(w_lines.slice(from, to + 1).join('\n'), {}, ['CiaoPromiseProxy']);
+  const run = async (p) => p; // (as LLCiaoW.#run, an async function that returns the proxy)
+  const [ok, bad, late] = [new CiaoPromiseProxy(), new CiaoPromiseProxy(), new CiaoPromiseProxy()];
+  const got = [];
+  const r1 = run(ok).then((v) => got.push(['value', v]));
+  const r2 = run(bad).then((v) => got.push(['value', v]), (e) => got.push(['error', e.message]));
+  bad.setError(new Error('404'));
+  ok.setValue(42);
+  late.setError(new Error('before then'));
+  const r3 = run(late).catch((e) => got.push(['error', e.message]));
+  await Promise.all([r1, r2, r3]);
+  eq('its value, or its error, also if it failed before it was awaited',
+     got.sort(), [['error', '404'], ['error', 'before then'], ['value', 42]]);
 }
 
 section('the keys of the commands, in each set of key bindings');

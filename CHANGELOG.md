@@ -107,6 +107,13 @@
 
 ### Fixed
 
+ - When Ciao could not be loaded (e.g., a bundle not found on the
+   server), the page waited for it for ever, saying nothing (the
+   worker did not send its errors back). It now says what could not
+   be loaded and why, in the box at the bottom left and in the
+   toplevel, which gets a new prompt, and tries again when used: a
+   mini playground, or a command that needs a bundle (as CiaoPP for
+   an analysis).
  - Cells were marked as passed when loading, testing, documenting or
    analyzing raised an exception (e.g., a misspelled package); they
    are now marked as failed and show the message.

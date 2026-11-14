@@ -3253,6 +3253,20 @@ class Comint {
     page_status.loading(this, what);
     if (what !== null && this.needs_clean_output) this.set_note(`Loading ${what} ...`);
   }
+  /* Ciao could not load `what` (see loading), with the error `err`: said
+     at the bottom of the page, and in the output (see
+     ToplevelProc.#load_failed) */
+  load_failed(what, err) {
+    const msg = `Could not load ${what}: ${err.message ?? err}`;
+    page_status.error(msg);
+    if (this.needs_clean_output) {
+      this.set_note(msg);
+    } else { // (on a line of its own, and an empty line after it, as Ciao's messages)
+      if (!this.editor.get_value().endsWith('\n')) this.display('\n');
+      this.display(`{${msg}}\n\n`);
+      this.reveal_end();
+    }
+  }
   /* Write at the end of the current editor position */
   display(text) {
     this.move_to_end();
@@ -3943,13 +3957,16 @@ class PGSet {
   /** The mini playground `pg` is used: start its process if it is not
    *  running, and wait until it is ready. At most max_minis run at once:
    *  to start one more, the idle one used least recently is stopped (see
-   *  is_idle_mini; if none is idle, none is stopped) */
+   *  is_idle_mini; if none is idle, none is stopped). A start that fails
+   *  is tried again when used again */
   async use_mini(pg) {
     this.minis_used = [pg, ...this.minis_used.filter((x) => x !== pg)];
     if (pg.proc_start === null) {
       const running = this.minis_used.filter((x) => x.proc_start !== null);
       if (running.length >= this.max_minis) running.findLast((x) => x.is_idle_mini())?.stop_mini();
-      pg.proc_start = pg.cproc.ensure_started(pg.toplevel);
+      const start = pg.cproc.ensure_started(pg.toplevel);
+      pg.proc_start = start;
+      start.catch(() => { if (pg.proc_start === start) pg.proc_start = null; });
     }
     await pg.proc_start;
   }
@@ -4055,7 +4072,7 @@ class PGSet {
       if (own) { // (started when first used: clicked, or given the focus)
         pg.lazy_proc = true;
         for (const ev of ['pointerdown', 'focusin']) {
-          el.addEventListener(ev, () => { this.use_mini(pg).then(() => {}); }, true);
+          el.addEventListener(ev, () => { this.use_mini(pg).catch(() => {}); }, true); // (a failed start says so)
         }
       }
       i += 1;
@@ -4094,11 +4111,20 @@ class PGSet {
     for (const x of this.cells) {
       if (x.lazy_proc && !seen.includes(x)) x.say_lazy();
     }
-    for (const x of this.cells) {
-      await x.start();
+    try {
+      for (const x of this.cells) {
+        await x.start();
+      }
+    } catch (e) { // (Ciao could not start: those in view try when used, as the others)
+      for (const x of seen) x.say_lazy();
+      throw e;
     }
     for (const x of seen) {
-      await this.use_mini(x);
+      try {
+        await this.use_mini(x);
+      } catch (e) { // (it says so, and tries again when used)
+        x.say_lazy();
+      }
     }
   }
 
@@ -5106,7 +5132,10 @@ window.onload = function () {
         });
         let cell_data = await initial_cell_data();
         pgset.setup(base_el, cell_data);
-        await pgset.start();
+        try {
+          await pgset.start();
+        } catch (e) { // (it says so; the next query starts it again, see run_query)
+        }
         pgset.cells[0].apply_url_layout();
         setup_print_events(pgset.cells[0]); // (after setup so that cells[0] is set)
       }
