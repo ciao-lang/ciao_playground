@@ -995,10 +995,13 @@ section('the page says what Ciao is loading, if it takes a while');
                    appendChild(e) { e.parent = this; this.children.push(e); },
                    insertBefore(e, ref) { e.parent = this; this.children.splice(this.children.indexOf(ref), 0, e); },
                    remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); },
-                   addEventListener(ev, f) { this.on[ev] = f; } };
+                   addEventListener(ev, f) { this.on[ev] = f; },
+                   querySelector(sel) { return this.children.find((c) => c.className.split(' ').includes(sel.slice(1))) ?? null; } };
       return el;
     },
-    document: { body: { appendChild(e) { env.box = e; } }, head: { appendChild(e) { env.styles.push(e.textContent); } } },
+    document: { body: { appendChild(e) { env.box = e; } }, head: { appendChild(e) { env.styles.push(e.textContent); } },
+                querySelector(sel) { return sel === '.pg-page-status' ? env.lpdoc_box : null; } },
+    lpdoc_box: null, // (the box that lpdoc.js made as it loaded the playground, if any)
     page_status_css: src.match(/^const page_status_css = `([^`]*)`;$/m)[1],
     styles: [],
   };
@@ -1040,6 +1043,22 @@ section('the page says what Ciao is loading, if it takes a while');
   new PageStatus().error('Could not copy the link');
   eq('(with no empty line of what is loading under it, if nothing was loaded before)', [errors(), box()],
      [['Could not copy the link'], null]);
+  env.lpdoc_box = env.elem_cn('div', 'pg-page-status');
+  const lpdoc_line = env.elem_cn('div', 'pg-page-status-msg');
+  lpdoc_line.textContent = 'Loading page components …';
+  env.lpdoc_box.appendChild(lpdoc_line);
+  const ps3 = new PageStatus();
+  ps3.loading('page', 'page components');
+  eq('the box that lpdoc.js shows as it loads the playground is taken over at once', lpdoc_line.textContent,
+     'Loading page components …');
+  ps3.loading('page', null); ps3.loading(a, 'Ciao');
+  eq('to say what is loaded next', lpdoc_line.textContent, 'Loading Ciao …');
+  ps3.loading(a, null); wait(400);
+  eq('until it is hidden', lpdoc_line.style.display, 'none');
+  env.lpdoc_box = null;
+  const lpdoc_src = readFileSync(join(dirname(SRC), '../../lpdoc/etc/lpdoc.js'), 'utf8');
+  eq('(lpdoc.js gives its box the same style)', lpdoc_src.match(/^var lpdoc_page_status_css = `([^`]*)`;$/m)?.[1] === env.page_status_css,
+     true);
   const said = [];
   const C = load('const methods = {' + method('loading') + '};', { page_status: { loading(who, what) { said.push(what); } } },
                  ['methods']).methods;

@@ -70,6 +70,10 @@
  - Errors that only the console of the browser showed are said in
    that box too, until clicked: an example that could not be opened,
    a link that Share could not copy, and MathJax not loaded.
+ - The box also says "Loading page components …" before Ciao: while
+   lpdoc's `lpdoc.js` loads the code of the playground (in documents
+   made with this lpdoc, and in the playground), and while the
+   playground loads the editor and makes its cells.
 
 ### Changed
 

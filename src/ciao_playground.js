@@ -4860,7 +4860,8 @@ function hide_cover() {
 // since a document keeps the lpdoc.css it was made with, but takes the
 // code of the playground from the server (see load_playground in
 // lpdoc.js). Its colors are those of lpdoc.css (in it since 2022, with
-// fallbacks); it goes under the cover of the playground.
+// fallbacks); it goes under the cover of the playground. lpdoc.js has a
+// copy, for the box it makes as it loads this code: keep them alike.
 const page_status_css = `
 .pg-page-status {
   position: fixed;
@@ -4954,6 +4955,7 @@ class PageStatus {
     this.el.insertBefore(e, this.load_el);
   }
   #shown() {
+    if (this.el === null && document.querySelector('.pg-page-status') !== null) this.#box(); // (that of lpdoc.js)
     return this.load_el !== null && this.load_el.style.display !== 'none';
   }
   #show(text) { // (null hides it)
@@ -4965,16 +4967,23 @@ class PageStatus {
     this.load_el.textContent = text;
     this.load_el.style.display = '';
   }
+  // The box: that of the page, if lpdoc.js made one as it loaded this
+  // code (see load_playground in lpdoc.js), or else a new one
   #box() {
     if (this.el === null) {
       const style = elem_cn('style', '');
       style.textContent = page_status_css;
       document.head.appendChild(style);
-      this.el = elem_cn('div', 'pg-page-status');
-      this.load_el = elem_cn('div', 'pg-page-status-msg');
-      this.load_el.style.display = 'none'; // (see #show)
-      this.el.appendChild(this.load_el);
-      document.body.appendChild(this.el);
+      this.el = document.querySelector('.pg-page-status');
+      if (this.el !== null) {
+        this.load_el = this.el.querySelector('.pg-page-status-msg');
+      } else {
+        this.el = elem_cn('div', 'pg-page-status');
+        this.load_el = elem_cn('div', 'pg-page-status-msg');
+        this.load_el.style.display = 'none'; // (see #show)
+        this.el.appendChild(this.load_el);
+        document.body.appendChild(this.el);
+      }
     }
   }
 }
@@ -5097,6 +5106,9 @@ function setup_print_events(pg) {
 
 if (window.lpdocCfg?.mode === 'runnable') setup_mathjax();
 if (window.lpdocCfg?.mode === 'playground') show_cover();
+// What the page loads before Ciao (the editor, which window.onload waits
+// for, and its cells), said in the box of lpdoc.js if it made one
+if (window.lpdocCfg?.mode !== 'raw') page_status.loading('page', 'page components');
 
 var globalPlaygroundCfg;
 
@@ -5122,6 +5134,7 @@ window.onload = function () {
       if (window.lpdocCfg?.mode === 'runnable') { // LPdoc with runnable code
         pgset.setup_runnable(base_el);
         await pgset.show();
+        page_status.loading('page', null);
         await pgset.start();
       } else { // Full playground
         document.body.classList.add("pg-full");
@@ -5132,6 +5145,7 @@ window.onload = function () {
         });
         let cell_data = await initial_cell_data();
         pgset.setup(base_el, cell_data);
+        page_status.loading('page', null);
         try {
           await pgset.start();
         } catch (e) { // (it says so; the next query starts it again, see run_query)
@@ -5145,6 +5159,7 @@ window.onload = function () {
   }
 };
 
+globalThis.page_status = page_status; // (lpdoc.js leaves its box to it, see load_playground)
 globalThis.PGCell = PGCell; // TODO: turn into a proper module (required for multi.html)
 globalThis.FullCellData = FullCellData; // TODO: turn into a proper module (required for multi.html)
 
