@@ -74,6 +74,9 @@
    lpdoc's `lpdoc.js` loads the code of the playground (in documents
    made with this lpdoc, and in the playground), and while the
    playground loads the editor and makes its cells.
+ - When the box has said for 5 s what is loading, it adds "(this can
+   take a while on slow connections)", as the old cover of the
+   playground did.
 
 ### Changed
 

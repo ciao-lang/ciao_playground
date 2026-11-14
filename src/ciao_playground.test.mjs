@@ -991,7 +991,7 @@ section('the page says what Ciao is loading, if it takes a while');
     setTimeout: (f, ms) => { timers.set(next_id, [now + ms, f]); return next_id++; },
     clearTimeout: (id) => { timers.delete(id); },
     elem_cn: (kind, cn) => {
-      const el = { className: cn, style: { display: '' }, textContent: '', children: [], parent: null, on: {},
+      const el = { className: cn, style: { display: '' }, dataset: {}, textContent: '', children: [], parent: null, on: {},
                    appendChild(e) { e.parent = this; this.children.push(e); },
                    insertBefore(e, ref) { e.parent = this; this.children.splice(this.children.indexOf(ref), 0, e); },
                    remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); },
@@ -1003,6 +1003,8 @@ section('the page says what Ciao is loading, if it takes a while');
                 querySelector(sel) { return sel === '.pg-page-status' ? env.lpdoc_box : null; } },
     lpdoc_box: null, // (the box that lpdoc.js made as it loaded the playground, if any)
     page_status_css: src.match(/^const page_status_css = `([^`]*)`;$/m)[1],
+    page_status_slow_note: src.match(/^const page_status_slow_note = '([^']*)';$/m)[1],
+    performance: { now: () => now },
     styles: [],
   };
   const { PageStatus } = load(block(/^class PageStatus \{/, '', 'PageStatus'), env, ['PageStatus']);
@@ -1059,6 +1061,30 @@ section('the page says what Ciao is loading, if it takes a while');
   const lpdoc_src = readFileSync(join(dirname(SRC), '../../lpdoc/etc/lpdoc.js'), 'utf8');
   eq('(lpdoc.js gives its box the same style)', lpdoc_src.match(/^var lpdoc_page_status_css = `([^`]*)`;$/m)?.[1] === env.page_status_css,
      true);
+  const note = env.page_status_slow_note;
+  const ps4 = new PageStatus();
+  ps4.loading(a, 'Ciao'); wait(600);
+  eq('a load shown for a while', box(), 'Loading Ciao …');
+  wait(4800);
+  eq('(not yet 5 s after it appeared)', box(), 'Loading Ciao …');
+  wait(200);
+  eq('says, 5 s after it appeared, that it can take a while on slow connections', box(), 'Loading Ciao …' + note);
+  ps4.loading(b, 'ciaopp');
+  eq('also as what is loaded changes', box(), 'Loading Ciao, ciaopp …' + note);
+  ps4.loading(a, null); ps4.loading(b, null); wait(400);
+  ps4.loading(a, 'Ciao'); wait(600);
+  eq('but not a load shown again after it was hidden, until 5 s more', box(), 'Loading Ciao …');
+  ps4.loading(a, null); wait(400);
+  env.lpdoc_box = env.elem_cn('div', 'pg-page-status');
+  const lpdoc_line2 = env.elem_cn('div', 'pg-page-status-msg');
+  lpdoc_line2.textContent = 'Loading page components …';
+  lpdoc_line2.dataset.since = String(now - 4000); // (as lpdoc.js leaves it)
+  env.lpdoc_box.appendChild(lpdoc_line2);
+  const ps5 = new PageStatus();
+  ps5.loading('page', 'page components'); wait(1000);
+  eq('the 5 s count from when lpdoc.js showed the box', lpdoc_line2.textContent, 'Loading page components …' + note);
+  env.lpdoc_box = null;
+  eq('(lpdoc.js says the same)', lpdoc_src.match(/^var lpdoc_page_status_slow_note = '([^']*)';$/m)?.[1], note);
   const said = [];
   const C = load('const methods = {' + method('loading') + '};', { page_status: { loading(who, what) { said.push(what); } } },
                  ['methods']).methods;

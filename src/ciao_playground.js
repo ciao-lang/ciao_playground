@@ -4878,11 +4878,15 @@ const page_status_css = `
 }
 `;
 
+// What a load shown for a while adds (lpdoc.js has a copy, as of the style)
+const page_status_slow_note = ' (this can take a while on slow connections)';
+
 /** A faint box at the bottom left of the page saying what Ciao is
- *  loading, if it takes a while (as MathJax 2 did). Loads one after the
- *  other (as the processes of a page, as it opens) are shown as one.
- *  Above it, what went wrong that only the console would say (see
- *  error) */
+ *  loading, if it takes a while. Loads one after the
+ *  other (as the processes of a page, as it opens) are shown as one,
+ *  and after slow_delay the box adds that this can take a while on slow
+ *  connections. Above it, what went wrong that only the console would
+ *  say (see error) */
 class PageStatus {
   constructor() {
     this.el = null; // the box (made when first needed, see #box)
@@ -4892,6 +4896,9 @@ class PageStatus {
     this.hide_timer = undefined;
     this.show_delay = 500; // (ms) a load is not shown before
     this.hide_delay = 300; // (ms) nor hidden before, in case another follows
+    this.shown_since = null; // (when the loads shown began to be shown)
+    this.slow_timer = undefined;
+    this.slow_delay = 5000; // (ms) after which they say that it can take a while
   }
   /** `who` is loading `what`, or is done (null) */
   loading(who, what) {
@@ -4939,9 +4946,25 @@ class PageStatus {
   #show(text) { // (null hides it)
     if (text === null) {
       this.load_el.style.display = 'none';
+      this.shown_since = null;
+      clearTimeout(this.slow_timer);
+      this.slow_timer = undefined;
       return;
     }
     this.#box();
+    if (this.shown_since === null) { // (since lpdoc.js showed it, if it did)
+      this.shown_since = Number(this.load_el.dataset.since ?? performance.now());
+      delete this.load_el.dataset.since;
+    }
+    const waited = performance.now() - this.shown_since;
+    if (waited >= this.slow_delay) {
+      text += page_status_slow_note;
+    } else if (this.slow_timer === undefined) {
+      this.slow_timer = setTimeout(() => {
+        this.slow_timer = undefined;
+        if (this.loads.size > 0) this.#show(this.#text());
+      }, this.slow_delay - waited);
+    }
     this.load_el.textContent = text;
     this.load_el.style.display = '';
   }
