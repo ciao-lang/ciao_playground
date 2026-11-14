@@ -89,6 +89,14 @@
    replaces their code with one of the playground's examples) only if
    their block asks for it, as in `ciao @{runnable examples@}`; the
    front page of the website does.
+ - Documents: a mini playground starts its Ciao process when the page
+   loads only if it is in view (as on the front page of the
+   website); the others start theirs when first used (clicked, or
+   given the focus), and until then their toplevel says so. At most
+   three run at once: to start one more, the one used least recently
+   that would lose nothing (it is not running a query, waiting for
+   more solutions, or debugging) is stopped, saying so in its
+   toplevel, and it starts again, loading its code, when used.
 
 ### Fixed
 

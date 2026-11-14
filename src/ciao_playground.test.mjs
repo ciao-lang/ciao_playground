@@ -767,7 +767,7 @@ section('the New button');
 section('the panes for the mode of the code');
 {
   // (a class, for the private method that set_code_and_process calls)
-  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n' + method('mode_layout') + '\n}',
+  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n' + method('proc_ready') + '\n' + method('mode_layout') + '\n}',
                      { process_code: async (pg) => { pg.processed = true; } }, ['T']);
   const pg_in = (ext) => {
     const pg = new T();
@@ -893,7 +893,7 @@ section('a mini playground with code outside its markers, which is hidden');
      [plain.file_code(), plain.editor_span(), plain.curr_file_path()], [':- module(_,_). app([],Y,Y).', { offset: 0, n: null }, '/draft.pl']);
   plain.mark_srcdbg_info({ port: '  Exit: ', pred: 'app', src: '/draft.pl', ln0: 1, ln1: 1, num: 1 });
   eq('and the debugger marks the lines it gives', plain.dbg, [1, 1]);
-  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n}',
+  const { T } = load('class T { #cancel_autosave() {}\n' + method('set_code_and_process') + '\n' + method('proc_ready') + '\n}',
                      { process_code: async () => {} }, ['T']);
   const pg = Object.assign(new T(), { is_R: false, cell_data: cell('runnable', HID),
     set_editor_value() {}, set_def_auto_action() {}, pers_save() {}, update_inner_layout() {}, set_window_layout() {},
@@ -901,6 +901,60 @@ section('a mini playground with code outside its markers, which is hidden');
   await pg.set_code_and_process({ str: 'p.', ext: '.pl' });
   eq('code put in the editor (e.g., an example) is a whole program: the hidden code goes',
      [pg.cell_data.has_hidden_code(), pg.cell_data.preamble, pg.cell_data.postamble], [false, '', '']);
+}
+
+section('mini playgrounds start when first used, and at most three run at once');
+{
+  const S = load('const methods = {' + method('use_mini') + '};', {}, ['methods']).methods;
+  const P = load('const methods = {' + ['start', 'proc_ready', 'say_lazy', 'is_idle_mini', 'stop_mini'].map(method).join(',\n') + '};',
+                 { QueryState: { READY: 0, RUNNING: 1, VALIDATING: 2, DBGTRACE: 3 } }, ['methods']).methods;
+  const set = { ...S, minis_used: [], max_minis: 3 };
+  const log = [];
+  const mk_mini = (name) => {
+    const pg = { ...P, lazy_proc: true, proc_start: null, debugging: false, pgset: set, out: '',
+      cell_data: { start: async () => { log.push('start ' + name); } },
+      toplevel: { display(t) { pg.out += t; }, reveal_end() {}, set_note(t) { pg.out = '{' + t + '}'; } } };
+    pg.cproc = { w: null, state: null,
+      async ensure_started() { if (this.w !== null) return; this.w = {}; await null; log.push('boot ' + name); this.state = 0; },
+      shutdown() { this.w = null; log.push('stop ' + name); },
+      update_state(s) { this.state = s; } };
+    return pg;
+  };
+  const [m1, m2, m3, m4] = ['m1', 'm2', 'm3', 'm4'].map(mk_mini);
+  const running = () => [m1, m2, m3, m4].filter((x) => x.proc_start !== null).length;
+  await m1.start();
+  eq('a mini playground does not start with the page', [log, running()], [[], 0]);
+  m1.say_lazy();
+  eq('and says so in its toplevel', m1.out, '{Starts when used}');
+  await Promise.all([m1.proc_ready(), m1.proc_ready()]);
+  eq('but when first used (once, if used again while it boots)', log, ['boot m1']);
+  m1.out = '?- ';
+  m1.say_lazy();
+  eq('(a note that does not replace its output if it was used as the page started)', m1.out, '?- ');
+  await m2.proc_ready(); await m3.proc_ready();
+  eq('three may run at once', [log, running()], [['boot m1', 'boot m2', 'boot m3'], 3]);
+  log.length = 0;
+  await m1.proc_ready(); await m4.proc_ready();
+  eq('a fourth one stops the one used least recently', [log, m2.proc_start, m2.cproc.state], [['stop m2', 'boot m4'], null, null]);
+  eq('which says so in its toplevel', m2.out.includes('Stopped'), true);
+  log.length = 0;
+  await m2.proc_ready();
+  eq('and starts again when used', log, ['stop m3', 'boot m2']);
+  log.length = 0;
+  m2.cproc.state = 1; // (running a query)
+  m4.debugging = true;
+  await m3.proc_ready();
+  eq('one running a query, or with its debugger on, is not stopped', log, ['stop m1', 'boot m3']);
+  log.length = 0;
+  m3.cproc.state = 2; // (waiting for more solutions)
+  await m1.proc_ready();
+  eq('if none is idle, none is stopped, and one more runs', [log, running()], [['boot m1'], 4]);
+  eq('one still booting is not idle', { ...P, proc_start: Promise.resolve(), cproc: { state: null }, debugging: false }.is_idle_mini(),
+     false);
+  const page = { ...P, lazy_proc: false, pgset: null, cell_data: { start: async () => { log.push('start page cell'); } } };
+  log.length = 0;
+  await page.proc_ready(); await page.start();
+  eq('the other cells of a page start with it, as before', log, ['start page cell']);
 }
 
 section('the keys of the commands, in each set of key bindings');

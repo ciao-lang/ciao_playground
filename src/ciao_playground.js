@@ -184,6 +184,8 @@ class PGCell {
     //
     this.debugging = false; // TODO: fixme
     this.cproc = cproc; // a ToplevelProc
+    this.lazy_proc = false; // its process starts when first used (see PGSet.use_mini)
+    this.proc_start = null; // (if lazy_proc: the start of its process, while it runs)
     //
     this.vis = new Vis(); // visibility state
   }
@@ -195,7 +197,38 @@ class PGCell {
 
   /** Start cell (if needed) */
   async start() {
+    if (this.lazy_proc) return; // (when first used, see proc_ready)
     await this.cell_data.start(this);
+  }
+
+  /** Wait until the process of the cell can take a query: a mini
+   *  playground of a document starts it when first used, and again if it
+   *  was stopped (see PGSet.use_mini) */
+  async proc_ready() {
+    if (this.lazy_proc) await this.pgset.use_mini(this);
+  }
+
+  /** Say in the toplevel of a mini playground that it starts when used
+   *  (unless it was used already) */
+  say_lazy() {
+    if (this.proc_start === null) this.toplevel.set_note('Starts when used');
+  }
+
+  /** A mini playground can be stopped to make room for others if it would
+   *  lose nothing but its process: it is not booting, running a query,
+   *  waiting for more solutions, or in the debugger, and its debugger is
+   *  off */
+  is_idle_mini() {
+    return this.proc_start !== null && this.cproc.state === QueryState.READY && !this.debugging;
+  }
+
+  /** Stop the process of a mini playground (see PGSet.use_mini) */
+  stop_mini() {
+    this.cproc.shutdown();
+    this.cproc.update_state(null); // (no query until it starts again)
+    this.proc_start = null;
+    this.toplevel.display('\n{Stopped, as other mini playgrounds were used: it starts again when used.}\n');
+    this.toplevel.reveal_end();
   }
 
   /** Executed by ToplevelProc on (re)start */
@@ -226,6 +259,7 @@ class PGCell {
       this.set_window_layout(this.mode_layout());
       this.update_inner_layout();
       this.menu.update_layout_sel_button_marks(this);
+      await this.proc_ready();
       await process_code(this);
     }
   }
@@ -765,6 +799,7 @@ class PGCell {
     this.pers_save();
     // process if on-the-fly is set
     if (this.pgCfg.on_the_fly) {
+      await this.proc_ready();
       if (this.cproc.state !== QueryState.READY) {
         this.autosave_redo = true; /* cproc not ready, try again later... */
       } else {
@@ -1565,6 +1600,7 @@ async function run_tests(pg, opts = {}) {
 
 /** Debug code (it loads the libraries needed and starts the debugger) */
 async function debug(pg) {
+  await pg.proc_ready();
   if (!pg.cproc.muted) {
     pg.show_toplevel(true);
     pg.update_inner_layout();
@@ -3202,6 +3238,12 @@ class Comint {
     this.editor.set_value("");
     this.needs_clean_output = false;
   }
+  /* Show a note in braces in place of the output (as the '{...}' it
+     starts with), which the first prompt clears */
+  set_note(text) {
+    this.editor.set_value('{'+text+'}');
+    this.needs_clean_output = true;
+  }
   /* Write at the end of the current editor position */
   display(text) {
     this.move_to_end();
@@ -3382,6 +3424,7 @@ class Comint {
 
   /* Enter is pressed (get input and treat it) */
   async treat_enter() {
+    await this.pg.proc_ready();
     const cproc = this.pg.cproc;
     if (this.line_request !== undefined) { // a line for the running query
       const text = this.#current_inputVal();
@@ -3873,11 +3916,33 @@ function is_seen(el) {
   return el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
 }
 
+// The element is seen, and some of it is in the window
+function in_view(el) {
+  const r = el.getBoundingClientRect();
+  return is_seen(el) && r.bottom > 0 && r.top < window.innerHeight;
+}
+
 class PGSet {
   constructor() {
     this.cells = [];
     this.cproc = new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined); // (shared)
     this.#forget_versions();
+    this.minis_used = []; // the mini playgrounds used, last used first (see use_mini)
+    this.max_minis = 3; // mini playgrounds whose processes may run at once
+  }
+
+  /** The mini playground `pg` is used: start its process if it is not
+   *  running, and wait until it is ready. At most max_minis run at once:
+   *  to start one more, the idle one used least recently is stopped (see
+   *  is_idle_mini; if none is idle, none is stopped) */
+  async use_mini(pg) {
+    this.minis_used = [pg, ...this.minis_used.filter((x) => x !== pg)];
+    if (pg.proc_start === null) {
+      const running = this.minis_used.filter((x) => x.proc_start !== null);
+      if (running.length >= this.max_minis) running.findLast((x) => x.is_idle_mini())?.stop_mini();
+      pg.proc_start = pg.cproc.ensure_started(pg.toplevel);
+    }
+    await pg.proc_start;
   }
 
   /** Stop the processes of its cells: that of the page and those of
@@ -3974,9 +4039,16 @@ class PGSet {
       node.replaceWith(el);
       node.replaced_by = el; // (for what refers to the block, see follow_change)
       this.main_doc.dyncells[i] = cell_data;
-      const cproc = cell_data.has_own_process() ? new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined) : this.cproc;
-      this.cells[i] = new PGCell(cproc);
-      this.cells[i].setup(el, cell_data, this);
+      const own = cell_data.has_own_process();
+      const pg = new PGCell(own ? new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined) : this.cproc);
+      this.cells[i] = pg;
+      pg.setup(el, cell_data, this);
+      if (own) { // (started when first used: clicked, or given the focus)
+        pg.lazy_proc = true;
+        for (const ev of ['pointerdown', 'focusin']) {
+          el.addEventListener(ev, () => { this.use_mini(pg).then(() => {}); }, true);
+        }
+      }
       i += 1;
     }
   }
@@ -4004,10 +4076,20 @@ class PGSet {
     }
   }
 
-  // Start all cells // TODO: dependencies? parallel? lazy?
+  // Start all cells. A mini playground starts now (after the others) only
+  // if it is in view (as that of the front page of the website), and
+  // otherwise when first used (see use_mini), which it says
+  // TODO: dependencies? parallel?
   async start() {
+    const seen = this.cells.filter((x) => x.lazy_proc && in_view(x.toplevel_el)).slice(0, this.max_minis);
+    for (const x of this.cells) {
+      if (x.lazy_proc && !seen.includes(x)) x.say_lazy();
+    }
     for (const x of this.cells) {
       await x.start();
+    }
+    for (const x of seen) {
+      await this.use_mini(x);
     }
   }
 
