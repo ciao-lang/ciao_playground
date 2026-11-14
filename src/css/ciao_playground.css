@@ -14,38 +14,6 @@ html[data-theme='dark'] {
 }
 
 /* --------------------------------------------------------------------------- */
-/* Cover screen when loading is too slow */
-
-#cover {
-    padding: 24px;
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    margin: auto;
-    z-index: 999;
-    font-size: 16px;
-    font-family: SFMono-Regular,Consolas,Liberation Mono,Menlo,monospace;
-    background: #FFFFFF;
-    color: #111111;
-}
-#covermsg {
-    opacity: 1;
-    animation-name: fadeInOpacity;
-    animation-iteration-count: 1;
-    animation-timing-function: ease-in;
-    animation-duration: 2s;
-}
-
-@media (prefers-color-scheme: dark) {
-    #cover {
-        background: #23272D;
-        color: #AFBAC6;
-    }
-}
-
-/* --------------------------------------------------------------------------- */
 
 /* (required for full playground, disabled in presentation mode) */
 body.pg-full {

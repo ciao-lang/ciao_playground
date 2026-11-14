@@ -108,6 +108,11 @@
    that would lose nothing (it is not running a query, waiting for
    more solutions, or debugging) is stopped, saying so in its
    toplevel, and it starts again, loading its code, when used.
+ - The playground no longer has a cover that says "Loading ... This
+   can take a few minutes on slow connections.", which has not been
+   shown since `lpdoc.js` loads its code: the box at the bottom left
+   says what is loading. `multi.html` no longer stops, before setting
+   the theme, at the call that hid it.
 
 ### Fixed
 

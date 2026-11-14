@@ -4832,36 +4832,14 @@ async function typeset_math(el) {
 globalThis.setup_mathjax = setup_mathjax; // re-initialize
 
 // ===========================================================================
-// * UI - cover window
-
-// A cover div (just in case it needs time to load).  There is a fade
-// in animation (see CSS for 'covermsg') so that quick loads are not
-// disturbed by messages.
-
-var cover_div = null;
-
-function show_cover() {
-  window.addEventListener('DOMContentLoaded', (event) => {
-    cover_div = elem_from_str("<div id='cover'><span id='covermsg'>Loading ... This can take a few minutes on slow connections.</span></div>");
-    document.body.appendChild(cover_div);
-  });
-}
-function hide_cover() {
-  if (cover_div !== null) {
-    cover_div.remove();
-    cover_div = null;
-  }
-}
-
-// ===========================================================================
 // * UI - status of the page
 
 // The style of the box (see PageStatus): here rather than in lpdoc.css,
 // since a document keeps the lpdoc.css it was made with, but takes the
 // code of the playground from the server (see load_playground in
 // lpdoc.js). Its colors are those of lpdoc.css (in it since 2022, with
-// fallbacks); it goes under the cover of the playground. lpdoc.js has a
-// copy, for the box it makes as it loads this code: keep them alike.
+// fallbacks). lpdoc.js has a copy, for the box it makes as it loads this
+// code: keep them alike.
 const page_status_css = `
 .pg-page-status {
   position: fixed;
@@ -5105,7 +5083,6 @@ function setup_print_events(pg) {
 // * Startup code
 
 if (window.lpdocCfg?.mode === 'runnable') setup_mathjax();
-if (window.lpdocCfg?.mode === 'playground') show_cover();
 // What the page loads before Ciao (the editor, which window.onload waits
 // for, and its cells), said in the box of lpdoc.js if it made one
 if (window.lpdocCfg?.mode !== 'raw') page_status.loading('page', 'page components');
@@ -5113,8 +5090,6 @@ if (window.lpdocCfg?.mode !== 'raw') page_status.loading('page', 'page component
 var globalPlaygroundCfg;
 
 window.onload = function () {
-  if (window.lpdocCfg?.mode === 'playground') hide_cover();
-
   globalPlaygroundCfg = (typeof window.playgroundCfg !== 'undefined') ? window.playgroundCfg : {};
 
   // Set CSS theme as soon as possible to avoid flickering
