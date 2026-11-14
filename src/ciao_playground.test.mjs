@@ -957,6 +957,67 @@ section('mini playgrounds start when first used, and at most three run at once')
   eq('the other cells of a page start with it, as before', log, ['start page cell']);
 }
 
+section('the page says what Ciao is loading, if it takes a while');
+{
+  let now = 0;
+  const timers = new Map(); // id -> [when, f]
+  let next_id = 1;
+  const wait = (ms) => {
+    const until = now + ms;
+    for (;;) {
+      const due = [...timers].filter(([, [t]]) => t <= until).sort((a, b) => a[1][0] - b[1][0]);
+      if (due.length === 0) break;
+      const [id, [t, f]] = due[0];
+      timers.delete(id);
+      now = t;
+      f();
+    }
+    now = until;
+  };
+  const env = {
+    setTimeout: (f, ms) => { timers.set(next_id, [now + ms, f]); return next_id++; },
+    clearTimeout: (id) => { timers.delete(id); },
+    elem_cn: (kind, cn) => ({ className: cn, style: { display: '' }, textContent: '', children: [],
+                              appendChild(e) { this.children.push(e); } }),
+    document: { body: { appendChild(e) { env.box = e; } }, head: { appendChild(e) { env.styles.push(e.textContent); } } },
+    page_status_css: src.match(/^const page_status_css = `([^`]*)`;$/m)[1],
+    styles: [],
+  };
+  const { PageStatus } = load(block(/^class PageStatus \{/, '', 'PageStatus'), env, ['PageStatus']);
+  const ps = new PageStatus();
+  const box = () => { // (what it says it is loading)
+    const e = env.box?.children[0];
+    return (e === undefined || e.style.display === 'none') ? null : e.textContent;
+  };
+  const [a, b] = [{}, {}];
+  ps.loading(a, 'Ciao'); wait(300); ps.loading(a, null); wait(1000);
+  eq('a quick load is not shown', box(), null);
+  ps.loading(a, 'Ciao'); wait(600);
+  eq('a slow one is, after half a second', box(), 'Loading Ciao …');
+  ps.loading(a, null); wait(100);
+  ps.loading(b, 'Ciao'); wait(400);
+  eq('and another one right after it is shown as the same', box(), 'Loading Ciao …');
+  ps.loading(a, 'ciaopp');
+  eq('loads at once are named together', box(), 'Loading Ciao, ciaopp …');
+  ps.loading(b, null);
+  eq('and what ends is no longer named', box(), 'Loading ciaopp …');
+  ps.loading(a, null); wait(200);
+  eq('it is still shown a little after all end', box(), 'Loading ciaopp …');
+  wait(200);
+  eq('and then hidden', box(), null);
+  const classes = [...block(/^class PageStatus \{/, '', 'PageStatus').matchAll(/'(pg-page-status[-a-z ]*)'/g)]
+    .flatMap((m) => m[1].split(' '));
+  eq('it brings its own style, with a rule for each of its classes (a document keeps the lpdoc.css it was made with)',
+     [env.styles, classes.filter((c) => !env.page_status_css.includes('.' + c + ' {'))], [[env.page_status_css], []]);
+  const said = [];
+  const C = load('const methods = {' + method('loading') + '};', { page_status: { loading(who, what) { said.push(what); } } },
+                 ['methods']).methods;
+  const tl = (clean) => ({ ...C, needs_clean_output: clean, out: '?- ', set_note(t) { this.out = '{' + t + '}'; } });
+  const [fresh, used] = [tl(true), tl(false)];
+  fresh.loading('Ciao'); used.loading('Ciao');
+  eq('a toplevel with no output yet says it too', [fresh.out, used.out, said], ['{Loading Ciao ...}', '?- ', ['Ciao', 'Ciao']]);
+}
+
 section('the keys of the commands, in each set of key bindings');
 {
   const from = src.indexOf('const command_keys = {');

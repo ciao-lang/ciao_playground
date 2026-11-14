@@ -63,6 +63,10 @@
    `ciao @{runnable debug@}`. It turns source debugging of its code on
    and off: the goal being run is marked in the editor, and its
    toplevel has the buttons to creep, leap, skip, retry or fail.
+ - The page says what Ciao is loading when it takes a while (as it
+   starts, or CiaoPP on the first analysis), in a faint box at the
+   bottom left, as MathJax 2 did; a mini playground says it in its
+   toplevel too while it starts (it showed `@{...@}`).
 
 ### Changed
 

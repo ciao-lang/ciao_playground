@@ -3244,6 +3244,13 @@ class Comint {
     this.editor.set_value('{'+text+'}');
     this.needs_clean_output = true;
   }
+  /* Ciao is loading `what` ('Ciao' as it starts, or a bundle), or is done
+     (null): said at the bottom of the page, and in place of the output if
+     there is none yet (see ToplevelProc.#loading) */
+  loading(what) {
+    page_status.loading(this, what);
+    if (what !== null && this.needs_clean_output) this.set_note(`Loading ${what} ...`);
+  }
   /* Write at the end of the current editor position */
   display(text) {
     this.move_to_end();
@@ -4816,6 +4823,111 @@ function hide_cover() {
     cover_div = null;
   }
 }
+
+// ===========================================================================
+// * UI - status of the page
+
+// The style of the box (see PageStatus): here rather than in lpdoc.css,
+// since a document keeps the lpdoc.css it was made with, but takes the
+// code of the playground from the server (see load_playground in
+// lpdoc.js). Its colors are those of lpdoc.css (in it since 2022, with
+// fallbacks); it goes under the cover of the playground.
+const page_status_css = `
+.pg-page-status {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 900;
+  max-width: 60%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 12px;
+  font-family: -apple-system,Helvetica,Arial,sans-serif;
+  line-height: normal;
+}
+.pg-page-status-msg {
+  padding: 2px 8px;
+  color: var(--fgdim, #888);
+  background: var(--button-bg, #efefef);
+  border: 1px solid var(--button-border, lightgray);
+  border-width: 1px 1px 0 0;
+  border-top-right-radius: 4px;
+  opacity: 0.9;
+  animation: pg-page-status-in 0.5s ease-in;
+}
+@keyframes pg-page-status-in {
+  from { opacity: 0; }
+}
+`;
+
+/** A faint box at the bottom left of the page saying what Ciao is
+ *  loading, if it takes a while (as MathJax 2 did). Loads one after the
+ *  other (as the processes of a page, as it opens) are shown as one */
+class PageStatus {
+  constructor() {
+    this.el = null; // the box (made when first needed, see #box)
+    this.load_el = null; // what is being loaded, in the box
+    this.loads = new Map(); // comint -> what it is loading
+    this.show_timer = undefined;
+    this.hide_timer = undefined;
+    this.show_delay = 500; // (ms) a load is not shown before
+    this.hide_delay = 300; // (ms) nor hidden before, in case another follows
+  }
+  /** `who` is loading `what`, or is done (null) */
+  loading(who, what) {
+    if (what === null) this.loads.delete(who); else this.loads.set(who, what);
+    if (this.loads.size > 0) {
+      clearTimeout(this.hide_timer);
+      this.hide_timer = undefined;
+      if (this.#shown()) {
+        this.#show(this.#text());
+      } else if (this.show_timer === undefined) {
+        this.show_timer = setTimeout(() => {
+          this.show_timer = undefined;
+          this.#show(this.#text());
+        }, this.show_delay);
+      }
+    } else {
+      clearTimeout(this.show_timer);
+      this.show_timer = undefined;
+      if (this.#shown() && this.hide_timer === undefined) {
+        this.hide_timer = setTimeout(() => {
+          this.hide_timer = undefined;
+          this.#show(null);
+        }, this.hide_delay);
+      }
+    }
+  }
+  #text() {
+    return 'Loading ' + [...new Set(this.loads.values())].join(', ') + ' …';
+  }
+  #shown() {
+    return this.load_el !== null && this.load_el.style.display !== 'none';
+  }
+  #show(text) { // (null hides it)
+    if (text === null) {
+      this.load_el.style.display = 'none';
+      return;
+    }
+    this.#box();
+    this.load_el.textContent = text;
+    this.load_el.style.display = '';
+  }
+  #box() {
+    if (this.el === null) {
+      const style = elem_cn('style', '');
+      style.textContent = page_status_css;
+      document.head.appendChild(style);
+      this.el = elem_cn('div', 'pg-page-status');
+      this.load_el = elem_cn('div', 'pg-page-status-msg');
+      this.load_el.style.display = 'none'; // (see #show)
+      this.el.appendChild(this.load_el);
+      document.body.appendChild(this.el);
+    }
+  }
+}
+const page_status = new PageStatus();
 
 // ===========================================================================
 // * UI - splash modal dialog
