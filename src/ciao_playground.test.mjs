@@ -317,6 +317,10 @@ eq('with a process of its own, while the other cells share that of the page',
 eq('a mini playground has the Examples menu only if its block asks for it (as the front page of the website)',
    ['runnable', 'runnable examples', 'examples runnable filename=a.pl'].map((a) => cell(a, MINI).mini_menu_cfg().has_examples_button),
    [false, true, true]);
+eq('and the debug button likewise',
+   ['runnable', 'runnable debug', 'runnable examples debug'].map((a) => cell(a, MINI).mini_menu_cfg()),
+   [{ has_examples_button: false, has_debug_button: false }, { has_examples_button: false, has_debug_button: true },
+    { has_examples_button: true, has_debug_button: true }]);
 
 section('hidden code, and repeated blocks (as in autodoc_runnable.test.pl)');
 // (the kind of cell, the code shown, and the program its link loads)

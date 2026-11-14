@@ -58,6 +58,11 @@
  - Top level: M-p and M-n go through the previous queries, as in
    Emacs (also Option-n on a Mac, where it starts a tilde, and, with
    the Emacs keys, ESC p and ESC n).
+ - Documents: a mini playground has the debug button of the
+   playground if its block asks for it, as in
+   `ciao @{runnable debug@}`. It turns source debugging of its code on
+   and off: the goal being run is marked in the editor, and its
+   toplevel has the buttons to creep, leap, skip, retry or fail.
 
 ### Changed
 

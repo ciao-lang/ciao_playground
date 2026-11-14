@@ -82,7 +82,7 @@ var miniPlaygroundCfg = {
   //
   has_load_button: false,
   has_doc_button: false,
-  has_debug_button: false,
+  has_debug_button: false, // (unless asked for, see mini_menu_cfg)
   has_toggle_presentation_button: false,
   has_toggle_on_the_fly_button: false,
   has_hide_top_button: false,
@@ -4131,9 +4131,10 @@ class DefaultCellData {
     }
   }
   /** The buttons of the menu of a mini playground that its block asks
-   *  for with words among its attributes (`examples`) */
+   *  for with words among its attributes (`examples`, `debug`) */
   mini_menu_cfg() {
-    return { has_examples_button: this.has_attr_word('examples') };
+    return { has_examples_button: this.has_attr_word('examples'),
+             has_debug_button: this.has_attr_word('debug') };
   }
   /** Help footer */
   setup_help_footer(pg, base_el) {
