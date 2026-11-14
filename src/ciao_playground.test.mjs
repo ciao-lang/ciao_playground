@@ -977,16 +977,22 @@ section('the page says what Ciao is loading, if it takes a while');
   const env = {
     setTimeout: (f, ms) => { timers.set(next_id, [now + ms, f]); return next_id++; },
     clearTimeout: (id) => { timers.delete(id); },
-    elem_cn: (kind, cn) => ({ className: cn, style: { display: '' }, textContent: '', children: [],
-                              appendChild(e) { this.children.push(e); } }),
+    elem_cn: (kind, cn) => {
+      const el = { className: cn, style: { display: '' }, textContent: '', children: [], parent: null, on: {},
+                   appendChild(e) { e.parent = this; this.children.push(e); },
+                   insertBefore(e, ref) { e.parent = this; this.children.splice(this.children.indexOf(ref), 0, e); },
+                   remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); },
+                   addEventListener(ev, f) { this.on[ev] = f; } };
+      return el;
+    },
     document: { body: { appendChild(e) { env.box = e; } }, head: { appendChild(e) { env.styles.push(e.textContent); } } },
     page_status_css: src.match(/^const page_status_css = `([^`]*)`;$/m)[1],
     styles: [],
   };
   const { PageStatus } = load(block(/^class PageStatus \{/, '', 'PageStatus'), env, ['PageStatus']);
   const ps = new PageStatus();
-  const box = () => { // (what it says it is loading)
-    const e = env.box?.children[0];
+  const box = () => { // (what it says it is loading: its last line)
+    const e = env.box?.children.at(-1);
     return (e === undefined || e.style.display === 'none') ? null : e.textContent;
   };
   const [a, b] = [{}, {}];
@@ -1009,6 +1015,18 @@ section('the page says what Ciao is loading, if it takes a while');
     .flatMap((m) => m[1].split(' '));
   eq('it brings its own style, with a rule for each of its classes (a document keeps the lpdoc.css it was made with)',
      [env.styles, classes.filter((c) => !env.page_status_css.includes('.' + c + ' {'))], [[env.page_status_css], []]);
+  const errors = () => env.box.children.slice(0, -1).map((e) => e.textContent);
+  ps.error('Could not copy the link'); ps.error('MathJax could not be loaded'); ps.error('Could not copy the link');
+  ps.loading(a, 'Ciao'); wait(600);
+  eq('what went wrong is said above, once', [errors(), box()],
+     [['Could not copy the link', 'MathJax could not be loaded'], 'Loading Ciao …']);
+  ps.loading(a, null); wait(1000);
+  eq('and stays when the load ends', [errors().length, box()], [2, null]);
+  env.box.children[0].on.click();
+  eq('until clicked', errors(), ['MathJax could not be loaded']);
+  new PageStatus().error('Could not copy the link');
+  eq('(with no empty line of what is loading under it, if nothing was loaded before)', [errors(), box()],
+     [['Could not copy the link'], null]);
   const said = [];
   const C = load('const methods = {' + method('loading') + '};', { page_status: { loading(who, what) { said.push(what); } } },
                  ['methods']).methods;

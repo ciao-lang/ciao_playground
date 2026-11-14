@@ -67,6 +67,9 @@
    starts, or CiaoPP on the first analysis), in a faint box at the
    bottom left, as MathJax 2 did; a mini playground says it in its
    toplevel too while it starts (it showed `@{...@}`).
+ - Errors that only the console of the browser showed are said in
+   that box too, until clicked: an example that could not be opened,
+   a link that Share could not copy, and MathJax not loaded.
 
 ### Changed
 

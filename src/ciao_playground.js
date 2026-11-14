@@ -1330,6 +1330,7 @@ function handle_file_upload(event, file_el, pg) {
 
 /** Open example */
 async function open_example(pg, path) {
+  const example = path;
   var pathsplit = path.split('/');
   var b = pathsplit[0]; // assume first component is bundle
   var rest = pathsplit.slice(1).join('/'); // rest of path
@@ -1345,7 +1346,7 @@ async function open_example(pg, path) {
     await pg.set_code_and_process({str:str, ext:ext});
   } catch (e) {
     console.log(`{error: could not open example: ${e}}`);
-    // return null;
+    page_status.error(`Could not open the example ${example}: ${e.message ?? e}`);
   }
 }
 
@@ -1378,6 +1379,7 @@ function handle_share(btn_el, msg_el, pg) {
     }, 500);
   }).catch(err => {
     console.log('Something went wrong', err);
+    page_status.error(`Could not copy the link: ${err.message ?? err}`);
   });
 }
 
@@ -4783,6 +4785,7 @@ async function typeset_math(el) {
     else await window.MathJax?.startup?.promise; // (the page's own)
   } catch (e) {
     console.log(e.message); // (the formulas stay as they are: not shown)
+    page_status.error(`${e.message}: the formulas are not shown`);
     return;
   }
   const MJ = window.MathJax;
@@ -4859,11 +4862,22 @@ const page_status_css = `
 @keyframes pg-page-status-in {
   from { opacity: 0; }
 }
+.pg-page-status-error { /* (until clicked) */
+  color: var(--fg, #000);
+  background: var(--alert-bg, #fffafa);
+  border: 1px solid var(--alert-border, #f9ebed);
+  border-left: 3px solid var(--alert-accent, #ff8282);
+  margin-bottom: 2px;
+  opacity: 1;
+  cursor: pointer;
+}
 `;
 
 /** A faint box at the bottom left of the page saying what Ciao is
  *  loading, if it takes a while (as MathJax 2 did). Loads one after the
- *  other (as the processes of a page, as it opens) are shown as one */
+ *  other (as the processes of a page, as it opens) are shown as one.
+ *  Above it, what went wrong that only the console would say (see
+ *  error) */
 class PageStatus {
   constructor() {
     this.el = null; // the box (made when first needed, see #box)
@@ -4901,6 +4915,17 @@ class PageStatus {
   }
   #text() {
     return 'Loading ' + [...new Set(this.loads.values())].join(', ') + ' …';
+  }
+  /** Say that something went wrong (`text`, once if said again), until
+   *  clicked */
+  error(text) {
+    this.#box();
+    if ([...this.el.children].some((e) => e !== this.load_el && e.textContent === text)) return;
+    const e = elem_cn('div', 'pg-page-status-msg pg-page-status-error');
+    e.textContent = text;
+    e.title = 'Click to close';
+    e.addEventListener('click', () => { e.remove(); });
+    this.el.insertBefore(e, this.load_el);
   }
   #shown() {
     return this.load_el !== null && this.load_el.style.display !== 'none';
