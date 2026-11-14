@@ -114,6 +114,11 @@
  - A cell with more than one focus block (or hint, solution, etc.)
    used the last one, while lpdoc's pdf and info used the first; both
    use the first one now.
+ - Documents: of several mini playgrounds on a page (blocks with
+   `%! \\begin@{miniplayground@}`), only the first one started; the
+   others did not load their code. Each mini playground now has a
+   Ciao process of its own, as the playground does, so that its
+   debugger, aborts and code do not reach the other cells of the page.
 
 ## [1.25.0] - 2025-6-21
 

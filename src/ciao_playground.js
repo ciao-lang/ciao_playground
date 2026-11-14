@@ -397,7 +397,7 @@ class PGCell {
     }
     this.preview_doc = null; // nested doc/view (if needed)
     this.preview_raw = null; // (the lpdoc output it shows, before it was set up)
-    this.preview_cproc = null; // (the process of the runnable cells in it)
+    this.preview_pgset = null; // (the runnable cells in it)
   }
 
   /** Setup internal layout */
@@ -1726,9 +1726,9 @@ async function show_lpdoc_html(pg, d) {
   preview_doc.set_slide_mode(preview_doc.enabled); // (changes it if needed)
   // A new preview is like a new page: its cells get a new process, and
   // that of the cells it replaces is stopped
-  if (pg.preview_cproc !== null) pg.preview_cproc.shutdown();
+  if (pg.preview_pgset !== null) pg.preview_pgset.shutdown();
   let preview_pgset = new PGSet();
-  pg.preview_cproc = preview_pgset.cproc;
+  pg.preview_pgset = preview_pgset;
   preview_pgset.attach_main_doc(preview_doc);
   preview_pgset.setup_runnable(preview);
   preview_pgset.cproc.muted = true; // (no boot messages: they would move the cells)
@@ -3853,6 +3853,15 @@ class PGSet {
     this.#forget_versions();
   }
 
+  /** Stop the processes of its cells: that of the page and those of
+   *  its mini playgrounds */
+  shutdown() {
+    this.cproc.shutdown();
+    for (const x of this.cells) {
+      if (x.cproc !== this.cproc) x.cproc.shutdown();
+    }
+  }
+
   // The versions of the files of the cells that are in the process (see
   // scope_query). A version is named by its first cell (see file_cells).
   #forget_versions() {
@@ -3938,7 +3947,8 @@ class PGSet {
       node.replaceWith(el);
       node.replaced_by = el; // (for what refers to the block, see follow_change)
       this.main_doc.dyncells[i] = cell_data;
-      this.cells[i] = new PGCell(this.cproc);
+      const cproc = cell_data.has_own_process() ? new ToplevelProc(urlPREFIX+'/ciao/', urlVERS, undefined) : this.cproc;
+      this.cells[i] = new PGCell(cproc);
       this.cells[i].setup(el, cell_data, this);
       i += 1;
     }
@@ -4076,6 +4086,12 @@ class DefaultCellData {
   is_R() { // embedded cell? (otherwise standalone playground)
     if (this.kind === 'full') return false;
     return true;
+  }
+  /** In a document, the cell runs in a Ciao process of its own, not in
+   *  that of the page: a mini playground, which is a playground (its
+   *  debugger, aborts, and code do not reach the other cells) */
+  has_own_process() {
+    return this.kind === 'full';
   }
   is_doc() {
     return file_ext_is_doc(this.ext);

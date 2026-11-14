@@ -309,6 +309,11 @@ eq('and the code before it is not lost',
 eq('a focus block is still split', cell('runnable', FOCUS).focus, 'foo.');
 eq('a block keeps its own text', cell('runnable', PROG).text, PROG);
 eq('markers and all', cell('runnable', FOCUS).text, FOCUS);
+const MINI = '%! \\begin{miniplayground}\napp([],Y,Y).\n%! \\end{miniplayground}\n';
+eq('a mini playground is a playground, not a cell of the page',
+   [cell('runnable', MINI).kind, cell('runnable', MINI).is_R(), cell('runnable', MINI).focus], ['full', false, 'app([],Y,Y).']);
+eq('with a process of its own, while the other cells share that of the page',
+   [MINI, PROG, FOCUS, HINT, '?- p(X).'].map((t) => cell('runnable', t).has_own_process()), [true, false, false, false, false]);
 
 section('hidden code, and repeated blocks (as in autodoc_runnable.test.pl)');
 // (the kind of cell, the code shown, and the program its link loads)
