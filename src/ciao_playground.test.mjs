@@ -314,6 +314,9 @@ eq('a mini playground is a playground, not a cell of the page',
    [cell('runnable', MINI).kind, cell('runnable', MINI).is_R(), cell('runnable', MINI).focus], ['full', false, 'app([],Y,Y).']);
 eq('with a process of its own, while the other cells share that of the page',
    [MINI, PROG, FOCUS, HINT, '?- p(X).'].map((t) => cell('runnable', t).has_own_process()), [true, false, false, false, false]);
+eq('a mini playground has the Examples menu only if its block asks for it (as the front page of the website)',
+   ['runnable', 'runnable examples', 'examples runnable filename=a.pl'].map((a) => cell(a, MINI).mini_menu_cfg().has_examples_button),
+   [false, true, true]);
 
 section('hidden code, and repeated blocks (as in autodoc_runnable.test.pl)');
 // (the kind of cell, the code shown, and the program its link loads)

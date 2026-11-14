@@ -80,6 +80,10 @@
    are initialized afterwards.
  - Manual: presentation mode, slides, new icons, LPTP, collaboration,
    `#` in URLs, and the use of `prologrun.sty`.
+ - Mini playgrounds in documents have the Examples menu (which
+   replaces their code with one of the playground's examples) only if
+   their block asks for it, as in `ciao @{runnable examples@}`; the
+   front page of the website does.
 
 ### Fixed
 

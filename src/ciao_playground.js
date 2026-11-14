@@ -76,6 +76,7 @@ var miniPlaygroundCfg = {
   with_header: false,
   has_new_button: false,
   has_edit_button: false,
+  has_examples_button: false, // (unless asked for, see mini_menu_cfg)
   has_ext_mode_button: false,
   has_file_button: false,
   //
@@ -4121,13 +4122,18 @@ class DefaultCellData {
   custom_pg_setup(pg, base_el) {
     if (this.kind === 'full' && this.is_mini) {
       /** Mini-playgrond (e.g, for website) */
-      pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg);
+      pg.pgCfg = Object.assign({...pg.pgCfg}, miniPlaygroundCfg, this.mini_menu_cfg());
       base_el.style.width='100%';
       base_el.style.height='250px'; // TODO: customize?
       base_el.style.display='flex';
       base_el.style.marginBottom='24px';
       base_el.style.flexFlow='column';
     }
+  }
+  /** The buttons of the menu of a mini playground that its block asks
+   *  for with words among its attributes (`examples`) */
+  mini_menu_cfg() {
+    return { has_examples_button: this.has_attr_word('examples') };
   }
   /** Help footer */
   setup_help_footer(pg, base_el) {
