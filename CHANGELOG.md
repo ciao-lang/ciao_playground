@@ -113,6 +113,11 @@
    shown since `lpdoc.js` loads its code: the box at the bottom left
    says what is loading. `multi.html` no longer stops, before setting
    the theme, at the call that hid it.
+ - The local server `ciao-serve-mt` lets the browser keep the files it
+   serves, asking each time whether they changed (`no-cache`, with an
+   `ETag`), rather than forbidding it (`no-store`): unchanged files are
+   not downloaded again on each load (some 20 MB a page), and a rebuilt
+   one is still seen at once.
 
 ### Fixed
 

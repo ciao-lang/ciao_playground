@@ -104,7 +104,8 @@ function worker_code() { /* self-contained code for the worker */
         } else {
           const ext = path.extname(file_path).toLowerCase();
           const content_type = mime_types[ext] || 'application/octet-stream';
-          parentPort.postMessage({ filePath: file_path, contentType: content_type });
+          parentPort.postMessage({ filePath: file_path, contentType: content_type,
+                                   size: stats.size, mtimeMs: stats.mtimeMs, lastModified: stats.mtime.toUTCString() });
         }
       });
     });
@@ -131,7 +132,17 @@ function worker_callback(req, res, result) {
   } else if (req.method === 'OPTIONS') {
     res.writeHead(status_code);
     res.end();
+  } else if (req.headers['if-none-match'] === file_etag(result)) {
+    status_code = 304; // (unchanged: the browser has it)
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('ETag', file_etag(result));
+    res.writeHead(status_code);
+    res.end();
   } else {
+    // (the browser may keep it, but asks each time whether it changed)
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('ETag', file_etag(result));
+    res.setHeader('Last-Modified', result.lastModified);
     res.writeHead(status_code, { 'Content-Type': result.contentType });
     const stream = fs.createReadStream(result.filePath);
     stream.pipe(res);
@@ -143,6 +154,12 @@ function worker_callback(req, res, result) {
   // Log // TODO: make it optional
   log_req(status_code, req);
 };
+
+// The version of a file: its size and modification time in ms (a
+// rebuild may come within the second of Last-Modified)
+function file_etag(result) {
+  return `W/"${result.size}-${Math.floor(result.mtimeMs)}"`;
+}
 
 function log_req(status_code, req) {
   const now = new Date();
