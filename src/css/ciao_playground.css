@@ -179,6 +179,12 @@ body.pg-full {
   }
 }
 
+/* An open menu goes over what floats over the panes: these buttons and
+   those of the cells in the preview (z-index 100 in lpdoc.css) */
+.dropdown-content {
+  z-index: 300;
+}
+
 /* --------------------------------------------------------------------------- */
 /* Modal dialog */
 
