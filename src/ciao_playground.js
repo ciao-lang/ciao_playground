@@ -4837,9 +4837,10 @@ globalThis.setup_mathjax = setup_mathjax; // re-initialize
 // The style of the box (see PageStatus): here rather than in lpdoc.css,
 // since a document keeps the lpdoc.css it was made with, but takes the
 // code of the playground from the server (see load_playground in
-// lpdoc.js). Its colors are those of lpdoc.css (in it since 2022, with
-// fallbacks). lpdoc.js has a copy, for the box it makes as it loads this
-// code: keep them alike.
+// lpdoc.js). Its colors and its font are those of lpdoc.css, with
+// fallbacks for a document made with an lpdoc.css that lacks them.
+// lpdoc.js has a copy, for the box it makes as it loads this code: keep
+// them alike.
 const page_status_css = `
 .pg-page-status {
   position: fixed;
@@ -4851,7 +4852,7 @@ const page_status_css = `
   flex-direction: column;
   align-items: flex-start;
   font-size: 12px;
-  font-family: -apple-system,Helvetica,Arial,sans-serif;
+  font-family: var(--lpdoc-font-family, Helvetica,Arial,sans-serif);
   line-height: normal;
 }
 .pg-page-status-msg {

@@ -28,8 +28,11 @@ body.pg-full {
 /* --------------------------------------------------------------------------- */
 /* Header */
 
+/* (The font is that of lpdoc.css, which the page loads before this file:
+   see --lpdoc-font-family there) */
+
 .title h1 {
-  font-family: -apple-system,Helvetica,Arial,sans-serif;
+  font-family: var(--lpdoc-font-family, Helvetica,Arial,sans-serif);
   font-style: normal;
   font-variant: normal;
   font-weight: bold;
@@ -83,7 +86,7 @@ body.pg-full {
 }
 
 .right-header li a {
-  font-family: -apple-system,Helvetica,Arial,sans-serif;
+  font-family: var(--lpdoc-font-family, Helvetica,Arial,sans-serif);
   font-size: 17px;
   font-weight: 500;
   text-decoration: none;
