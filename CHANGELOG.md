@@ -77,6 +77,11 @@
  - When the box has said for 5 s what is loading, it adds "(this can
    take a while on slow connections)", as the old cover of the
    playground did.
+ - Playground URLs can provide a theme (`theme=light`, `dark` or
+   `system`), without changing the one chosen by the reader. "Load in
+   playground" in a document passes on the theme chosen there, or the
+   one given by the block (`theme=`); Share leaves it out. Also
+   `prologrun.sty` (version 2.6) takes a `theme=` option.
 
 ### Changed
 

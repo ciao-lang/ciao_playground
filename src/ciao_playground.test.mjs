@@ -181,6 +181,32 @@ eq('the playground reads what a cell writes',
    (at(PG + 'index.html?code=p.&' + U.attrs_view_query({ layout: 'E,Pw', presentation: 'no', slides: 'yes', page: '2' })),
     U.view_from_URL()),
    { layout: ['E', 'Pw'], presentation: false, menus_hidden: null, slides: 2 });
+eq('a cell can give the theme, last',
+   U.attrs_view_query({ theme: 'dark', layout: 'E', filename: 'a.pl' }), 'layout=E&theme=dark');
+at(PG + '?code=x&theme=dark&layout=E');
+eq('sharing leaves out the theme, the reader\'s own one rules',
+   U.code_to_URL('p.', '.pl', undefined, 'layout=E'), PG + '?code=p.&ext=.pl&layout=E');
+
+section('the theme of the playground a cell opens');
+{
+  const open_from = (attrs, theme) => {
+    let url = null;
+    const env = { playground_URL: U.playground_URL, attrs_view_query: U.attrs_view_query,
+                  window: { open: (u) => { url = u; } } };
+    if (theme !== undefined) env.theme_get_value = () => theme; // (from lpdoc.js)
+    const L = load('const methods = {' + method('load_in_playground') + '};', env, ['methods']).methods;
+    L.load_in_playground.call({ cell_data: { attrs: attrs, ext: '.pl', text: 'p.', attr_ext: () => null },
+                                file_cells: () => [], complete_code: () => 'p.' });
+    return url;
+  };
+  eq('the theme chosen in the document', open_from({}, 'dark'), PG + 'index.html?code=p.&ext=.pl&theme=dark');
+  eq('none if it follows the system', open_from({}, 'system'), PG + 'index.html?code=p.&ext=.pl');
+  eq('the one of the block wins', open_from({ theme: 'light' }, 'dark'), PG + 'index.html?code=p.&ext=.pl&theme=light');
+  eq('without lpdoc.js, none', open_from({}), PG + 'index.html?code=p.&ext=.pl');
+  const attrs = {};
+  open_from(attrs, 'dark');
+  eq('the attributes of the block are left as they are', attrs, {});
+}
 
 section('session links');
 at(PG + '?code=old.&ext=.md');
@@ -189,6 +215,8 @@ at(PG + '#https://github.com/x/y/blob/m/f.md');
 eq('a session link drops the hash', U.session_to_URL('abc'), PG + '?session=abc');
 at(PG + '?session=old');
 eq('a session link replaces the session', U.session_to_URL('abc'), PG + '?session=abc');
+at(PG + '?theme=dark&layout=E');
+eq('a session link leaves out the theme', U.session_to_URL('abc'), PG + '?layout=E&session=abc');
 
 section('the module a piece of code declares');
 eq('a plain module declaration', U.decl_mod_name(':- module(foo, _, []).\np.'), 'foo');

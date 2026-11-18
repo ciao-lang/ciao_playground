@@ -384,8 +384,11 @@ the toplevel, and @tt{P}, @tt{Pt} or @tt{Pw} for the preview, normal,
 tall or wide); @tt{presentation=yes} or @tt{no} says whether the
 playground opens in presentation mode (this is done by default for
 documents); @tt{menus=hidden} hides the header and the menus above the
-editor; and @tt{slides=yes} opens the preview of a document in slide
-mode, and if @tt{page=<n>} is given, at slide @tt{<n>}. Since a comma
+editor; @tt{slides=yes} opens the preview of a document in slide
+mode, and if @tt{page=<n>} is given, at slide @tt{<n>}; and
+@tt{theme=light}, @tt{dark} or @tt{system} gives the theme it is
+shown in, instead of the one chosen by the reader (which is left as
+it is). Since a comma
 separates the options, a layout of more than one pane is written in
 braces, as above. The values are passed as is, and it is the
 playground that checks them. The same options can be given to the

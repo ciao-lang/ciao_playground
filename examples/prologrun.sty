@@ -3,9 +3,11 @@
 \typeout{ prologrun.sty -  Including runnable Prolog code and ALD    }
 \typeout{ notebooks in LaTeX documents (for Ciao Prolog playground)  }        
 \typeout{ J.F. Morales and M. Hermenegildo                           }
-\typeout{ Version 2.5 - Oct 20 2026                                  }
+\typeout{ Version 2.6 - Nov 18 2026                                  }
 \typeout{************************************************************}
 
+% Version 2.6 - Nov 18 2026 - MH - Added the theme= option (light, dark
+%               or system), the theme the playground is shown in.
 % Version 2.5 - Oct 20 2026 - MH - autoload and autorun are accepted as
 %               options (bare or =true/false) and ignored, so that e.g.
 %               \begin{ciao}[runlink,autoload] no longer stops with
@@ -212,7 +214,7 @@
 % Has no effect while \prologrunsavefilenames{off} is in force.
 
 % layout={<panes>}, presentation=yes|no, menus=hidden|shown,
-% slides=yes, page=<n>
+% slides=yes, page=<n>, theme=light|dark|system
 %
 % Options, for one command or environment, that indicate how the
 % playground opened by its link is shown, similarly to how the
@@ -221,9 +223,10 @@
 % editor, T for the toplevel, and P, Pt or Pw for the preview, normal,
 % tall or wide), whether it opens in presentation mode (this is done
 % by default for documents), whether the header and the menus above
-% the editor are shown, and, for a document, its preview in slide mode
-% at slide <n> (the first is 1).  Since a comma separates options, a
-% layout of more than one pane goes in braces, e.g.
+% the editor are shown, for a document, its preview in slide mode at
+% slide <n> (the first is 1), and the theme it is shown in, instead of
+% the one chosen by the reader (which is left as it is).  Since a comma
+% separates options, a layout of more than one pane goes in braces, e.g.
 %   \begin{prolog}[runlink,layout={E,T},menus=hidden]
 % They are passed as is, and it is the playground that checks them.
 
@@ -705,7 +708,7 @@
 % defaults, set with \setciaoplaygroundview, in \g__ciaoplay_viewdef_<key>_tl.
 % Unlike the above, the former can only come from the option list, so
 % scanning one clears them.
-\clist_const:Nn \c__ciaoplay_view_keys_clist { layout, presentation, menus, slides, page }
+\clist_const:Nn \c__ciaoplay_view_keys_clist { layout, presentation, menus, slides, page, theme }
 \clist_map_inline:Nn \c__ciaoplay_view_keys_clist
   {
     \tl_new:c { g__ciaoplay_view_ #1 _tl }
@@ -1103,6 +1106,7 @@
 \lst@Key{menus}{}{}
 \lst@Key{slides}{}{}
 \lst@Key{page}{}{}
+\lst@Key{theme}{}{}
 % Delete a file via the shell (requires -shell-escape / --enable-write18).
 % On Unix/Mac: rm -f removes the file.
 % On Windows: \write18 is either disabled (silent no-op) or rm is not found

@@ -1246,8 +1246,11 @@ class PGCell {
     // loaded whole: the markers in it belong to the document, not to the block
     let code = (this.file_cells().length > 1) ? this.file_code() // (the whole file it is part of)
              : (ext === '.pl') ? this.complete_code(true) : this.cell_data.text;
-    window.open(playground_URL(code, ext, this.cell_data.attrs.filename, // open playground in new tab
-                               attrs_view_query(this.cell_data.attrs)));
+    // (in the theme chosen in the document, unless the block gives one)
+    let attrs = this.cell_data.attrs;
+    const theme = (typeof theme_get_value === 'function') ? theme_get_value() : 'system';
+    if (attrs.theme === undefined && theme !== 'system') attrs = {...attrs, theme: theme};
+    window.open(playground_URL(code, ext, attrs.filename, attrs_view_query(attrs))); // (in a new tab)
   }
 
   async show_text_highlight(d, kind) {
@@ -2075,7 +2078,8 @@ function code_to_URL(value,ext,name,view) {
   if (url.hash !== '') return url.toString(); // (a link or code in the hash, share it as is)
   const params = url.searchParams;
   for (const f of ["code", "ext", "filename", "file", // (rebuilt below, as the view, see view_from_URL)
-                   "layout", "presentation", "menus", "slides", "page"]) params.delete(f);
+                   "layout", "presentation", "menus", "slides", "page",
+                   "theme"]) params.delete(f); // (the reader's theme rules)
   url.search = params.toString();
   return url.toString() + (url.search === '' ? '?' : '&') + code_query(value, ext, name) +
     (view === undefined ? '' : '&' + view);
@@ -2087,7 +2091,8 @@ function code_to_URL(value,ext,name,view) {
  * layout menu), presentation mode (`presentation=yes|no`), whether
  * the header and the menus are hidden (`menus=hidden|shown`), and the
  * slide of the preview in slide mode (`slides=yes`, `page=N`, from 1,
- * as lpdoc's #page=N).  Options not given are null.
+ * as lpdoc's #page=N).  Options not given are null. (`theme=` is
+ * read by lpdoc.js, see theme_from_url.)
  */
 function view_from_URL() {
   const params = new URLSearchParams(document.location.search);
@@ -2121,12 +2126,13 @@ function view_query(pg) {
 /**
  * Shows the playground opened from a cell following what the
  * attributes of its block indicate: those written as the fields of
- * the URL (`layout=E,T`, `presentation=no`, see view_from_URL), in
- * that order; undefined if there are none. As runnable_url_opts/2 in
- * lpdoc's autodoc_runnable.pl and pg_code_url/4 in library(openpg).
+ * the URL (`layout=E,T`, `presentation=no`, see view_from_URL, and
+ * `theme=dark`), in that order; undefined if there are none. As
+ * runnable_url_opts/2 in lpdoc's autodoc_runnable.pl and
+ * pg_code_url/4 in library(openpg).
  */
 function attrs_view_query(attrs) {
-  const q = ['layout', 'presentation', 'menus', 'slides', 'page'].filter((k) => attrs[k] !== undefined)
+  const q = ['layout', 'presentation', 'menus', 'slides', 'page', 'theme'].filter((k) => attrs[k] !== undefined)
     .map((k) => k + '=' + uri_encode(attrs[k])).join('&');
   return q === '' ? undefined : q;
 }
@@ -2167,6 +2173,7 @@ function session_to_URL(id) {
   url.hash = ''; // (code or a link in the hash would be read first)
   const params = url.searchParams;
   params.delete("code"); params.delete("ext"); // (idem)
+  params.delete("theme"); // (as in code_to_URL)
   params.set("session", id); // replace value
   return url.toString();
 }
