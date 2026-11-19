@@ -2978,6 +2978,9 @@ class Comint {
       cproc.abort().then(() => {});
     });
     this.abort_button.classList.add('comint-button-abort');
+    this.eof_button = btn('comint-button', "Send end of file to the query", "End of file", () => {
+      this.#send_eof().then(()=>{});
+    });
     //
     this.creep_button = linebtn("Continue execution", "Creep", 'c');
     this.leap_button = linebtn("Continue until next spypoint", "Leap", 'l');
@@ -2993,6 +2996,7 @@ class Comint {
     this.control_el.appendChild(this.skip_button);
     this.control_el.appendChild(this.retry_button);
     this.control_el.appendChild(this.fail_button);
+    this.control_el.appendChild(this.eof_button);
     this.control_el.appendChild(this.echo_el);
     this.control_el.appendChild(this.abort_button);
     this.control_el.style.display = "none"; // (hidden by default)
@@ -3041,6 +3045,10 @@ class Comint {
     const cproc = this.pg.cproc;
     // TODO: when debugging is activated, replace abort by 'stop' (as C-c)
     this.vis.set('abort_button', (cproc !== undefined && cproc.state === QueryState.RUNNING));
+    this.vis.set('eof_button', (this.line_request !== undefined));
+    this.vis.inc_update('eof_button', (st) => {
+      this.eof_button.style.display = st ? "inline-block" : "none";
+    });
     this.vis.set('nextstop_btns', (cproc !== undefined && cproc.state === QueryState.VALIDATING));
     this.vis.set('debug_btns', (cproc !== undefined && cproc.state === QueryState.DBGTRACE));
     this.vis.inc_update('abort_button', (st) => {
@@ -3058,7 +3066,7 @@ class Comint {
       this.fail_button.style.display = st ? "inline-block" : "none";
     });
     // Show control button menu if needed
-    this.vis.set('control', (this.vis.get('abort_button') || this.vis.get('nextstop_btns') || this.vis.get('debug_btns')));
+    this.vis.set('control', (this.vis.get('abort_button') || this.vis.get('nextstop_btns') || this.vis.get('debug_btns') || this.vis.get('eof_button')));
     this.vis.inc_update('control', (st) => {
       this.#show_control(st);
     });
@@ -3122,6 +3130,7 @@ class Comint {
       return ''; // Like 'Enter' if not the last line
     } else { // Whatever comes after the last ' ? ' in the line (promptval)
       let text = this.editor.get_line_content(line);
+      if (this.line_request !== undefined) return text.slice(this.input_col); // (input of the query)
       let i = text.lastIndexOf(this.promptval);
       if (i === -1) {
         return ''; // TODO: promptval not found, just ''?
@@ -3230,6 +3239,10 @@ class Comint {
 
   /* The query was aborted, and it does not return (see ToplevelProc.abort_query) */
   query_aborted(with_msg) {
+    if (this.line_request !== undefined) { // (the query will not get it)
+      this.line_request = undefined;
+      this.update_inner_layout();
+    }
     this.set_log('');
     this.pg.query_aborted(with_msg);
   }
@@ -3316,11 +3329,18 @@ class Comint {
   /* Enter is pressed (get input and treat it) */
   async treat_enter() {
     const cproc = this.pg.cproc;
-    if (!cproc.check_not_running()) return;
+    if (this.line_request !== undefined) { // a line for the running query
+      const text = this.#current_inputVal();
+      this.display('\n');
+      this.reveal_end();
+      this.#give_line(text);
+      return;
+    }
     if (cproc.comint !== this) {
       // Deal with previously running queries (not in this comint)
       await this.#ensure_no_pending_query();
     }
+    if (!cproc.check_not_running()) return;
     const new_query = !cproc.is_waiting_for_line();
     let text;
     if (cproc.is_waiting_for_line()) {
@@ -3396,6 +3416,10 @@ class Comint {
       // await cproc.comint.#send_line('a'); // abort // TODO: fix 'abort' (it should not end the engine)
       // workaround: leap and try ending the query gracefully
       await cproc.comint.#send_line('l');
+      await this.#ensure_no_pending_query();
+    }
+    if (cproc.waits_line) { // No more input for it
+      await cproc.comint.#send_eof();
       await this.#ensure_no_pending_query();
     }
   }
@@ -3476,6 +3500,44 @@ class Comint {
   /* ---------------------------------------------------------------------- */
   /* Queries and validation */
 
+  /* A line typed for the running query after its output (null is end
+     of file), see ToplevelProc.get_line() */
+  get_line() {
+    return new Promise((resolve) => {
+      this.line_request = resolve;
+      this.#begin_input();
+      this.update_inner_layout(); // (End of file button)
+    });
+  }
+
+  /* The line will be typed after the current output */
+  #begin_input() {
+    this.input_col = this.editor.get_line_length(this.editor.get_line_count());
+    this.move_to_end();
+    this.reveal_end();
+    this.editor.set_focus(); // (the query may have been started from a button)
+  }
+
+  /* Give `text` (null is end of file) to the query waiting for a line */
+  #give_line(text) {
+    const resolve = this.line_request;
+    this.line_request = undefined;
+    this.update_inner_layout();
+    resolve(text);
+  }
+
+  /* Tell the query waiting for a line that there are no more, and wait
+     until it stops again */
+  async #send_eof() {
+    if (this.line_request === undefined) return;
+    this.display('\n');
+    this.reveal_end();
+    this.editor.set_focus(); // (the End of file button had it, and is hidden now)
+    const stop = this.pg.cproc.next_stop();
+    this.#give_line(null);
+    await stop;
+  }
+
   /* Send validation or dbgcmd text */
   async #send_line(text) {
     const cproc = this.pg.cproc;
@@ -3494,6 +3556,7 @@ class Comint {
   /*  - opts.msg (optional): log message */
   async do_query(q, opts) {
     const cproc = this.pg.cproc;
+    if (cproc.waits_line) await this.#ensure_no_pending_query();
     if (cproc.state === QueryState.RUNNING) {
       console.log('bug: already running'); // TODO: treat_enter too fast?
       return; // TODO: query is lost!

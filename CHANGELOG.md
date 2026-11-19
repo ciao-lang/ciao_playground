@@ -4,6 +4,10 @@
 
 ### Added
 
+ - Queries can now read from the terminal (`read/1`, `get_code/1`,
+   etc.), in the top level and in the cells of documents: the query
+   waits for the line typed by the user, and an "End of file" button
+   ends the input.
  - Documents opened in the playground show their formulas (they were
    left out), typeset by MathJax in Fira Math as in lpdoc's html;
    MathJax is loaded the first time a document has one. Their lines

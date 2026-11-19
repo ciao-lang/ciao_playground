@@ -542,10 +542,6 @@ with respect to a full, native installation of the Ciao system:
   actively working on all of these and are adding functionality
   continuously.
 
-@item Reading input from standard input (@tt{read/1}) is currently not
-  directly supported, due to WebAssembly limitations. We also plan to
-  fix this soon. 
-
 @item To save space, only a subset of the analyses (abstract domains)
   and the capabilities of CiaoPP for program verification (assertion
   checking, etc.) and optimization are currently available.
