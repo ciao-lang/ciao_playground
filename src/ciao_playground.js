@@ -3038,19 +3038,21 @@ class Comint {
 
   /* Update (internal) layout (incrementally) */
   update_inner_layout() {
-    // Display/hide buttons based on query state
-    //  - "Abort query" if QueryState.RUNNING
+    // Display/hide buttons based on query state and line requests
+    //  - "Abort query" if QueryState.RUNNING (not at a debugger prompt)
     //  - "Next" and "Stop" if QueryState.VALIDATING
-    //  - Debug buttons if QueryState.DBGTRACE
+    //  - Debug buttons if a debugger command is requested
+    //  - "End of file" if an input line is requested
     const cproc = this.pg.cproc;
+    const dbg = (this.line_request !== undefined && this.line_kind === 'dbgtrace');
     // TODO: when debugging is activated, replace abort by 'stop' (as C-c)
-    this.vis.set('abort_button', (cproc !== undefined && cproc.state === QueryState.RUNNING));
-    this.vis.set('eof_button', (this.line_request !== undefined));
+    this.vis.set('abort_button', (cproc !== undefined && cproc.state === QueryState.RUNNING && !dbg));
+    this.vis.set('eof_button', (this.line_request !== undefined && !dbg));
     this.vis.inc_update('eof_button', (st) => {
       this.eof_button.style.display = st ? "inline-block" : "none";
     });
     this.vis.set('nextstop_btns', (cproc !== undefined && cproc.state === QueryState.VALIDATING));
-    this.vis.set('debug_btns', (cproc !== undefined && cproc.state === QueryState.DBGTRACE));
+    this.vis.set('debug_btns', dbg);
     this.vis.inc_update('abort_button', (st) => {
       this.abort_button.style.display = st ? "inline-block" : "none";
     });
@@ -3412,13 +3414,12 @@ class Comint {
       // TODO: do this in the ciao-emacs mode? or remove this feature?
       await cproc.comint.#send_line('');
     }
-    if (cproc.state === QueryState.DBGTRACE) {
+    if (cproc.waits_line && cproc.comint.line_kind === 'dbgtrace') {
       // await cproc.comint.#send_line('a'); // abort // TODO: fix 'abort' (it should not end the engine)
       // workaround: leap and try ending the query gracefully
       await cproc.comint.#send_line('l');
       await this.#ensure_no_pending_query();
-    }
-    if (cproc.waits_line) { // No more input for it
+    } else if (cproc.waits_line) { // No more input for it
       await cproc.comint.#send_eof();
       await this.#ensure_no_pending_query();
     }
@@ -3500,13 +3501,15 @@ class Comint {
   /* ---------------------------------------------------------------------- */
   /* Queries and validation */
 
-  /* A line typed for the running query after its output (null is end
-     of file), see ToplevelProc.get_line() */
-  get_line() {
+  /* A line of `kind` ('input' or 'dbgtrace') typed for the running
+     query after its output (null is end of file), see
+     ToplevelProc.get_line() */
+  get_line(kind) {
     return new Promise((resolve) => {
       this.line_request = resolve;
+      this.line_kind = kind;
       this.#begin_input();
-      this.update_inner_layout(); // (End of file button)
+      this.update_inner_layout(); // (End of file or debugger buttons)
     });
   }
 
@@ -3538,9 +3541,19 @@ class Comint {
     await stop;
   }
 
-  /* Send validation or dbgcmd text */
+  /* Send validation or dbgcmd text (and wait until the query stops
+     again) */
   async #send_line(text) {
     const cproc = this.pg.cproc;
+    if (this.line_request !== undefined) { // (a debugger command)
+      this.display(text);
+      this.display('\n');
+      this.reveal_end();
+      const stop = cproc.next_stop();
+      this.#give_line(text);
+      await stop;
+      return;
+    }
     if (!cproc.is_waiting_for_line()) {
       console.log('bug: not validating/debugging');
       return;
