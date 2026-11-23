@@ -393,15 +393,19 @@ Killing and yanking (as cut and paste):
   kill.
 @item @key{Meta}-@key{d}, @key{Meta}-@key{Backspace} - kill the word
   after, before the cursor.
-@item @key{Ctrl}-@key{y} - yank (paste) the last kill.
+@item @key{Ctrl}-@key{y} - yank (paste) the last kill, or what was
+  copied elsewhere (e.g., in another window) after it.
 @item @key{Meta}-@key{y} - right after @key{Ctrl}-@key{y}, replace what
   was yanked by the kill before, and so on.
 @end{itemize}
 
 Kills are also copied to the clipboard, to paste them elsewhere. Text
-copied elsewhere is pasted as usual (e.g., @key{Cmd}-@key{v} on a
-Mac). With a region, each of the @key{Meta} keys can also be typed as
-@key{Esc} followed by the key, as in @key{Esc} + @key{w}.
+copied elsewhere is added to the kill ring by @key{Ctrl}-@key{y}, as in
+Emacs, if the browser lets the clipboard be read (it may ask for
+permission first, or show a @em{Paste} button to click); it can also
+be pasted as usual (e.g., @key{Cmd}-@key{v} on a Mac). With a region,
+each of the @key{Meta} keys can also be typed as @key{Esc} followed by
+the key, as in @key{Esc} + @key{w}. 
 
 Other editing:
 

@@ -799,6 +799,9 @@ function editor_set_emacs_bindings(editor) {
 // The kill ring, shared by the editors of the page (the last kill first)
 const kill_ring = [];
 const kill_ring_max = 60;
+// The text of the clipboard when it was last written or read here
+// (other text there was copied elsewhere, e.g., in another window)
+let clipboard_seen = null;
 var emacs_mark_num = 0;
 
 /* The mark and the region, kills and yanks, and a few more
@@ -806,7 +809,8 @@ var emacs_mark_num = 0;
    extend the selection from it (with the ...Select variants of the
    Monaco commands), until C-g, an edit, a click, or the region is
    killed or copied. Kills go to the kill ring (and the clipboard, to
-   paste them elsewhere), from where C-y and M-y yank them. With a
+   paste them elsewhere), from where C-y and M-y yank them; as in
+   Emacs, C-y first adds to the ring what was copied elsewhere. With a
    region, each M- key can also be typed as ESC and the key, as in ESC
    w. (With no region an ESC starting a key sequence takes the key
    after it, which would be lost if it is not one of these; also not
@@ -903,7 +907,10 @@ function editor_set_emacs_region_bindings(editor) {
   key("C-x C-p", select_all, text_focus);
 
   // Kills and yanks
-  const to_clipboard = (text) => { navigator.clipboard?.writeText(text).catch(() => {}); };
+  const to_clipboard = (text) => {
+    clipboard_seen = text;
+    navigator.clipboard?.writeText(text).catch(() => {});
+  };
   const push_kill = (text) => {
     kill_ring.unshift(text);
     if (kill_ring.length > kill_ring_max) kill_ring.pop();
@@ -912,7 +919,10 @@ function editor_set_emacs_region_bindings(editor) {
   // from the Edit menu when the browser does not let the clipboard be read)
   const note_copy = () => {
     const s = ed.getSelection();
-    if (s !== null && !s.isEmpty()) push_kill(ed.getModel().getValueInRange(s));
+    if (s !== null && !s.isEmpty()) {
+      push_kill(ed.getModel().getValueInRange(s));
+      clipboard_seen = kill_ring[0];
+    }
   };
   ed.getDomNode().addEventListener('copy', note_copy, true);
   ed.getDomNode().addEventListener('cut', note_copy, true);
@@ -979,13 +989,23 @@ function editor_set_emacs_region_bindings(editor) {
   };
   key("M-d", () => kill_word('cursorWordEndRightSelect', false), writable);
   key("M-DEL", () => kill_word('cursorWordStartLeftSelect', true), writable);
+  // Add to the kill ring the text in the clipboard if it was copied
+  // elsewhere (nothing if the browser does not let it be read)
+  const kill_from_clipboard = () =>
+    (navigator.clipboard?.readText() ?? Promise.reject()).then((text) => {
+      if (text !== '' && text !== clipboard_seen && text !== kill_ring[0]) push_kill(text);
+      clipboard_seen = text;
+    }, () => {});
   editor.yank = () => { // yank the last kill (the mark is left where it starts)
-    if (kill_ring.length === 0 || ed.getOption(monaco.editor.EditorOption.readOnly)) return;
-    deactivate();
-    collapse();
-    mark_pos = ed.getPosition();
-    const range = edit(ed.getSelection(), kill_ring[0]);
-    after_yank = { at: now(), range: range, i: 0 };
+    if (ed.getOption(monaco.editor.EditorOption.readOnly)) return;
+    kill_from_clipboard().then(() => {
+      if (kill_ring.length === 0) return;
+      deactivate();
+      collapse();
+      mark_pos = ed.getPosition();
+      const range = edit(ed.getSelection(), kill_ring[0]);
+      after_yank = { at: now(), range: range, i: 0 };
+    });
   };
   key("C-y", editor.yank, writable);
   key("M-y", () => { // replace what was just yanked by the kill before

@@ -164,6 +164,10 @@
    C-a, C-e and C-d did not move or delete as in Emacs (they were
    Monaco's own, only on a Mac); C-n is still kept by the browser
    there.
+ - With the Emacs keys, C-y did not yank text copied elsewhere (e.g.,
+   in another window), only kills made in the playground; as in
+   Emacs, it now yanks that text first (if the browser lets the
+   clipboard be read), and M-y then gives the kills before it.
  - A cell with more than one focus block (or hint, solution, etc.)
    used the last one, while lpdoc's pdf and info used the first; both
    use the first one now.
