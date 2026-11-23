@@ -194,7 +194,15 @@ class PGEditor {
     this.ed.updateOptions({ lineNumbers: value });
   }
   set_first_line(n) { // number the lines from n, rather than from 1
-    this.ed.updateOptions({ lineNumbers: (n === 1) ? "on" : (l) => String(l + n - 1) });
+    // (not with updateOptions, which takes long with many editors in the
+    // page: the numbers come from `numbering`, and Monaco draws them
+    // again when the view zones change, here by an empty one)
+    const numbering = this.numbering;
+    if (numbering === undefined || numbering.first === n) return;
+    numbering.first = n;
+    this.ed.changeViewZones((zones) => {
+      zones.removeZone(zones.addZone({ afterLineNumber: 0, heightInPx: 0, domNode: document.createElement('div') }));
+    });
   }
   //
   set_collab(id, on_status) { // (id=null for disabling)
@@ -577,6 +585,7 @@ export function create_pg_editor(container, text, kind, opts) {
   const theme = editor_theme[get_actual_theme()];
   let maxh = 500;
   let minh = 0;
+  const numbering = { first: 1 }; // (the number of the first line)
   const ops = {
     value: text,
     scrollBeyondLastLine: false,
@@ -610,6 +619,7 @@ export function create_pg_editor(container, text, kind, opts) {
     var lang = editor_kind_to_lang(kind);
     Object.assign(ops, {
       language: lang,
+      lineNumbers: (l) => String(l + numbering.first - 1), // (see set_first_line)
       lineNumbersMinChars: 3
     });
   }
@@ -669,6 +679,7 @@ export function create_pg_editor(container, text, kind, opts) {
     ed.onDidFocusEditorText(() => ctxkey.set(true));
   }
   let editor = new PGEditor(ed);
+  if (kind !== 'toplevel') editor.numbering = numbering;
   editor_set_emacs_bindings(editor);
   register_doc_providers();
   return editor;

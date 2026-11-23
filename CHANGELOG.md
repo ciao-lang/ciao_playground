@@ -164,6 +164,12 @@
    C-a, C-e and C-d did not move or delete as in Emacs (they were
    Monaco's own, only on a Mac); C-n is still kept by the browser
    there.
+ - Documents with many cells: typing in a cell of a file in several
+   parts (blocks with the same `filename=`) took about a second per
+   key in a document with some 500 editors, since the lines of all the
+   cells were numbered again, each a slow change of its Monaco
+   options. Now only the parts after it are, when their first line
+   changes.
  - With the Emacs keys, C-y did not yank text copied elsewhere (e.g.,
    in another window), only kills made in the playground; as in
    Emacs, it now yanks that text first (if the browser lets the
