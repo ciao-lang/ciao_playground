@@ -813,6 +813,16 @@ const kill_ring_max = 60;
 // The text of the clipboard when it was last written or read here
 // (other text there was copied elsewhere, e.g., in another window)
 let clipboard_seen = null;
+// Whether other text may have been copied since then: only if the page
+// lost the focus, or something was copied in it (the clipboard is read
+// only then, since a browser may ask for permission each time, e.g.,
+// Chrome for a file:// page)
+let clipboard_stale = true;
+// Whether it is being read (the focus may then go to the permission prompt)
+let clipboard_reading = false;
+globalThis.addEventListener?.('blur', () => { if (!clipboard_reading) clipboard_stale = true; });
+globalThis.document?.addEventListener('copy', () => { clipboard_stale = true; }, true);
+globalThis.document?.addEventListener('cut', () => { clipboard_stale = true; }, true);
 var emacs_mark_num = 0;
 
 /* The mark and the region, kills and yanks, and a few more
@@ -920,6 +930,7 @@ function editor_set_emacs_region_bindings(editor) {
   // Kills and yanks
   const to_clipboard = (text) => {
     clipboard_seen = text;
+    clipboard_stale = false;
     navigator.clipboard?.writeText(text).catch(() => {});
   };
   const push_kill = (text) => {
@@ -933,6 +944,7 @@ function editor_set_emacs_region_bindings(editor) {
     if (s !== null && !s.isEmpty()) {
       push_kill(ed.getModel().getValueInRange(s));
       clipboard_seen = kill_ring[0];
+      clipboard_stale = false;
     }
   };
   ed.getDomNode().addEventListener('copy', note_copy, true);
@@ -1002,11 +1014,15 @@ function editor_set_emacs_region_bindings(editor) {
   key("M-DEL", () => kill_word('cursorWordStartLeftSelect', true), writable);
   // Add to the kill ring the text in the clipboard if it was copied
   // elsewhere (nothing if the browser does not let it be read)
-  const kill_from_clipboard = () =>
-    (navigator.clipboard?.readText() ?? Promise.reject()).then((text) => {
+  const kill_from_clipboard = () => {
+    if (!clipboard_stale) return Promise.resolve();
+    clipboard_stale = false;
+    clipboard_reading = true;
+    return (navigator.clipboard?.readText() ?? Promise.reject()).then((text) => {
       if (text !== '' && text !== clipboard_seen && text !== kill_ring[0]) push_kill(text);
       clipboard_seen = text;
-    }, () => {});
+    }, () => {}).finally(() => { clipboard_reading = false; });
+  };
   editor.yank = () => { // yank the last kill (the mark is left where it starts)
     if (ed.getOption(monaco.editor.EditorOption.readOnly)) return;
     kill_from_clipboard().then(() => {

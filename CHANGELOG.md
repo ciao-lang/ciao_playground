@@ -173,7 +173,10 @@
  - With the Emacs keys, C-y did not yank text copied elsewhere (e.g.,
    in another window), only kills made in the playground; as in
    Emacs, it now yanks that text first (if the browser lets the
-   clipboard be read), and M-y then gives the kills before it.
+   clipboard be read), and M-y then gives the kills before it. The
+   clipboard is read only if the page lost the focus, or something
+   was copied in it, since it was last read or written: Chrome asked
+   for permission at every C-y in a document opened as a file.
  - A cell with more than one focus block (or hint, solution, etc.)
    used the last one, while lpdoc's pdf and info used the first; both
    use the first one now.
