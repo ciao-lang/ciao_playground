@@ -46,6 +46,9 @@
    Beamer slide example with runnable code and an embedded notebook.
  - An example document (`ald_cells_example.md`) with all kinds of
    runnable cells.
+ - Test timeouts: a test that runs longer than its `timeout(N)` (10 s
+   by default) is stopped and reported as timed out, and the remaining
+   tests are run.
  - Documents: the up and down arrows (C-p and C-n with the Emacs keys)
    go on from the first or last line of a cell to the cell above or
    below that is shown (also in query cells, through their answers).
