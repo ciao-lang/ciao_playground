@@ -156,8 +156,9 @@ import { QueryState, ToplevelProc } from '@ciaowasm/src/ciao-prolog.js';
 
 globalThis.ToplevelProc = ToplevelProc; // TODO: required by multi.html; remove once we turn this into a module!
 
-// Default timeout of the tests: 10 s (the standard Ciao default, 10 min, is longer than query_timeout)
-globalThis.toplevelCfg.special_query.run_tests_in_module.on_init.push(
+// Default timeout of the tests: 10 s (the standard Ciao default, 10 min, is longer than query_timeout);
+// a page whose toplevelCfg gives its own special_query (e.g., s(CASP)'s) may have no tests
+globalThis.toplevelCfg.special_query.run_tests_in_module?.on_init.push(
   'set_prolog_flag(unittest_default_timeout, 10000)');
 
 // ---------------------------------------------------------------------------
